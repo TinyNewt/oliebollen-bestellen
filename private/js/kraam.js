@@ -151,7 +151,7 @@
   function card(o) {
     var rd = o.st === 'ready';
     return '<div class="ko ' + (rd ? 'rd' : '') + '"><div class="h"><span class="kn">K' + o.nr + '</span>' +
-      '<button type="button" class="bd p' + o.paid + '" data-onclick="togglePaid(' + o.id + ',' + (o.paid ? 0 : 1) + ')">' + (o.paid ? 'Betaald' : 'Nog afrekenen') + '</button><span class="pr p' + o.paid + '">' + eur(o.total || 0) + '</span></div>' +
+      '<button type="button" class="bd p' + o.paid + '" data-onclick="askPaid(' + o.id + ')">' + (o.paid ? 'Betaald' : 'Nog afrekenen') + '</button><span class="pr p' + o.paid + '">' + eur(o.total || 0) + '</span></div>' +
       '<div class="inf"><div class="it">' + itemsTxt(o.items) + '</div>' +
       '<div class="mt ' + (!rd && mins(o.created) >= 10 ? 'late' : '') + '">' + (rd ? 'Klaar sinds ' + hm(o.ready_at) + ' (' + mins(o.ready_at) + ' min)' : 'Besteld ' + hm(o.created) + ' \u00b7 wacht ' + mins(o.created) + ' min') + '</div></div>' +
       '<div class="bt">' +
@@ -249,6 +249,14 @@
     modal('<h3>K' + o.nr + ' nog afrekenen</h3><div class="amt">' + eur(o.total || 0) + '</div><p>Tik dit bedrag in op de Zettle. ' + itemsTxt(o.items) + '</p><button type="button" class="mb pri" data-onclick="myes()">Betaald, meegeven</button><button type="button" class="mb dlgx" data-onclick="closeModal()">Annuleren</button>', 'amtbox');
     modalYes = function () { togglePaid(id, 1); act('done', id); };
   }
+  // Betaald en nog afrekenen wisselen alleen na bevestiging (een misser met de vinger kost anders geld)
+  function askPaid(id) {
+    var o = null, k;
+    for (k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
+    if (!o) return;
+    if (o.paid) ask('K' + o.nr + ' weer op nog afrekenen zetten?', 'Deze bestelling staat nu als betaald.', 'Ja, nog afrekenen', function () { togglePaid(id, 0); });
+    else ask('K' + o.nr + ' op betaald zetten?', 'Bedrag: ' + eur(o.total || 0) + '. Zet dit alleen op betaald als het bedrag is afgerekend.', 'Ja, betaald', function () { togglePaid(id, 1); });
+  }
   function togglePaid(id, v) {
     var o = null; for (var k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
     if (!o) return; var was = o.paid; o.paid = v; drawList(); pend++;
@@ -257,7 +265,7 @@
   function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
+  var F = { askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;
