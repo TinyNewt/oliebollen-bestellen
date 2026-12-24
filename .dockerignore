@@ -1,0 +1,8 @@
+.git
+docs
+deploy
+README.md
+config.php
+data/*
+!data/.htaccess
+*.sqlite

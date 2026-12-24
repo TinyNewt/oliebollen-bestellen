@@ -38,6 +38,16 @@ Online voorbestellen voor een oliebollenkraam (Arnolds Fun & Foods): klanten bes
 
 `config.php` en alles in `data/` horen **niet** in Git (staan in `.gitignore`).
 
+## Andere webservers
+
+De map `deploy/` bevat voorbeeldconfiguraties voor als de site niet op Apache draait. Op Apache werkt `.htaccess` zoals het is.
+
+- **nginx + PHP-FPM:** `deploy/nginx/besteloliebol.conf` doet hetzelfde als `.htaccess`: routes (`/api/`, `/admin`, `/pickup`, `/prep`), beveiligingsheaders, en geen toegang tot `data/`, `templates/`, `lib/` en `config.php`. Alleen `api.php` wordt door PHP uitgevoerd.
+- **Docker achter Traefik:** `deploy/docker/` heeft een Dockerfile (Apache + PHP + msmtp voor e-mail), een `docker-compose.yml` met Traefik-labels (HTTPS via Let's Encrypt) en een minimale `traefik.example.yml`. `config.php`, `data/` en de mailinstellingen blijven buiten de image, als volumes.
+- **Achter een reverse proxy:** zorg dat PHP het echte IP-adres van de klant ziet (in de Docker-opzet is dat al ingesteld). Anders telt de bestellimiet per IP alle klanten als een adres.
+
+De voorbeelden zijn niet op een draaiende server getest; controleer ze met `nginx -t` en `docker compose config`.
+
 ## Mappen
 
 | Pad | Inhoud |
@@ -49,6 +59,7 @@ Online voorbestellen voor een oliebollenkraam (Arnolds Fun & Foods): klanten bes
 | `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
 | `lib/` | QR-code, factuur-pdf en [FPDF](http://www.fpdf.org/) |
 | `data/` | SQLite-database (niet in Git) |
+| `deploy/` | Voorbeeldconfiguraties voor nginx en Docker/Traefik |
 
 ## Ontwikkelen en testen
 

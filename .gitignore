@@ -9,3 +9,9 @@ config.local.php
 
 # Eigen configuratie met sleutels en wachtwoorden (kopieer config.example.php naar config.php)
 config.php
+
+# Docker-implementatie: eigen gegevens
+deploy/docker/config.php
+deploy/docker/msmtprc
+deploy/docker/data/
+deploy/docker/letsencrypt/

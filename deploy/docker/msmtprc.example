@@ -1,0 +1,16 @@
+# Kopieer naar deploy/docker/msmtprc en vul uw SMTP-gegevens in. NIET in Git zetten (staat in .gitignore).
+# Rechten: chmod 600 msmtprc && chown 33:33 msmtprc   (msmtp weigert een bestand met wachtwoord dat voor anderen leesbaar is;
+# 33 is de gebruiker www-data in de container)
+defaults
+auth           on
+tls            on
+tls_starttls   on
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+logfile        -
+
+account        default
+host           smtp.uwprovider.nl
+port           587
+user           bestel@besteloliebol.nl
+password       VUL-HIER-HET-WACHTWOORD-IN
+from           bestel@besteloliebol.nl

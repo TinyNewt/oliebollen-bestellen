@@ -7,6 +7,8 @@ const PICKUP_PASS = 'kies-een-ander-wachtwoord';  // wachtwoord voor /pickup (pe
 const PICKUP_LOCATION = 'Praxis Nijmegen, Van Rosenburgweg 108'; // afhaaladres zoals klanten het zien (bestelpagina, bon, mail, factuur)
 // const PRIVACY_EMAIL = 'info@jouwdomein.nl'; // optioneel: adres voor privacyvragen (standaard het adres uit MAIL_FROM)
 const MAPS_URL   = 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'; // link naar de afhaallocatie (op de bestelpagina, bon en mail)
+const FOOTER_PHONE = '06-12345678';                  // telefoonnummer in de voettekst van de bestelpagina (leeg laten = niet tonen)
+const FOOTER_URL   = 'https://www.jouwdomein.nl';   // website in de voettekst, met https:// (leeg laten = niet tonen)
 const MAIL_FROM   = 'Arnolds fun & foods <bestel@jouwdomein.nl>'; // afzender bevestigingsmails (adres op je eigen domein)
 
 // Bedrijfsgegevens voor op de bon (BTW). Vul KvK en BTW-nummer in; controleer het BTW-percentage met je boekhouder.

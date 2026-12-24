@@ -6,6 +6,8 @@ if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van
 if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
 if (!defined('STOP_URL')) define('STOP_URL', 'https://arnoldsfunenfoods.nl'); // waar klanten heen gaan als het seizoen gestopt is
+if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
+if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
 if (!defined('STOP_SECS')) define('STOP_SECS', 20);
 if (!defined('ORDER_BOT_CHECK')) define('ORDER_BOT_CHECK', true); // onzichtbare controle bij elke bestelling die een klant zelf plaatst (contant of online, ook via een eenmalige link; niet bij bestellingen die u in het beheer invoert)
 if (!defined('ORDER_CHECK_BITS')) define('ORDER_CHECK_BITS', 16); // moeilijkheid van de rekenopdracht; 16 = ongeveer een halve seconde. Elke +1 is dubbel zo zwaar (maximaal 20)
@@ -332,6 +334,12 @@ function price($s, $qty) {
     return ['lines' => $lines, 'total' => $total, 'discount' => $single - $total];
 }
 function vatOf($total, $rate) { return (int)round($total * $rate / (100 + $rate)); }
+function footerInfo() { // gegevens voor de voettekst van de bestelpagina (uit config.php)
+    $p = trim(FOOTER_PHONE); $d = preg_replace('/[^0-9+]/', '', $p);
+    if (preg_match('/^0[1-9]/', $d)) $d = '+31' . substr($d, 1); elseif (strpos($d, '00') === 0) $d = '+' . substr($d, 2); // 06-... wordt +316...
+    $u = trim(FOOTER_URL); if (!preg_match('#^https?://[^\s"<>]+$#i', $u)) $u = '';
+    return ['name' => COMPANY_NAME, 'phone' => $p, 'tel' => $p !== '' ? $d : '', 'url' => $u, 'site' => $u !== '' ? preg_replace('#^https?://(www\.)?#i', '', rtrim($u, '/')) : ''];
+}
 function company() { return ['name' => COMPANY_NAME, 'kvk' => COMPANY_KVK, 'btw' => COMPANY_BTW]; }
 function view($r) {
     $rate = ($r['vat'] === null || $r['vat'] === '') ? (int)VAT_RATE : (int)$r['vat'];
@@ -896,7 +904,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
-    out($s + ['maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>']) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
+    out($s + ['footer' => footerInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>']) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
     $r = price(getS(), $body['items'] ?? []); $adj = 0;

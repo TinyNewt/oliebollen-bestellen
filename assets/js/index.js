@@ -9,10 +9,11 @@ const fs=s=>{s=String(s).replace(/(\d{1,2})\.(\d{2})/g,'$1:$2');return /^\d{1,2}
 const OVRP=/\/voorrang\/?$/.test(location.pathname);let OVR=false,LINK=null,LINKK='',FREE=false; // OVR: alleen actief als de pagina /voorrang is én het in het beheer aanstaat; /voorrang: tijdblokken en productlimieten worden genegeerd
 let EXT=PAGE; // extra velden: via de link onder het formulier, of direct via .../opmerking
 const showExt=()=>{EXT=true;document.body.classList.add('ext')};
+const foot=()=>{const f=(cfg&&cfg.footer)||{},x=$('ftx');if(!x)return;const p=[];if(f.name)p.push(esc(f.name));if(f.phone)p.push(f.tel?`<a href="tel:${esc(f.tel)}">${esc(f.phone)}</a>`:esc(f.phone));if(f.url)p.push(`<a href="${esc(f.url)}">${esc(f.site)}</a>`);x.innerHTML=p.length?p.join(' &middot; ')+' &middot; ':''}; // voettekst uit config.php
 async function init(){
   const o=new URLSearchParams(location.search).get('o');
   if(o!==null)return result(o);
-  cfg=await api('api/config');{const ml=$('maplnk');if(ml){if(cfg.maps)ml.href=cfg.maps;if(cfg.pickup)ml.textContent=cfg.pickup}}
+  cfg=await api('api/config');foot();{const ml=$('maplnk');if(ml){if(cfg.maps)ml.href=cfg.maps;if(cfg.pickup)ml.textContent=cfg.pickup}}
   try{ // doorsturen naar het hoofdadres (instelling in het beheer; ?nobase=1 slaat over)
     if(cfg.forceBase&&cfg.base&&!/[?&]nobase=/.test(location.search)){const b=new URL(cfg.base);
       if(b.origin!==location.origin){const m=location.pathname.match(/\/(opmerking|voorrang)\/?$/);location.replace(cfg.base.replace(/\/$/,'')+(m?'/'+m[1]:'/')+location.search+location.hash);return}}
@@ -159,7 +160,7 @@ async function send(e){
 async function payNow(t){const j=await api('api/pay/'+encodeURIComponent(t),'POST');if(j.checkoutUrl)location.href=j.checkoutUrl;else UI.alert(j.err||'Online betalen lukt nu niet.')}
 async function result(o){
   $('app').innerHTML='<p>Even controleren…</p>';
-  if(!cfg)cfg=await api('api/config').catch(()=>({})); // bon openen via ?o=...: de instellingen (kaartlink, afhaaladres) zijn dan nog niet geladen
+  if(!cfg)cfg=await api('api/config').catch(()=>({}));foot(); // bon openen via ?o=...: de instellingen (kaartlink, afhaaladres) zijn dan nog niet geladen
   for(let i=0;i<5;i++){
     const j=await api('api/order/'+encodeURIComponent(o));
     if(j.state==='checking'){await new Promise(r=>setTimeout(r,2000));continue}
