@@ -753,6 +753,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/settings') $a = ['Instellingen gewijzigd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
+    elseif ($path === 'admin/walkin/reset') $a = ['Kraambestellingen gewist', ($b['scope'] ?? '') === 'all' ? 'alle dagen' : 'vandaag'];
     elseif (strpos($path, 'admin/link') === 0) $a = [$m === 'DELETE' ? 'Bestel-link verwijderd' : (strpos($path, '/mail') ? 'Bestel-link gemaild' : 'Bestel-link aangemaakt'), (string)($b['label'] ?? '')];
     elseif ($path === 'pickup/paid') $a = ['Contant betaald gezet ' . $n, ''];
     elseif ($path === 'pickup/done') $a = ['Afgehaald ' . $n, ''];
@@ -1235,16 +1236,20 @@ if ($path === 'labels' && $m === 'GET') {
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van online bestellingen, voorraad en administratie.
     authPickup();
     $today = date('Y-m-d');
-    $row = function ($r) { return ['id' => (int)$r['id'], 'nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'ready_at' => (int)($r['ready_at'] ?? 0), 'done_at' => (int)($r['done_at'] ?? 0),
+    $ps = getS();
+    $row = function ($r) use ($ps) { $its = json_decode((string)$r['items'], true) ?: []; $qt = []; foreach ($its as $l) { $k = (string)($l['id'] ?? ''); if ($k === '') foreach ($ps['products'] as $pp) if ($pp['name'] === ($l['name'] ?? null)) $k = (string)$pp['id']; $qt[$k] = ($qt[$k] ?? 0) + (int)($l['qty'] ?? 0); }
+        return ['total' => price($ps, $qt)['total'], 'id' => (int)$r['id'], 'nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'ready_at' => (int)($r['ready_at'] ?? 0), 'done_at' => (int)($r['done_at'] ?? 0),
         'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; };
     if ($path === 'kraam/data') {
         $s = getS();
         $lst = array_map($row, q("select * from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
         $rec = array_map($row, q("select * from walkin where day=? and status in ('done','removed') order by coalesce(done_at,created) desc,id desc limit 5", [$today])->fetchAll(PDO::FETCH_ASSOC)); // voor 'terugzetten' na een vergissing
-        $prods = array_map(function ($p) { // snelknoppen: aantallen uit de staffels (bijv. 6 en 12), anders de zakgrootte
+        $gd = []; // staffels per groep, voor het totaalbedrag op het scherm (zelfde regels als price())
+        foreach ($s['products'] as $p) { $g = $p['group'] ?: $p['id']; foreach (($p['deals'] ?? []) as $d) if (!isset($gd[$g][(int)$d['qty']])) $gd[$g][(int)$d['qty']] = (int)$d['price']; }
+        $prods = array_map(function ($p) use ($gd) { // snelknoppen: aantallen uit de staffels (bijv. 6 en 12), anders de zakgrootte
             $qs = array_values(array_unique(array_filter(array_map(function ($d) { return (int)($d['qty'] ?? 0); }, (array)($p['deals'] ?? [])), function ($x) { return $x > 1; })));
             if (!$qs && (int)($p['bagcap'] ?? 0) > 1) $qs = [(int)$p['bagcap']];
-            sort($qs); return ['id' => $p['id'], 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3)]; }, $s['products']);
+            sort($qs); $g = $p['group'] ?: $p['id']; return ['id' => $p['id'], 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3), 'price' => (int)$p['price'], 'g' => (string)$g, 'deals' => (object)($gd[$g] ?? [])]; }, $s['products']);
         out(['now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
     }
     if ($path === 'kraam/add') {
@@ -1347,7 +1352,7 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
     out(['err' => 'Niet gevonden'], 404);
 }
 if (strpos($path, 'admin/') === 0) {
-    $adminOnly = preg_match('#^admin/(season|settings|link|users|log)#', $path) && !($path === 'admin/links' && $m === 'GET');
+    $adminOnly = preg_match('#^admin/(season|settings|link|users|log|walkin)#', $path) && !($path === 'admin/links' && $m === 'GET');
     if ($adminOnly) authAdmin(); elseif ($m === 'GET') auth(); else auth(['admin', 'staff']); // alleen lezen mag alleen GET
     if ($path === 'admin/me') out(['name' => $ME[0], 'role' => $ME[1], 'roleName' => ROLES[$ME[1]]]);
     if ($path === 'admin/log' && $m === 'GET') out(q("select ts,user,role,action,detail from audit order by id desc limit 300")->fetchAll(PDO::FETCH_ASSOC));
@@ -1379,6 +1384,19 @@ if (strpos($path, 'admin/') === 0) {
             out(['ok' => true]);
         }
         out(['err' => 'Niet gevonden'], 404);
+    }
+    if ($path === 'admin/walkin' && $m === 'GET') { // aantallen kraambestellingen (de K-nummers), voor het scherm met de resetknoppen
+        $today = date('Y-m-d');
+        out(['today' => (int)q("select count(*) from walkin where day=?", [$today])->fetchColumn(), 'active' => (int)q("select count(*) from walkin where day=? and status in ('open','ready')", [$today])->fetchColumn(),
+            'all' => (int)q("select count(*) from walkin")->fetchColumn(), 'next' => 1 + (int)q("select coalesce(max(nr),0) from walkin where day=?", [$today])->fetchColumn()]);
+    }
+    if ($path === 'admin/walkin/reset' && $m === 'POST') { // kraambestellingen wissen: de nummering begint weer bij K1. Online bestellingen en de administratie blijven ongemoeid.
+        $all = ($body['scope'] ?? '') === 'all';
+        $db->exec('begin immediate');
+        $n = $all ? q("delete from walkin")->rowCount() : q("delete from walkin where day=?", [date('Y-m-d')])->rowCount();
+        q("delete from walkin_print where wid not in (select id from walkin)");
+        $db->exec('commit');
+        out(['ok' => true, 'deleted' => $n]);
     }
     if ($path === 'admin/season/stop' && $m === 'POST') { // seizoen stoppen of weer openen (alleen de melding op het formulier; de rest blijft werken)
         $s = getS(); $s['seasonStopped'] = !empty($body['stopped']); q("insert or replace into settings values('s2',?)", [json_encode($s)]); out(['ok' => true, 'stopped' => $s['seasonStopped']]);

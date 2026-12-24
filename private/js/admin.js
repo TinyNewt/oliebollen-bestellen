@@ -14,7 +14,7 @@ const HL=(location.search.match(/[?&]c=([0-9a-f]{24})/)||[])[1]||'';
 
 async function load(){
   cfg=await api('api/config'); orders=await api('api/admin/orders'+(HIST?'?hist=1':''));
-  const us=await api('api/admin/usage'); cfg.plimit=us.plimit;cfg.sold=us.sold;seasTxt(); cfg.pused=us.pused; cfg.products=us.products;
+  const us=await api('api/admin/usage'); cfg.plimit=us.plimit;cfg.sold=us.sold;seasTxt(); cfg.pused=us.pused; cfg.products=us.products; wkLoad();
   if(!$('md').options.length)init();else syncLists();
   $('hist').checked=HIST;seasTxt();buildFilter();render();
   if(HL&&!$('code').value)$('code').value=HL;
@@ -456,6 +456,16 @@ function addP(p){const id=p?p.id:'n'+Date.now(), r=$('pt').insertRow();r.dataset
    <td>${p?soldTxt(p):''}</td>
    <td><button data-onclick="rmRow(this)">✕</button></td>`;
   ['Product','Prijs per stuk','Groep (telt samen)','Staffel: aantal=prijs (hele groep)','Zakgroep','Max. per zak','Max. per tijdblok (hele groep)','Voorraad totaal (dit product)','Voorraad totaal (hele groep)','Verkocht',''].forEach((t,i)=>{if(r.cells[i])r.cells[i].dataset.label=t})}
+async function wkLoad(){
+  if(!ME||ME.role!=='admin')return;
+  const j=await api('api/admin/walkin');if(!j||j.err)return;
+  $('wkn').textContent=j.today;$('wkact').textContent=j.active;$('wknext').textContent='K'+j.next;$('wk1').disabled=!j.today;$('wk2').disabled=!j.all;
+  $('wksum').textContent='('+j.today+' vandaag)';cfg.wkAll=j.all}
+async function wkReset(scope){
+  const all=scope==='all';
+  if(!await UI.confirm((all?'ALLE kraambestellingen wissen (ook van eerdere dagen)?':'De kraambestellingen van vandaag wissen?')+'\n\nDe nummering begint daarna weer bij K1. Ze verdwijnen ook van het kijkscherm en het klantscherm. Dit kan niet ongedaan gemaakt worden. Online bestellingen blijven staan.',{ok:'Ja, wissen',title:'Kraambestellingen wissen'}))return;
+  const j=await api('api/admin/walkin/reset','POST',{scope:scope});if(j.err)return UI.alert(j.err);
+  $('wkm').textContent=j.deleted+' kraambestellingen gewist ✔';await wkLoad()}
 function seasTxt(){stopTxt();const t=cfg.seasonStart;const op=orders.filter(o=>inSeason(o)&&(o.status==='unpaid'||o.status==='pending')).length,pd=orders.filter(o=>inSeason(o)&&o.status==='paid'&&!o.done).length;$('seasopen').textContent=op;$('seaspaid').textContent=pd;$('seasd').textContent=t?new Date(t*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'}):'het begin (alle bestellingen)'}
 function stopTxt(){const s=!!cfg.seasonStopped;$('stopst').innerHTML=s?'<b data-style="color:#c0392b">— nu gestopt</b>':'<span data-style="color:#176b2c">— formulier is open</span>';$('stopbtn').textContent=s?'Seizoen weer openen':'Seizoen stoppen'}
 async function stopSeason(){const s=!cfg.seasonStopped;
@@ -579,14 +589,14 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({wkReset,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;
 async function whoami(){
   try{const r=await fetch('api/admin/me');if(!r.ok)return;ME=await r.json()}catch(e){return}
   document.body.classList.add('r-'+ME.role);$('uwho').innerHTML='Ingelogd als <b>'+esc(ME.name)+'</b> ('+esc(ME.roleName)+')';$('ubar').hidden=false;
-  if(ME.role==='admin')loadUsers();
+  if(ME.role==='admin'){loadUsers();wkLoad()}
 }
 async function loadUsers(){
   const j=await api('api/admin/users');if(!j.users)return;

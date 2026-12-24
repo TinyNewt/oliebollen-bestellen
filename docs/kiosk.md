@@ -31,7 +31,11 @@ Naast de online bestellingen komen er klanten aan de kraam die iets willen wat e
 
 **Kijkscherm en klantscherm** zijn ook vergrendeld: vegen, uitrekken en omlaag trekken (pagina verversen) doen niets, en de melding "Geen verbinding" komt over de bovenbalk heen in plaats van de rest op te schuiven. De kolom "Aan de kraam" op het kijkscherm blijft, zodra er die dag een kraambestelling is geweest, staan (dan met "Op dit moment niets"), zodat de kaarten niet steeds van breedte veranderen.
 
-Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder bedragen of namen. In het logboek staat wie wat deed.
+**Totaalbedrag:** onder de producten staat het **totaal** van wat u invult, nog voor u opslaat, zodat u het direct in de kas kunt tikken. Het is berekend met dezelfde prijzen en staffels als de online bestelling. Op de kaarten rechts staat het bedrag bij elke bestelling, opvallend oranje zolang er nog afgerekend moet worden. Het bedrag wordt alleen getoond en niet bewaard: de kas blijft de kas.
+
+**Kaartjes opnieuw beginnen:** in `/admin` (alleen beheerder) staat onder het kopje **Kraambestellingen resetten** een knop om de kraambestellingen van vandaag, of alle dagen, te wissen. De nummering begint daarna weer bij K1. Online bestellingen blijven ongemoeid. Wis dit niet zolang klanten nog een K-nummer vasthouden.
+
+Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder namen. In het logboek staat wie wat deed.
 
 ## Scherm voor klanten (`/klantscherm`)
 

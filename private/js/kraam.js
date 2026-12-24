@@ -60,19 +60,58 @@
     upd(); fitProds();
   }
   // Veel producten zonder scrollen: eerst ruim (naam boven de knoppen), past dat niet dan twee kolommen, past dat nog niet dan iets compacter.
+  // Alle kaartjes even hoog (alleen in de kaartjesweergave): de hoogste bepaalt
+  function eqProds(p) {
+    var t = p.children, i, m = 0;
+    for (i = 0; i < t.length; i++) t[i].style.height = '';
+    if (!p.className) return;
+    for (i = 0; i < t.length; i++) if (t[i].offsetHeight > m) m = t[i].offsetHeight;
+    for (i = 0; i < t.length; i++) t[i].style.height = m + 'px';
+  }
   function fitProds() {
     var p = $('prods'), g = document.querySelector('.kgrid'), steps = ['', 'd1', 'd2', 'd3'], i;
-    if (!p) return; p.className = ''; if (g) g.className = 'kgrid';
+    if (!p) return; p.className = ''; eqProds(p); if (g) g.className = 'kgrid';
     if (!fixedMode()) return;
-    for (i = 1; i < steps.length && p.scrollHeight > p.clientHeight + 1; i++) {
-      p.className = steps[i]; if (g) g.className = 'kgrid' + (steps[i] === 'd3' ? ' w' : ''); // laatste stap: drie kolommen, het formulier wordt breder
+    i = 0;
+    while (p.scrollHeight > p.clientHeight + 1 && i + 1 < steps.length) {
+      i++; p.className = steps[i]; if (g) g.className = 'kgrid' + (steps[i] === 'd3' ? ' w' : ''); // laatste stap: drie kolommen, het formulier wordt breder
+      eqProds(p);
     }
   }
+  // Totaalbedrag: goedkoopste combinatie van staffels en losse stuks per groep (zelfde regels als de online bestelling)
+  function bestCost(pc, d) {
+    var n, D = [0], ks = [], k, i, best = null, c, q;
+    pc = pc.slice().sort(function (a, b) { return b - a; }); n = pc.length;
+    for (q in d) if (d.hasOwnProperty(q) && parseInt(q, 10) > 0) ks.push(parseInt(q, 10));
+    for (k = 1; k <= n; k++) for (i = 0; i < ks.length; i++) {
+      q = ks[i];
+      if (k >= q && D[k - q] !== undefined) { c = D[k - q] + d[q]; if (D[k] === undefined || c < D[k]) D[k] = c; }
+    }
+    for (k = 0; k <= n; k++) {
+      if (D[k] === undefined) continue;
+      c = D[k]; for (i = k; i < n; i++) c += pc[i];
+      if (best === null || c < best) best = c;
+    }
+    return best || 0;
+  }
+  function total() {
+    var gr = {}, keys = [], i, j, p, n, t = 0, k;
+    for (i = 0; i < D.products.length; i++) {
+      p = D.products[i]; n = cart[p.id] || 0; if (n < 1) continue;
+      if (!gr[p.g]) { gr[p.g] = { pc: [], d: p.deals || {} }; keys.push(p.g); }
+      for (j = 0; j < n; j++) gr[p.g].pc.push(p.price || 0);
+    }
+    for (k = 0; k < keys.length; k++) t += bestCost(gr[keys[k]].pc, gr[keys[k]].d);
+    return t;
+  }
+  function eur(c) { return '\u20ac ' + (c / 100).toFixed(2).replace('.', ','); }
   function upd() {
-    var any = false;
+    var any = false, tv = $('ttv');
     D.products.forEach(function (p) { var e = $('q_' + p.id); if (e) { e.firstChild ? e.firstChild.nodeValue = cart[p.id] || 0 : e.appendChild(document.createTextNode(cart[p.id] || 0)); e.className = 'v ' + (cart[p.id] ? '' : 'z'); } });
     for (var k in cart) if (cart.hasOwnProperty(k) && cart[k] > 0) any = true;
     $('save').disabled = !any;
+    if (tv) tv.firstChild ? tv.firstChild.nodeValue = eur(total()) : tv.appendChild(document.createTextNode(eur(total())));
+    setCls($('tt'), 'z', !any);
     setCls($('p0'), 'on', !paid); setCls($('p1'), 'on', !!paid);
   }
   // Aantal invullen met een nummertoetsenbord (zoals een pinautomaat: 1 linksboven, onderaan wissen, 0 en OK)
@@ -112,7 +151,7 @@
   function card(o) {
     var rd = o.st === 'ready';
     return '<div class="ko ' + (rd ? 'rd' : '') + '"><div class="h"><span class="kn">K' + o.nr + '</span>' +
-      '<button type="button" class="bd p' + o.paid + '" data-onclick="togglePaid(' + o.id + ',' + (o.paid ? 0 : 1) + ')">' + (o.paid ? 'Betaald' : 'Nog afrekenen') + '</button></div>' +
+      '<button type="button" class="bd p' + o.paid + '" data-onclick="togglePaid(' + o.id + ',' + (o.paid ? 0 : 1) + ')">' + (o.paid ? 'Betaald' : 'Nog afrekenen') + '</button><span class="pr p' + o.paid + '">' + eur(o.total || 0) + '</span></div>' +
       '<div class="inf"><div class="it">' + itemsTxt(o.items) + '</div>' +
       '<div class="mt ' + (!rd && mins(o.created) >= 10 ? 'late' : '') + '">' + (rd ? 'Klaar sinds ' + hm(o.ready_at) + ' (' + mins(o.ready_at) + ' min)' : 'Besteld ' + hm(o.created) + ' \u00b7 wacht ' + mins(o.created) + ' min') + '</div></div>' +
       '<div class="bt">' +
