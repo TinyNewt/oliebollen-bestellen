@@ -328,9 +328,12 @@ function walkStatAdd($r) {
     if (!walkStatOn()) return;
     $qt = []; $ls = [];
     foreach ((json_decode((string)$r['items'], true) ?: []) as $l) { $k = (string)($l['id'] ?? ''); $qt[$k] = ($qt[$k] ?? 0) + (int)$l['qty']; $ls[] = ['name' => (string)$l['name'], 'qty' => (int)$l['qty']]; }
-    q("insert or ignore into walkin_stat(wid,created,day,items,total) values(?,?,?,?,?)", [(int)$r['id'], (int)$r['created'], (string)$r['day'], json_encode($ls), price(getS(), $qt)['total']]);
+    q("insert or ignore into walkin_stat(wid,created,day,items,total) values(?,?,?,?,?)", [(int)$r['id'], (int)$r['created'], (string)$r['day'], json_encode($ls), price(getSW(), $qt)['total']]);
 }
 function walkStatTime($r, $col, $v) { q("update walkin_stat set $col=? where wid=? and created=?", [$v, (int)$r['id'], (int)$r['created']]); } // $col komt alleen uit deze code
+// Producten die alleen aan de kraam verkocht worden (niet online te bestellen): eigen lijst in de instellingen, alleen naam en prijs. Voor het kraamscherm komen ze achter de online producten.
+function walkProducts() { $v = json_decode((string)q("select v from settings where k='walkprods'")->fetchColumn(), true); return is_array($v) ? $v : []; }
+function getSW() { $s = getS(); foreach (walkProducts() as $w) $s['products'][] = ['id' => $w['id'], 'name' => $w['name'], 'price' => (int)$w['price'], 'group' => '', 'deals' => []]; return $s; }
 function walkStatDel($r) { q("delete from walkin_stat where wid=? and created=?", [(int)$r['id'], (int)$r['created']]); }
 function price($s, $qty) {
     $groups = []; $lines = []; $single = 0; $gd = [];
@@ -765,6 +768,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/settings') $a = ['Instellingen gewijzigd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
+    elseif ($path === 'admin/walkin/products') $a = ['Kraamproducten gewijzigd', ''];
     elseif ($path === 'admin/walkin/track') $a = ['Kraamstatistiek bijhouden', !empty($b['on']) ? 'aan' : 'uit'];
     elseif ($path === 'admin/walkin/stats-reset') $a = ['Kraamstatistiek gewist', ''];
     elseif ($path === 'admin/walkin/reset') $a = ['Kraambestellingen gewist', ($b['scope'] ?? '') === 'all' ? 'alle dagen' : 'vandaag'];
@@ -1259,12 +1263,12 @@ if ($path === 'labels' && $m === 'GET') {
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van online bestellingen, voorraad en administratie.
     authPickup();
     $today = date('Y-m-d');
-    $ps = getS();
+    $ps = getSW();
     $row = function ($r) use ($ps) { $its = json_decode((string)$r['items'], true) ?: []; $qt = []; foreach ($its as $l) { $k = (string)($l['id'] ?? ''); if ($k === '') foreach ($ps['products'] as $pp) if ($pp['name'] === ($l['name'] ?? null)) $k = (string)$pp['id']; $qt[$k] = ($qt[$k] ?? 0) + (int)($l['qty'] ?? 0); }
         return ['total' => price($ps, $qt)['total'], 'id' => (int)$r['id'], 'nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'ready_at' => (int)($r['ready_at'] ?? 0), 'done_at' => (int)($r['done_at'] ?? 0),
         'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; };
     if ($path === 'kraam/data') {
-        $s = getS();
+        $s = getSW();
         $lst = array_map($row, q("select * from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
         $rec = array_map($row, q("select * from walkin where day=? and status in ('done','removed') order by coalesce(done_at,created) desc,id desc limit 5", [$today])->fetchAll(PDO::FETCH_ASSOC)); // voor 'terugzetten' na een vergissing
         $gd = []; // staffels per groep, voor het totaalbedrag op het scherm (zelfde regels als price())
@@ -1276,7 +1280,7 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
         out(['now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
     }
     if ($path === 'kraam/add') {
-        $pm = []; foreach (getS()['products'] as $p) $pm[(string)$p['id']] = $p['name'];
+        $pm = []; foreach (getSW()['products'] as $p) $pm[(string)$p['id']] = $p['name'];
         $its = [];
         foreach ((array)($body['items'] ?? []) as $x) {
             $id = (string)($x['id'] ?? ''); $qty = (int)($x['qty'] ?? 0);
@@ -1408,6 +1412,24 @@ if (strpos($path, 'admin/') === 0) {
             out(['ok' => true]);
         }
         out(['err' => 'Niet gevonden'], 404);
+    }
+    if ($path === 'admin/walkin/products' && $m === 'GET') out(['products' => walkProducts()]);
+    if ($path === 'admin/walkin/products' && $m === 'PUT') { // producten alleen aan de kraam: naam en prijs
+        $old = []; foreach (walkProducts() as $w) $old[$w['id']] = true;
+        $seq = (int)q("select v from settings where k='walkprods_seq'")->fetchColumn(); foreach (array_keys($old) as $id) $seq = max($seq, (int)substr($id, 3));
+        $names = []; foreach (getS()['products'] as $p) $names[mb_strtolower(trim($p['name']))] = true;
+        $list = [];
+        foreach ((array)($body['products'] ?? []) as $x) {
+            $n = trim(preg_replace('/[\x00-\x1f]+/u', ' ', (string)($x['name'] ?? ''))); $n = mb_substr($n, 0, 40);
+            if ($n === '') out(['err' => 'Vul bij elk product een naam in.'], 400);
+            $pr = $x['price'] ?? null; if (!is_numeric($pr) || $pr < 0 || $pr > 99999) out(['err' => 'Ongeldige prijs bij ' . $n . '.'], 400);
+            $k = mb_strtolower($n); if (isset($names[$k])) out(['err' => 'De naam "' . $n . '" bestaat al (online of aan de kraam). Kies een andere naam.'], 400); $names[$k] = true;
+            $id = (string)($x['id'] ?? ''); if (!isset($old[$id])) $id = 'kr_' . (++$seq);
+            $list[] = ['id' => $id, 'name' => $n, 'price' => (int)round($pr)];
+        }
+        if (count($list) > 40) out(['err' => 'Maximaal 40 producten aan de kraam.'], 400);
+        q("insert or replace into settings values('walkprods',?)", [json_encode($list)]); q("insert or replace into settings values('walkprods_seq',?)", [(string)$seq]);
+        out(['ok' => true, 'products' => $list]);
     }
     if ($path === 'admin/walkin/stats' && $m === 'GET') { // kraamstatistiek per dag en per product
         $days = []; $sum = ['orders' => 0, 'total' => 0, 'products' => []];

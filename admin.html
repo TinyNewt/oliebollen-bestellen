@@ -167,6 +167,10 @@
  <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:200px"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
 </details>
 <details class="adm" id="wkbox" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Kraamverkoop: statistiek en K-nummers</b> <small id="wksum" data-style="color:#777"></small></summary>
+ <h4 data-style="margin:10px 0 4px">Producten alleen aan de kraam</h4>
+ <p><small>Producten die u niet online verkoopt maar wel aan de kraam. Ze verschijnen op <code>/kraam</code> achter de online producten, tellen mee in het totaalbedrag en de statistiek, en staan op de bon en het kijkscherm. Alleen naam en prijs (per stuk). De online producten staan bij de instellingen hierboven.</small></p>
+ <div id="wkpl"></div>
+ <div data-style="margin-top:6px"><button type="button" data-onclick="wkpAdd()" data-style="padding:6px 10px">+ Product toevoegen</button> <button type="button" id="wkps" data-onclick="wkpSave()" data-style="padding:6px 10px;background:#1f5f8b;color:#fff;border:0;border-radius:6px">Opslaan</button> <span id="wkpm"></span></div>
  <h4 data-style="margin:10px 0 4px">Statistiek</h4>
  <p><small>Wat er aan de kraam is verkocht (<code>/kraam</code>): per dag en per product, zonder K-nummers. Handig omdat de Zettle alleen een bedrag kent. De statistiek blijft bewaard als u de K-nummers hieronder wist. Een verwijderde kraambestelling telt niet mee. Het bedrag is berekend met de prijslijst op het moment van invoeren.</small></p>
  <label data-style="font-weight:400"><input type="checkbox" id="wkt" data-onchange="wkTrack()"> kraambestellingen bijhouden voor de statistiek</label>
