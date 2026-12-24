@@ -1,9 +1,13 @@
 name: Windows-programma bouwen
 
+# Bij elke wijziging op main en op verzoek: bouwt de .exe en zet hem bij Releases (tag "nieuwste").
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   windows:
@@ -22,8 +26,11 @@ jobs:
         with:
           name: OliebollenLabelprinter
           path: dist/OliebollenLabelprinter.exe
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Release "nieuwste"
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: nieuwste
+          name: Nieuwste versie
+          body: Download OliebollenLabelprinter.exe hieronder (bij Assets) en start hem. Installeren is niet nodig.
           files: dist/OliebollenLabelprinter.exe
+          make_latest: true

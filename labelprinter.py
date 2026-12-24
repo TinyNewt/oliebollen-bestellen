@@ -145,7 +145,7 @@ class Venster:
         self.nr.bind("<Return>", lambda e: self.druk_nummer())
         ttk.Button(een, text="Afdrukken", command=self.druk_nummer).pack(side="left")
         ttk.Button(een, text="Testlabel", command=self.test).pack(side="right")
-        ttk.Button(een, text="Teksten aanpassen (tip en groet)", command=self.open_map).pack(side="right", padx=6)
+        ttk.Button(een, text="Teksten aanpassen", command=self.open_map).pack(side="right", padx=6)
 
         self.status = tk.StringVar(value="")
         ttk.Label(self.root, textvariable=self.status, padding=(8, 4), relief="sunken", anchor="w").pack(fill="x", side="bottom")
@@ -308,13 +308,39 @@ class Venster:
                     lambda r, f: self.fout(f) if f else self.zet("Testlabel afgedrukt op %s" % p), "Testlabel wordt afgedrukt ...")
 
     def open_map(self):
-        import os
-        label_config.teksten()
-        m = label_config.map_pad()
-        if sys.platform.startswith("win"):
-            os.startfile(m)  # noqa
-        else:
-            self.mb.showinfo("Map", m)
+        """Venster om de tip en de groet op het label aan te passen (geen Kladblok nodig)."""
+        tk, ttk = self.tk, self.ttk
+        tip, groet = label_config.teksten()
+        w = tk.Toplevel(self.root)
+        w.title("Teksten op het label")
+        w.transient(self.root)
+        w.grab_set()
+        f = ttk.Frame(w, padding=12)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="Tip (een laatste regel die met > begint komt in het kader met het potlood):").pack(anchor="w")
+        t1 = tk.Text(f, width=64, height=9, wrap="word")
+        t1.insert("1.0", tip)
+        t1.pack(pady=(2, 10))
+        ttk.Label(f, text="Groet onderaan ({jaar} wordt het nieuwe jaar, {bedrijf} de bedrijfsnaam):").pack(anchor="w")
+        t2 = tk.Text(f, width=64, height=4, wrap="word")
+        t2.insert("1.0", groet)
+        t2.pack(pady=(2, 10))
+        knoppen = ttk.Frame(f)
+        knoppen.pack(fill="x")
+
+        def standaard():
+            t1.delete("1.0", "end")
+            t2.delete("1.0", "end")
+            t1.insert("1.0", label_render.STANDAARD_TIP)
+            t2.insert("1.0", label_render.STANDAARD_GROET)
+
+        def opslaan():
+            label_config.bewaar_teksten(t1.get("1.0", "end"), t2.get("1.0", "end"))
+            w.destroy()
+            self.zet("Teksten opgeslagen. Ze staan op de volgende labels.")
+        ttk.Button(knoppen, text="Standaardtekst terugzetten", command=standaard).pack(side="left")
+        ttk.Button(knoppen, text="Opslaan", command=opslaan).pack(side="right")
+        ttk.Button(knoppen, text="Annuleren", command=w.destroy).pack(side="right", padx=6)
 
     def instellingen(self):
         tk, ttk = self.tk, self.ttk

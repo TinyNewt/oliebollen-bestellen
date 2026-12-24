@@ -16,7 +16,7 @@ Een label is zo lang als nodig is (een lange opmerking of veel regels geven een 
 
 ## Installeren
 
-1. Download `OliebollenLabelprinter.exe` bij *Actions* of *Releases* van deze repo (zie "Zelf bouwen" hieronder) en zet hem waar u wilt. Installeren is niet nodig.
+1. Download `OliebollenLabelprinter.exe` bij *Releases* (rechts op de startpagina van deze repo, "Nieuwste versie", onder *Assets*) en zet hem waar u wilt. Installeren is niet nodig. Alles gaat via het venster, een opdrachtregel is niet nodig.
 2. De Brother QL-570 blijft gewoon geinstalleerd met het gewone Brother-stuurprogramma (P-touch Editor blijft dus werken). Het programma stuurt de afdruk als ruwe opdracht naar die Windows-printer.
 3. **Belangrijk voor de QL-570:** de lamp van **Editor Lite** moet **uit** zijn (houd de Editor Lite-knop ingedrukt tot de groene lamp uit is). Anders wordt de printer als USB-stick gezien en accepteert hij geen afdrukopdracht.
 4. Plaats de rol met 62 mm etiketten (de "DK-22205" doorlopende rol of vergelijkbaar).
@@ -48,14 +48,14 @@ Het logo wordt zwart-wit gemaakt (gerasterd), kleurenlogo's zijn dus prima.
 
 ## Eigen teksten
 
-In `%APPDATA%\Oliebollen Labelprinter\` staan twee tekstbestanden die u in Kladblok kunt aanpassen (knop *Teksten aanpassen*):
+Met de knop *Teksten aanpassen* opent een venster waarin u twee teksten wijzigt (en met een knop de standaardtekst terugzet):
 
-- `tip.txt`: de tip over opwarmen. Een laatste regel die met `>` begint komt in het kader met het potlood.
-- `groet.txt`: de groet onderaan. `{jaar}` wordt het nieuwe jaar (vanaf november het volgende jaar) en `{bedrijf}` de bedrijfsnaam.
+- Tip: de tip over opwarmen. Een laatste regel die met `>` begint komt in het kader met het potlood.
+- Groet: de groet onderaan. `{jaar}` wordt het nieuwe jaar (vanaf november het volgende jaar) en `{bedrijf}` de bedrijfsnaam.
 
-## Opdrachtregel
+## Opdrachtregel (alleen voor wie dat wil)
 
-Ook zonder venster te gebruiken (bijvoorbeeld voor een snelkoppeling):
+Het programma werkt volledig via het venster. Voor wie wil, kan het ook zonder venster (de `.exe` heeft geen consolevenster, dit werkt dus met `python labelprinter.py`):
 
 ```
 python labelprinter.py --dag 2026-12-31               # alle labels van die dag afdrukken
@@ -86,7 +86,7 @@ De layout, de bestelkoppeling, de volgorde en de printopdracht (rasterdata voor 
 
 ## Zelf bouwen
 
-De `.exe` wordt gebouwd door GitHub Actions (`.github/workflows/build.yml`): kies *Actions > Windows-programma bouwen > Run workflow*, of maak een tag `v1.0`; dan staat het programma als bijlage bij de run of de release.
+De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/build.yml`) bij elke wijziging op `main`, en komt dan bij *Releases* als "Nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
 
 Zelf draaien (Windows of Linux, Python 3.10 of nieuwer):
 

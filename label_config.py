@@ -57,6 +57,14 @@ def bewaar(c):
         json.dump({k: c.get(k, "") for k in ("url", "sleutel", "printer")}, f, indent=2)
 
 
+def bewaar_teksten(tip, groet):
+    """Schrijft tip en groet weg. Leeg = standaardtekst terug."""
+    os.makedirs(map_pad(), exist_ok=True)
+    for naam, tekst, std in (("tip.txt", tip, STANDAARD_TIP), ("groet.txt", groet, STANDAARD_GROET)):
+        with open(os.path.join(map_pad(), naam), "w", encoding="utf-8") as f:
+            f.write((tekst.strip() or std) + "\n")
+
+
 def teksten():
     """tip.txt en groet.txt: bij het eerste gebruik aangemaakt met de standaardtekst, daarna kunt u ze in Kladblok aanpassen."""
     os.makedirs(map_pad(), exist_ok=True)
