@@ -817,7 +817,7 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $onder = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('site/klantscherm-onderaan'))), function ($l) { return $l !== '' && $l[0] !== '#'; })); // teksten zijn aanpasbaar in templates/site/klantscherm-*.html
     $mel = []; // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
     foreach (glob(__DIR__ . '/templates/site/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
-    sort($mel);
+    sort($mel, SORT_NATURAL); // op nummer: 10 komt na 9
     $meldingen = array_values(array_filter(array_map(function ($b) { return trim(tpl('site/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)])); }, array_slice($mel, 0, 12)), function ($x) { return $x !== ''; }));
     $cl = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
     $elke = $cl(KLANT_MELDING_ELKE, 0, 3600);

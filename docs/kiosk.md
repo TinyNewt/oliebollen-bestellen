@@ -45,12 +45,12 @@ Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, conf
 - **Klaar! Kom ze halen:** kraambestellingen die op **Klaar** staan, in het groen. Een online bestelling die te laat was en daarna alsnog is ingepakt, komt hier ook te staan, zodat de wachtende klant het ziet. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
 - **Animatie:** zodra een bestelling klaar is, vliegt het nummer van "Wordt gebakken" naar "Klaar" (en kleurt onderweg groen). Een nieuw nummer ploft erin. Is de bestelling afgehaald of meegegeven, dan ploft het nummer uiteen als vuurwerk. Als de animatie om wat voor reden ook niet kan, werkt het scherm gewoon door zonder.
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
-- **Meldingen over het hele scherm:** af en toe verdwijnt het scherm een paar seconden achter een melding, bijvoorbeeld met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam". U kunt zoveel meldingen maken als u wilt; ze komen om de beurt. Heeft u er geen, dan komt er nooit een melding. Is de wachtrij helemaal leeg, dan ziet u alleen de meldingen, de een na de ander, met een zachte overgang (het gewone scherm schemert er niet tussendoor). Komt er een bestelling bij, dan verdwijnt de melding meteen en ziet u het gewone scherm. Verandert er iets in de nummers, dan verdwijnt een melding ook meteen, zodat u de animatie ziet.
+- **Meldingen over het hele scherm:** af en toe verdwijnt het scherm een paar seconden achter een melding, bijvoorbeeld met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam". U kunt maximaal 12 meldingen maken; ze komen om de beurt. Heeft u er geen, dan komt er nooit een melding. Is de wachtrij helemaal leeg, dan ziet u alleen de meldingen, de een na de ander, met een zachte overgang (het gewone scherm schemert er niet tussendoor). Komt er een bestelling bij, dan verdwijnt de melding meteen en ziet u het gewone scherm. Verandert er iets in de nummers, dan verdwijnt een melding ook meteen, zodat u de animatie ziet.
 - **Animatie:** zodra een bestelling klaar is, vliegt het nummer van "Wordt gebakken" naar "Klaar" (en kleurt onderweg groen). Is de bestelling afgehaald of meegegeven, dan ploft het nummer uiteen als vuurwerk. Als de animatie om wat voor reden ook niet kan, werkt het scherm gewoon door zonder.
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
 - Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = online bestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
 
-<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"> <img src="klantscherm-koffie.png" alt="De melding voor koffie en warme chocolademelk" width="520"> <img src="klantscherm-draaiorgel.png" alt="De melding over het draaiorgel" width="520"> <img src="klantscherm-nieuwjaar.png" alt="De nieuwjaarswens" width="520"> <img src="klantscherm-weetjes.png" alt="Oliebollen weetjes" width="520"></p>
+<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"> <img src="klantscherm-koffie.png" alt="De melding voor koffie en warme chocolademelk" width="520"> <img src="klantscherm-draaiorgel.png" alt="De melding over het draaiorgel" width="520"> <img src="klantscherm-nieuwjaar.png" alt="De nieuwjaarswens" width="520"> <img src="klantscherm-weetjes.png" alt="De acht meldingen met oliebollen weetjes" width="520"></p>
 
 ### Teksten aanpassen (templates)
 
@@ -64,7 +64,20 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 | `klantscherm-melding-2-koffie.html` | Melding over koffie en warme chocolademelk op de tafel buiten, met mokjes, stoom en sneeuw. Niet nodig? Verwijder het bestand. |
 | `klantscherm-melding-3-draaiorgel.html` | Melding over het draaiorgel met vrolijke muziek, met slingers, dansend orgel, knipperende lampjes en zwevende noten. Niet nodig? Verwijder het bestand. |
 | `klantscherm-melding-4-nieuwjaar.html` | Nieuwjaarswens met oliebollen, partyhoedje, vuurwerk en confetti. `{{bedrijf}}` wordt de bedrijfsnaam en `{{jaar}}` het nieuwe jaar (vanaf november het volgende jaar). Niet nodig? Verwijder het bestand. |
-| `klantscherm-melding-5-weetjes.html` | Vijf oliebollen weetjes met bronvermelding. Elk weetje is een blok `<div class="wj">`. Maak er niet te veel van: een melding staat maar enkele seconden. Niet nodig? Verwijder het bestand. |
+| `klantscherm-melding-5-weetjes-geschiedenis.html` | Weetjes. 1652, 1667 en 1868, met een schilderijlijst en kaarslicht. |
+| `klantscherm-melding-6-weetjes-oudjaar.html` | Weetjes. Waarom met oud en nieuw, met zingende oliebollen in de sneeuw. |
+| `klantscherm-melding-7-weetjes-bakken.html` | Weetjes. Wat er in de pan gebeurt, in drie stappen. |
+| `klantscherm-melding-8-weetjes-calorieen.html` | Weetjes. Een weegschaal: een krentenbol tegen twee boterhammen, met de kcal per stuk. |
+| `klantscherm-melding-9-weetjes-krenten.html` | Weetjes. Met of zonder krenten: 65% tegen 35%. |
+| `klantscherm-melding-10-weetjes-wereld.html` | Weetjes. Namen in andere landen, met een draaiende wereldbol en tekstballonnen. |
+| `klantscherm-melding-11-weetjes-donut.html` | Weetjes. De oliekoek als opa van de donut. |
+| `klantscherm-melding-12-weetjes-cijfers.html` | Weetjes. Drie kaarten met grote getallen. |
+
+**Nummering:** 1 tot en met 4 zijn de gewone meldingen, 5 tot en met 12 de weetjes. Het scherm toont ze op volgorde van nummer (10 komt dus na 9). Een andere volgorde? Verander het nummer in de bestandsnaam.
+
+**Weetjes:** de bronnen staan klein onderaan elke melding. Een weetje niet meer? Verwijder het bestand. De tekeningen (oliebol met of zonder krenten, gezichtje, muts, brood, donut) staan in `klantscherm.html`, zodat de sjablonen klein blijven. Heeft u nog het oude bestand `klantscherm-melding-5-weetjes.html` op de server, verwijder dat dan: de inhoud zit in de nieuwe weetjes.
+
+**Maximaal 12 meldingen:** het scherm gebruikt de eerste 12 bestanden op volgorde van naam, en dat zijn er nu precies 12. Wilt u er een bij, verwijder dan een ander. Met 12 meldingen en `KLANT_MELDING_ELKE` op 60 seconden komt elke melding eens in de 12 minuten langs. Voor de weetjes is `KLANT_MELDING_DUUR` op 15 prettiger om alles te kunnen lezen.
 
 Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (zonder meldingbestanden komt er geen melding).
 

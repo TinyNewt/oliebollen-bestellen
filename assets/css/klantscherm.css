@@ -132,23 +132,85 @@ svg{display:block}
 .fw2{-webkit-animation-delay:.9s;animation-delay:.9s}.fw3{-webkit-animation-delay:1.8s;animation-delay:1.8s}.fw4{-webkit-animation-delay:2.3s;animation-delay:2.3s}
 @-webkit-keyframes fwk{0%{opacity:0;-webkit-transform:scale(.2)}15%{opacity:1}100%{opacity:0;-webkit-transform:scale(1.2)}}
 @keyframes fwk{0%{opacity:0;transform:scale(.2)}15%{opacity:1}100%{opacity:0;transform:scale(1.2)}}
-/* melding oliebollen weetjes */
-.wt{-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;background:-webkit-radial-gradient(75% 60%,circle,rgba(255,170,60,.22),rgba(255,170,60,0) 55%);background:radial-gradient(circle at 75% 60%,rgba(255,170,60,.22),rgba(255,170,60,0) 55%)}
-.wt .sn{width:1.1vh;height:1.1vh;opacity:.7}
-.wtc{position:relative;width:76vw;max-width:150vh}
-.wt .kf0{margin-bottom:1vh;font-size:2.8vh}.wt .vb1{font-size:7vh;margin-bottom:2vh}
-.wj{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;margin-bottom:1.7vh}
-.wjb{-webkit-flex:none;flex:none;width:17vh;text-align:center;font-size:3.5vh;font-weight:800;line-height:1;color:#1d1240;background:#ffd24d;border-radius:2.6vh;padding:1.7vh 0;margin-right:2.6vh}
-.wj:nth-child(4) .wjb{background:#ff8fb3}.wj:nth-child(5) .wjb{background:#6fd6ff}.wj:nth-child(6) .wjb{background:#8ee26b}.wj:nth-child(7) .wjb{background:#ff9f43}
-.wjt{font-size:3.5vh;line-height:1.22;color:#fff;font-weight:500}.wjt b{color:#ffd77a;font-weight:800}
-.wbr{margin-top:2.2vh;font-size:2.1vh;color:#aab0e8}
-.wtb{position:absolute;width:20vh;height:20vh;-webkit-animation:fl 3.6s ease-in-out infinite;animation:fl 3.6s ease-in-out infinite}
-.wtb1{right:3vw;top:7vh}.wtb2{right:9vw;bottom:5vh;width:14vh;height:14vh;-webkit-animation-delay:1.2s;animation-delay:1.2s}
+/* meldingen met oliebollen weetjes: elk thema (w1 tot w8) heeft een eigen kleur en tekening. wxa = tekening, wxt = tekst, wxf = volle breedte */
+.wx{overflow:hidden;padding:0 3vw}
+.w1{background:#1f0a1c;background:-webkit-radial-gradient(24% 50%,circle,rgba(255,190,90,.34),rgba(255,190,90,0) 60%),-webkit-linear-gradient(top,#4a1626,#1f0a1c);background:radial-gradient(circle at 24% 50%,rgba(255,190,90,.34),rgba(255,190,90,0) 60%),linear-gradient(to bottom,#4a1626,#1f0a1c)}
+.w2{background:#07232f;background:-webkit-radial-gradient(24% 50%,circle,rgba(120,255,190,.34),rgba(120,255,190,0) 60%),-webkit-linear-gradient(top,#0b4a47,#07232f);background:radial-gradient(circle at 24% 50%,rgba(120,255,190,.34),rgba(120,255,190,0) 60%),linear-gradient(to bottom,#0b4a47,#07232f)}
+.w3{background:#1c1450;background:-webkit-radial-gradient(24% 50%,circle,rgba(140,170,255,.34),rgba(140,170,255,0) 60%),-webkit-linear-gradient(top,#10204f,#1c1450);background:radial-gradient(circle at 24% 50%,rgba(140,170,255,.34),rgba(140,170,255,0) 60%),linear-gradient(to bottom,#10204f,#1c1450)}
+.w4{background:#101a4a;background:-webkit-radial-gradient(24% 50%,circle,rgba(90,200,255,.34),rgba(90,200,255,0) 60%),-webkit-linear-gradient(top,#0a3a6b,#101a4a);background:radial-gradient(circle at 24% 50%,rgba(90,200,255,.34),rgba(90,200,255,0) 60%),linear-gradient(to bottom,#0a3a6b,#101a4a)}
+.w5{background:#24103f;background:-webkit-radial-gradient(24% 50%,circle,rgba(255,120,180,.34),rgba(255,120,180,0) 60%),-webkit-linear-gradient(top,#5a1650,#24103f);background:radial-gradient(circle at 24% 50%,rgba(255,120,180,.34),rgba(255,120,180,0) 60%),linear-gradient(to bottom,#5a1650,#24103f)}
+.w6{background:#24102c;background:-webkit-radial-gradient(50% 50%,circle,rgba(255,190,80,.34),rgba(255,190,80,0) 60%),-webkit-linear-gradient(top,#5b2a0c,#24102c);background:radial-gradient(circle at 50% 50%,rgba(255,190,80,.34),rgba(255,190,80,0) 60%),linear-gradient(to bottom,#5b2a0c,#24102c)}
+.w7{background:#260c14;background:-webkit-radial-gradient(24% 50%,circle,rgba(255,150,50,.34),rgba(255,150,50,0) 60%),-webkit-linear-gradient(top,#5a1d0c,#260c14);background:radial-gradient(circle at 24% 50%,rgba(255,150,50,.34),rgba(255,150,50,0) 60%),linear-gradient(to bottom,#5a1d0c,#260c14)}
+.w8{background:#1b0d3d;background:-webkit-radial-gradient(50% 50%,circle,rgba(255,110,140,.34),rgba(255,110,140,0) 60%),-webkit-linear-gradient(top,#4b1360,#1b0d3d);background:radial-gradient(circle at 50% 50%,rgba(255,110,140,.34),rgba(255,110,140,0) 60%),linear-gradient(to bottom,#4b1360,#1b0d3d)}
+.wxa{position:relative;-webkit-flex:none;flex:none;width:35vw;height:78vh;margin-right:3vw}.wxa svg{width:100%;height:100%}
+.wxt{position:relative;-webkit-flex:none;flex:none;width:55vw}.wxf{position:relative;width:100%;text-align:center}
+.wx .kf0{font-size:2.8vh;margin-bottom:1.4vh}.wx .vb1{font-size:8vh;margin-bottom:3vh}
+.wj{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;margin-bottom:2.6vh;-webkit-animation:wpop .6s ease-out both;animation:wpop .6s ease-out both}
+.wjb{-webkit-flex:none;flex:none;width:18vh;text-align:center;font-size:4.4vh;font-weight:800;line-height:1;color:#1d1240;background:#ffd24d;border-radius:2.6vh;padding:2.2vh 0;margin-right:2.6vh;-webkit-transform:rotate(-2deg);transform:rotate(-2deg)}
+.wj:nth-child(4) .wjb{background:#ff8fb3;-webkit-transform:rotate(2deg);transform:rotate(2deg)}.wj:nth-child(5) .wjb{background:#6fd6ff}
+.wjt,.wjx{font-size:4.2vh;line-height:1.24;color:#fff;font-weight:500}.wjt b,.wjx b,.wvt b{color:#ffd77a;font-weight:800}
+.wjx{display:block}
+.wj:nth-child(3){-webkit-animation-delay:.5s;animation-delay:.5s}.wj:nth-child(4),.wkc{-webkit-animation-delay:1s;animation-delay:1s}.wj:nth-child(5){-webkit-animation-delay:1.5s;animation-delay:1.5s}
+.wbr{margin-top:2.6vh;font-size:2.1vh;color:#c3c6ea}
+/* calorieen: vier ronde bordjes */
+.wkc{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-animation:wpop .6s ease-out both;animation:wpop .6s ease-out both;-webkit-animation-delay:1s;animation-delay:1s}
+.wk{-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;min-width:0;margin-right:1.4vh;padding:1.8vh .6vh;text-align:center;background:#fff;color:#0b3a3a;border-radius:2.4vh;border-bottom:.9vh solid #ffd24d}.wk:last-child{margin-right:0}
+.wk:nth-child(2){border-color:#ff8fb3}.wk:nth-child(3){border-color:#8ee26b}.wk:nth-child(4){border-color:#6fd6ff}
+.wk b{display:block;font-size:7.4vh;line-height:1}.wk span{display:block;font-size:2.5vh;line-height:1.15;font-weight:700;margin-top:.6vh}
+/* wereld: tekstballonnen */
+.wbs{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap}
+.wb{position:relative;margin:0 1.8vh 2.4vh 0;padding:1.4vh 2.4vh 1.6vh;border-radius:2.6vh;background:#fff;color:#14204d;-webkit-animation:wpop .6s ease-out both;animation:wpop .6s ease-out both}
+.wb:after{content:"";position:absolute;left:3.4vh;bottom:-1.7vh;border-left:1.7vh solid transparent;border-right:1.7vh solid transparent;border-top:1.8vh solid #fff}
+.wb2{background:#ffd9e6;-webkit-animation-delay:.3s;animation-delay:.3s}.wb3{background:#fff0b8;-webkit-animation-delay:.6s;animation-delay:.6s}.wb4{background:#d5f7c8;-webkit-animation-delay:.9s;animation-delay:.9s}.wb5{background:#cfeeff;-webkit-animation-delay:1.2s;animation-delay:1.2s}
+.wb2:after{border-top-color:#ffd9e6}.wb3:after{border-top-color:#fff0b8}.wb4:after{border-top-color:#d5f7c8}.wb5:after{border-top-color:#cfeeff}
+.wbl{font-size:2.3vh;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#6a3a86}.wbn{font-size:4.8vh;font-weight:800;line-height:1.12}.wbv{font-size:2.8vh;font-style:italic}
+/* krenten: twee teams en een balk */
+.wvs{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;-webkit-box-align:end;-webkit-align-items:flex-end;align-items:flex-end}
+.wv svg{margin:0 auto;-webkit-animation:hop .7s ease-in-out infinite alternate;animation:hop .7s ease-in-out infinite alternate}.wv1 svg{width:36vh;height:36vh}.wv2 svg{width:25vh;height:25vh;-webkit-animation-delay:.35s;animation-delay:.35s}
+.wv{width:42vh}.wvp{font-size:9vh;font-weight:800;line-height:1;color:#ffd24d}.wv2 .wvp{color:#7fe0ff}.wvl{font-size:3.4vh;font-weight:700}
+.wvm{font-size:5vh;font-weight:800;font-style:italic;color:#ff9f43;padding:0 2vw 14vh}
+.wbar{width:70vw;height:3.4vh;margin:2vh auto 0;border-radius:2vh;background:#5fc8f0;overflow:hidden}.wba{width:65%;height:100%;background:#ffd24d;-webkit-transform-origin:0 0;transform-origin:0 0;-webkit-animation:wgrow 1.6s ease-out both;animation:wgrow 1.6s ease-out both}
+.wvt{font-size:3.6vh;margin-top:1.8vh}.w6 .wbr,.w8 .wbr{margin-top:1.4vh}.w6 .vb1{margin-bottom:0}
+/* cijfers: drie kermiskaarten */
+.wcs{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;-webkit-box-align:stretch;-webkit-align-items:stretch;align-items:stretch}
+.wcc{width:28vw;margin:0 1vw;padding:2vh 1.6vw 2.4vh;background:#fff8e6;color:#3a1230;border-radius:3vh;border:.8vh dashed #ffb84d;box-shadow:0 1vh 0 rgba(0,0,0,.3);-webkit-animation:wpop .6s ease-out both;animation:wpop .6s ease-out both}
+.wc2{border-color:#ff8fb3;-webkit-animation-delay:.5s;animation-delay:.5s}.wc3{border-color:#6fd6ff;-webkit-animation-delay:1s;animation-delay:1s}
+.wcc svg{width:100%;height:19vh}.wcn{font-size:8.6vh;font-weight:800;line-height:1.1;color:#c2264f}.wct{font-size:3.1vh;line-height:1.22}
+/* beweging in de tekeningen: alles draait om 0,0 van de eigen groep, dat werkt ook in oude browsers */
+.mu1{color:#e0503c}.mu2{color:#2f9e8f}.mu3{color:#4a7fe0}
+.wbo{-webkit-animation:hop .8s ease-in-out infinite alternate;animation:hop .8s ease-in-out infinite alternate}.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}
+.wfl{-webkit-animation:wflik .5s ease-in-out infinite alternate;animation:wflik .5s ease-in-out infinite alternate}.wsc{-webkit-animation:wtilt 3s ease-in-out infinite;animation:wtilt 3s ease-in-out infinite}.whr{-webkit-animation:whart 1s ease-in-out infinite;animation:whart 1s ease-in-out infinite}
+.wgo{-webkit-animation:wglobe 14s linear infinite;animation:wglobe 14s linear infinite}.wro{-webkit-animation:wturn 5s ease-in-out infinite;animation:wturn 5s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
+.wbb{-webkit-animation:wbel 1.8s linear infinite;animation:wbel 1.8s linear infinite}.wbb.wd2{-webkit-animation-delay:.6s;animation-delay:.6s}.wbb.wd3{-webkit-animation-delay:1.2s;animation-delay:1.2s}
+.wli{-webkit-animation:bln 2.4s ease-in-out infinite alternate;animation:bln 2.4s ease-in-out infinite alternate}
+@-webkit-keyframes wpop{0%{opacity:0;-webkit-transform:translateY(4vh) scale(.9)}100%{opacity:1;-webkit-transform:translateY(0) scale(1)}}
+@keyframes wpop{0%{opacity:0;transform:translateY(4vh) scale(.9)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@-webkit-keyframes wgrow{0%{-webkit-transform:scaleX(0)}100%{-webkit-transform:scaleX(1)}}
+@keyframes wgrow{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+@-webkit-keyframes wflik{0%{-webkit-transform:scale(1,1)}100%{-webkit-transform:scale(.86,1.14)}}
+@keyframes wflik{0%{transform:scale(1,1)}100%{transform:scale(.86,1.14)}}
+@-webkit-keyframes wtilt{0%,100%{-webkit-transform:rotate(-3deg)}50%{-webkit-transform:rotate(3deg)}}
+@keyframes wtilt{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@-webkit-keyframes whart{0%,100%{-webkit-transform:scale(1)}50%{-webkit-transform:scale(1.35)}}
+@keyframes whart{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+@-webkit-keyframes wglobe{0%{-webkit-transform:translateX(0)}100%{-webkit-transform:translateX(-330px)}}
+@keyframes wglobe{0%{transform:translateX(0)}100%{transform:translateX(-330px)}}
+@-webkit-keyframes wturn{0%,40%{-webkit-transform:rotate(0deg)}60%,100%{-webkit-transform:rotate(180deg)}}
+@keyframes wturn{0%,40%{transform:rotate(0deg)}60%,100%{transform:rotate(180deg)}}
+@-webkit-keyframes wspin{0%{-webkit-transform:rotate(0deg)}100%{-webkit-transform:rotate(360deg)}}
+@keyframes wspin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+@-webkit-keyframes wbel{0%{opacity:0;-webkit-transform:translateY(0)}20%{opacity:.9}100%{opacity:0;-webkit-transform:translateY(-96px)}}
+@keyframes wbel{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}100%{opacity:0;transform:translateY(-96px)}}
 @media (orientation:portrait){
   .main{-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
   .pn.busy{margin:0 0 1.4vh;-webkit-flex:4 1 0;flex:4 1 0}.pn.rdy{-webkit-flex:6 1 0;flex:6 1 0}
   .ttl{font-size:4.6vh}.brand{font-size:2.2vh}.ob.bs{width:5vh;height:5vh}.clock{font-size:3vh}
   .tick{font-size:2.6vh}.lg{display:none}
   .rw .ob.big{width:16vh;height:16vh}.vb{display:block;text-align:center;padding-top:18vh}.vba{font-size:22vh;margin:0}.vbt{max-width:none}.vb1{font-size:6.4vh}.vb2{font-size:4.6vh}
-  .kf.vb{padding-top:10vh}.wt.vb{padding-top:6vh}.wtc{width:92vw}.wt .vb1{font-size:5vh}.wjb{width:12vh;font-size:2.6vh;margin-right:2vh;padding:1.2vh 0}.wjt{font-size:2.7vh;text-align:left}.wj{margin-bottom:1.4vh}.wbr{font-size:1.9vh}.wtb1{width:12vh;height:12vh;top:2vh}.wtb2{display:none}.kfa{width:80vw;height:36vh;margin:0 auto 3vh}.kf0{font-size:2.6vh}
+  .kf.vb{padding-top:10vh}.kfa{width:80vw;height:36vh;margin:0 auto 3vh}.kf0{font-size:2.6vh}
+  .wx.vb{padding:4vh 4vw 0}.wxa{width:92vw;height:35vh;margin:0 0 1.4vh}.wxt{width:92vw}.wx .kf0{font-size:2.2vh;margin-bottom:1vh}.wx .vb1{font-size:4.6vh;margin-bottom:2.4vh}
+  .wj{margin-bottom:2vh}.wjb{width:11vh;font-size:2.7vh;padding:1.5vh 0;margin-right:1.8vh;border-radius:1.8vh}.wjt,.wjx{font-size:2.6vh;text-align:left}.wjx{text-align:center}.wbr{font-size:1.6vh;margin-top:2vh}
+  .wk b{font-size:4.6vh}.wk span{font-size:1.6vh}.wbs{-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}.wbl{font-size:1.6vh}.wbn{font-size:3vh}.wbv{font-size:2vh}
+  .wx.wc{padding-top:12vh}.w6 .vb1{margin-bottom:5vh}.wv{width:42vw}.wv1 svg{width:26vh;height:26vh}.wv2 svg{width:19vh;height:19vh}.wvm{font-size:3.6vh;padding:0 1vw 12vh}.wvp{font-size:7vh}.wvl{font-size:2.4vh}.wbar{width:88vw;margin-top:4vh}.wvt{font-size:2.8vh;margin-top:3vh}
+  .w8.wc{padding-top:7vh}.wcs{display:block}.wcc{width:88vw;margin:0 auto 1.8vh;padding:1vh 4vw}.wcc svg{height:8.4vh}.wcn{font-size:4.8vh}.wct{font-size:2.3vh}
 }
