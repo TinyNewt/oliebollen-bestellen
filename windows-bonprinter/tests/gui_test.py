@@ -5,14 +5,14 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import label_config  # noqa: E402
-import labelprinter  # noqa: E402
+import bonprinter  # noqa: E402
 
 url, sleutel = sys.argv[1], sys.argv[2]
 uit = "/tmp/gui-test.bin"
 if os.path.exists(uit):
     os.remove(uit)
 label_config.bewaar({"url": url, "sleutel": sleutel, "printer": "bestand:" + uit})
-v = labelprinter.Venster()
+v = bonprinter.Venster()
 meldingen = []
 v.mb.askyesno = lambda t, m, **k: (meldingen.append(("vraag", m)), True)[1]
 v.mb.showinfo = lambda t, m, **k: meldingen.append(("info", m))

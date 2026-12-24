@@ -8,10 +8,22 @@ from label_render import STANDAARD_GROET, STANDAARD_TIP
 
 
 def map_pad():
+    """Instellingenmap. Het programma heette eerder labelprinter: een oude map wordt bij het eerste gebruik overgenomen."""
     if sys.platform.startswith("win"):
         basis = os.environ.get("APPDATA") or os.path.expanduser("~")
-        return os.path.join(basis, "Oliebollen Labelprinter")
-    return os.path.join(os.path.expanduser("~"), ".config", "oliebollen-labelprinter")
+        nieuw, oud = os.path.join(basis, "Oliebollen Bonprinter"), os.path.join(basis, "Oliebollen Labelprinter")
+    else:
+        basis = os.path.join(os.path.expanduser("~"), ".config")
+        nieuw, oud = os.path.join(basis, "oliebollen-bonprinter"), os.path.join(basis, "oliebollen-labelprinter")
+    if not os.path.isdir(nieuw) and os.path.isdir(oud):
+        try:
+            os.rename(oud, nieuw)
+        except OSError:
+            try:
+                shutil.copytree(oud, nieuw)
+            except (OSError, shutil.Error):
+                return oud
+    return nieuw
 
 
 LOGO_BESTANDEN = ("logo.png", "logo.jpg", "logo.jpeg", "logo.webp", "logo.bmp", "logo.gif")

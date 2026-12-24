@@ -6,7 +6,7 @@ if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van
 if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
 if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
-if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
+if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/linux-bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
 foreach (['KLANT_VERVERS' => 5, 'KLANT_MELDING_ELKE' => 60, 'KLANT_MELDING_DUUR' => 10, 'KLANT_MELDING_PAUZE' => 15, 'KLANT_TEKST_WISSEL' => 7, 'KLANT_NIEUW_DUUR' => 30, 'KLANT_LEEG_MELDINGEN' => true, 'KLANT_LEEG_DUUR' => 20, 'KLANT_MELDING_1_ELKE' => 3, 'KLANT_OVERZICHT_DUUR' => 0] as $k => $v) if (!defined($k)) define($k, $v); // timing van het klantscherm, zie config.example.php
 if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)

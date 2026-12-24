@@ -28,7 +28,7 @@ def aanroep(basis, sleutel, pad, query=None, data=None):
     q = {k: v for k, v in (query or {}).items() if v not in (None, "")}
     if q:
         url += "?" + urllib.parse.urlencode(q)
-    kop = {"X-Print-Key": sleutel.strip(), "User-Agent": "oliebollen-labelprinter/1.0"}
+    kop = {"X-Print-Key": sleutel.strip(), "User-Agent": "oliebollen-bonprinter/1.0"}
     body = None
     if data is not None:
         body = json.dumps(data).encode()

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Oliebollen labelprinter voor Windows: print de labels per overzak van de online bestellingen op de Brother QL-570.
+"""Oliebollen bonprinter voor Windows: print de labels per overzak van de online bestellingen op de Brother QL-570.
 
 Zonder opties opent het venster. Voor de opdrachtregel:
-  labelprinter.exe --lijst-printers
-  labelprinter.exe --testlabel
-  labelprinter.exe --voorbeeld voorbeeld.png
-  labelprinter.exe --dag 2026-12-31            alle labels van die dag (op volgorde van afhalen)
-  labelprinter.exe --bestelling 17             alle labels van een bestelling
+  bonprinter.exe --lijst-printers
+  bonprinter.exe --testlabel
+  bonprinter.exe --voorbeeld voorbeeld.png
+  bonprinter.exe --dag 2026-12-31            alle labels van die dag (op volgorde van afhalen)
+  bonprinter.exe --bestelling 17             alle labels van een bestelling
   ... --naar-map labels                         opslaan als PNG in plaats van printen
 
 Copyright (C) Arnolds Fun & Foods. Licentie: AGPL-3.0.
@@ -106,7 +106,7 @@ class Venster:
         from tkinter import messagebox, ttk
         self.tk, self.ttk, self.mb = tk, ttk, messagebox
         self.root = tk.Tk()
-        self.root.title("Oliebollen labelprinter %s" % VERSIE)
+        self.root.title("Oliebollen bonprinter %s" % VERSIE)
         try:  # hetzelfde pictogram als de website (wordt bij het bouwen van de .exe gemaakt)
             self.icoon = tk.PhotoImage(file=label_render.pad_bij_programma("assets", "icoon.png"))
             self.root.iconphoto(True, self.icoon)
@@ -416,7 +416,7 @@ class Venster:
         self.poller = kraam_bon.Poller(lambda: dict(self.cfg), self.kraam_melding)
         self.poller.start()
         self.kraam_label.configure(fg="#a8161b", font=("TkDefaultFont", 9, "bold"))
-        self.root.title("Oliebollen labelprinter %s  -  KRAAMBONNEN STAAN AAN" % VERSIE)
+        self.root.title("Oliebollen bonprinter %s  -  KRAAMBONNEN STAAN AAN" % VERSIE)
 
     def kraam_stop(self):
         if self.poller:
@@ -424,7 +424,7 @@ class Venster:
             self.poller = None
         self.kraam_tekst.set("Uit")
         self.kraam_label.configure(fg=self.kraam_standaardkleur, font="TkDefaultFont")
-        self.root.title("Oliebollen labelprinter %s" % VERSIE)
+        self.root.title("Oliebollen bonprinter %s" % VERSIE)
 
     def kraam_melding(self, tekst, ok):
         """Wordt vanuit de achtergrondtaak aangeroepen: de tekst komt op het scherm via de wachtrij."""
@@ -591,7 +591,7 @@ class Venster:
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description="Oliebollen labelprinter")
+    p = argparse.ArgumentParser(description="Oliebollen bonprinter")
     p.add_argument("--url")
     p.add_argument("--sleutel")
     p.add_argument("--printer", help="Windows-printernaam, bijvoorbeeld 'Brother QL-570'")

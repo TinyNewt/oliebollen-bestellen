@@ -14,6 +14,37 @@ import label_send  # noqa: E402
 
 
 class Basis(unittest.TestCase):
+    def _migratie(self, platform, oud, nieuw):
+        """De oude labelprinter-instellingenmap wordt overgenomen onder de nieuwe naam"""
+        with tempfile.TemporaryDirectory() as t:
+            env = {"HOME": t, "APPDATA": os.path.join(t, "AppData")}
+            os.makedirs(os.path.join(t, oud))
+            with open(os.path.join(t, oud, "config.json"), "w", encoding="utf-8") as f:
+                f.write('{"url": "https://voorbeeld.nl"}')
+            oude_env = {k: os.environ.get(k) for k in env}
+            oud_platform = label_config.sys.platform
+            try:
+                os.environ.update(env)
+                label_config.sys.platform = platform
+                pad = label_config.map_pad()
+                self.assertEqual(pad, os.path.join(t, nieuw))
+                self.assertTrue(os.path.exists(os.path.join(pad, "config.json")))
+                self.assertFalse(os.path.exists(os.path.join(t, oud)))
+                self.assertEqual(label_config.map_pad(), pad)  # tweede keer: gewoon dezelfde map
+            finally:
+                label_config.sys.platform = oud_platform
+                for k, v in oude_env.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+    def test_instellingen_van_oude_naam_overgenomen_linux(self):
+        self._migratie("linux", os.path.join(".config", "oliebollen-labelprinter"), os.path.join(".config", "oliebollen-bonprinter"))
+
+    def test_instellingen_van_oude_naam_overgenomen_windows(self):
+        self._migratie("win32", os.path.join("AppData", "Oliebollen Labelprinter"), os.path.join("AppData", "Oliebollen Bonprinter"))
+
     def test_label_is_62mm_breed_en_variabel_lang(self):
         o, l = label_render.voorbeeld_order(), label_render.voorbeeld_label()
         kort = label_render.teken_label(o, l, "Test")

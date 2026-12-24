@@ -1,12 +1,12 @@
 name: Windows-programma bouwen
 
-# Bij elke wijziging in windows-bonprinter/ op main en op verzoek: bouwt de .exe en zet hem bij Releases (tag "labelprinter-nieuwste").
+# Bij elke wijziging in windows-bonprinter/ op main en op verzoek: bouwt de .exe en zet hem bij Releases (tag "windows-bonprinter-nieuwste").
 on:
   push:
     branches: [main]
     paths:
       - "windows-bonprinter/**"
-      - ".github/workflows/labelprinter.yml"
+      - ".github/workflows/windows-bonprinter.yml"
   workflow_dispatch:
 
 permissions:
@@ -30,18 +30,18 @@ jobs:
       - name: Pictogram van de website ophalen
         run: python tools/maak_icoon.py --site https://besteloliebol.nl
       - run: >
-          pyinstaller --noconfirm --onefile --windowed --name OliebollenLabelprinter
+          pyinstaller --noconfirm --onefile --windowed --name OliebollenBonprinter
           --icon assets/icoon.ico --add-data "assets;assets"
-          --add-data "fonts;fonts" --collect-submodules brother_ql labelprinter.py
+          --add-data "fonts;fonts" --collect-submodules brother_ql bonprinter.py
       - uses: actions/upload-artifact@v4
         with:
-          name: OliebollenLabelprinter
-          path: windows-bonprinter/dist/OliebollenLabelprinter.exe
-      - name: Release "labelprinter-nieuwste"
+          name: OliebollenBonprinter
+          path: windows-bonprinter/dist/OliebollenBonprinter.exe
+      - name: Release "windows-bonprinter-nieuwste"
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: labelprinter-nieuwste
-          name: Labelprinter (Windows), nieuwste versie
-          body: Download OliebollenLabelprinter.exe hieronder (bij Assets) en start hem. Installeren is niet nodig.
-          files: windows-bonprinter/dist/OliebollenLabelprinter.exe
+          tag_name: windows-bonprinter-nieuwste
+          name: Bonprinter (Windows), nieuwste versie
+          body: Download OliebollenBonprinter.exe hieronder (bij Assets) en start hem. Installeren is niet nodig.
+          files: windows-bonprinter/dist/OliebollenBonprinter.exe
           make_latest: true

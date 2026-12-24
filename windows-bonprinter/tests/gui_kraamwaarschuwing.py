@@ -5,12 +5,12 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import label_config  # noqa: E402
-import labelprinter  # noqa: E402
+import bonprinter  # noqa: E402
 
 url, sleutel = sys.argv[1], sys.argv[2]
 uit = "/tmp/gui-telaat.bin"
 label_config.bewaar({"url": url, "sleutel": sleutel, "printer": "bestand:" + uit, "kraam_auto": True})
-v = labelprinter.Venster()
+v = bonprinter.Venster()
 meldingen = []
 v.mb.askyesno = lambda t, m, **k: (meldingen.append(("vraag", t, m)), True)[1]
 v.mb.askokcancel = lambda t, m, **k: (meldingen.append(("sluit", t, m)), False)[1]
