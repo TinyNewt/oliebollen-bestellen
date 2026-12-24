@@ -801,9 +801,11 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $po = [];
     foreach (q("select id,slot,status,packed_at,paypick from orders where date=? and done=0 and status in ('paid','unpaid') order by id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // voorbestellingen: #-nummer
         if ($r['status'] === 'unpaid' && !payAtPick($r)) continue;
-        if ($r['packed_at']) { $ready[] = [(int)$r['packed_at'], ['n' => '#' . $r['id'], 't' => 'p']]; continue; } // ingepakt, nog niet afgehaald
         $st = preg_match('/(\d{1,2})[.:](\d{2})/', (string)$r['slot'], $x) ? (int)$x[1] * 60 + (int)$x[2] : 0;
-        if ($st <= $nowMin + 30) $po[] = [$st, (int)$r['id'], ['n' => '#' . $r['id'], 't' => 'p']]; // alleen blokken die binnen een half uur beginnen (of al begonnen zijn)
+        $startTs = strtotime($today . ' ' . sprintf('%02d:%02d', intdiv($st, 60), $st % 60)); // begin van het afhaalblok
+        // Voorbestellingen horen niet op dit scherm, behalve als ze te laat zijn: blok is begonnen en nog niet ingepakt. Zodra zo'n bestelling alsnog is ingepakt, staat hij bij 'Klaar' tot hij is afgehaald.
+        if ($r['packed_at']) { if ((int)$r['packed_at'] >= $startTs) $ready[] = [(int)$r['packed_at'], ['n' => '#' . $r['id'], 't' => 'p']]; continue; }
+        if ($st <= $nowMin) $po[] = [$st, (int)$r['id'], ['n' => '#' . $r['id'], 't' => 'p']];
     }
     usort($po, function ($a, $b) { return [$a[0], $a[1]] <=> [$b[0], $b[1]]; });
     usort($ready, function ($a, $b) { return $a[0] <=> $b[0]; });

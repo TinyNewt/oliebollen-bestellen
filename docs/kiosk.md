@@ -33,8 +33,8 @@ Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraa
 
 Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, confetti en oliebollen. Het laat alleen **nummers** zien, geen namen en geen producten:
 
-- **Wordt gebakken:** de bestellingen die nog gemaakt of ingepakt worden. Aan de kraam bestelde nummers staan als **K7**, voorbestellingen als **#21**. Van voorbestellingen verschijnen alleen de blokken die binnen een half uur beginnen (of al begonnen zijn).
-- **Klaar! Kom ze halen:** ingepakte voorbestellingen en kraambestellingen die op **Klaar** staan, in het groen. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
+- **Wordt gebakken:** de bestellingen die nog gemaakt of ingepakt worden. Aan de kraam bestelde nummers staan als **K7**, voorbestellingen als **#21**. Voorbestellingen staan hier normaal niet op: ze verschijnen pas als ze **te laat** zijn, dus als het afhaalblok al is begonnen en de bestelling nog niet is ingepakt.
+- **Klaar! Kom ze halen:** kraambestellingen die op **Klaar** staan, in het groen. Een voorbestelling die te laat was en daarna alsnog is ingepakt, komt hier ook te staan, zodat de wachtende klant het ziet. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
 - Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = voorbestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
 
 ![Het klantscherm met testgegevens](klantscherm.png)
