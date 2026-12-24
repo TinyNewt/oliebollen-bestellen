@@ -101,6 +101,8 @@ De layout, de bestelkoppeling, de volgorde en de printopdracht (rasterdata voor 
 
 ## Zelf bouwen
 
+Het pictogram van het programma is hetzelfde als het icoon van de website (`ICON_URL` in `config.php`). Het wordt bij het bouwen automatisch opgehaald (`tools/maak_icoon.py`). Lukt dat niet, dan staat er een waarschuwing in het bouwlogboek en krijgt u een vervangend icoon.
+
 De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/build.yml`) bij elke wijziging op `main`, en komt dan bij *Releases* als "Nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
 
 Zelf draaien (Windows of Linux, Python 3.10 of nieuwer):

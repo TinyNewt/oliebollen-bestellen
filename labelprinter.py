@@ -107,6 +107,11 @@ class Venster:
         self.tk, self.ttk, self.mb = tk, ttk, messagebox
         self.root = tk.Tk()
         self.root.title("Oliebollen labelprinter %s" % VERSIE)
+        try:  # hetzelfde pictogram als de website (wordt bij het bouwen van de .exe gemaakt)
+            self.icoon = tk.PhotoImage(file=label_render.pad_bij_programma("assets", "icoon.png"))
+            self.root.iconphoto(True, self.icoon)
+        except Exception:
+            pass
         self.root.geometry("760x600")
         self.q = queue.Queue()
         self.zoekmodus = False
