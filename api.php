@@ -1108,7 +1108,7 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
     $jobs = [];
     foreach (q("select w.*,p.req from walkin_print p join walkin w on w.id=p.wid where p.req>p.done_req and w.day=? and w.status in ('open','ready') order by w.id limit 5", [date('Y-m-d')])->fetchAll(PDO::FETCH_ASSOC) as $r)
         $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'jobs' => $jobs]);
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => brandUrl(LOGO_URL), 'jobs' => $jobs]);
 }
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van voorbestellingen, voorraad en administratie.
     authPickup();
