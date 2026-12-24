@@ -3,7 +3,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
-  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], X = 1000, firstDraw = true, lastLists = null, holdUntil = 0;
+  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
   function offBar(el) { // de melding ligt precies over de bovenbalk heen en schuift dus niets op
@@ -49,17 +49,15 @@
     if (t.onderaan && t.onderaan.length) TICK = t.onderaan;
     if (t.rechts !== trHtml) { trHtml = t.rechts; $('tr').innerHTML = trHtml || ''; sig = ''; }
     var key = JSON.stringify(t.meldingen || []);
-    if (key !== vbKey) { vbKey = key; vbList = t.meldingen || []; if (!vbList.length && vbShown) vbHide(true); }
+    if (key !== vbKey) { vbKey = key; vbList = t.meldingen || []; if (!vbList.length && vbShown && !exs().length) vbHide(true); }
   }
   // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
   // er zijn twee lagen (vb en vb2), zodat de ene melding in de andere kan overvloeien zonder dat het gewone scherm doorschemert
-  // idx 1000 en hoger: 'te laat'-meldingen (D.extra), die de server alleen meestuurt zolang het speelt
-  function vbHtml(idx) { return idx >= X ? ((D && D.extra && D.extra[idx - X]) || {}).h || '' : vbList[idx]; }
-  function vbExtra(secs) { // welke 'te laat'-melding is nu aan de beurt (of -1)
-    var ex = (D && D.extra) || [], i, e;
-    for (i = 0; i < ex.length; i++) { e = ex[i]; if (e.elke > 0 && e.h && (secs + (e.sh || 0)) % e.elke >= e.elke - Math.min(e.duur || 15, e.elke - 1)) return X + i; }
-    return -1;
-  }
+  // 'te laat'-meldingen (D.extra, alleen aanwezig zolang de situatie speelt) staan achter de gewone meldingen in dezelfde rij en komen op elke k-de beurt terug
+  function exs() { return (D && D.extra) || []; }
+  function vbN() { return vbList.length + exs().length; }
+  function vbHtml(idx) { return idx < vbList.length ? vbList[idx] : ((exs()[idx - vbList.length]) || {}).h || ''; }
+  function vbBeurt(list) { var ex = exs(), i, r = list.slice(0); for (i = 0; i < ex.length; i++) if (ex[i].k >= 2) r.push([vbList.length + i, ex[i].k]); return r; }
   function vbShow(idx) {
     var e = $(vbEl[vbCur]), o = $(vbEl[1 - vbCur]);
     vbShown = true; vbIdx = idx; clearTimeout(vbT); clearTimeout(vbT2);
@@ -86,7 +84,7 @@
   // Willen er twee tegelijk, dan schuift de ene een beurt op. Na twee vaste meldingen achter elkaar komt altijd eerst een van de rest.
   var pk = null;
   function vbPick(n, list) {
-    var len = vbList.length, key = len + JSON.stringify(list), i, j, f, rest, own;
+    var len = vbN(), key = len + JSON.stringify(list), i, j, f, rest, own;
     if (!list.length) return n % len;
     if (!pk || pk.key !== key || pk.n > n) {
       pk = { key: key, n: -1, idx: 0, row: 0, ri: 0, f: [], rest: [] }; own = {};
@@ -104,16 +102,17 @@
     return pk.idx;
   }
   function vbCheck() {
-    var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs = Math.floor((now - START) / 1000), xi = vbExtra(secs);
-    if (xi >= 0) { on = true; idx = xi; } // een 'te laat'-melding gaat voor, ook als er net iets in de nummers veranderde
-    else if (per > 0 && vbList.length && now >= holdUntil) {
+    var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs, bt;
+    if (per > 0 && vbN() > 0) {
+      secs = Math.floor((now - START) / 1000); bt = vbBeurt(I.beurt);
       if (I.leeg && D && !D.open.length && !D.ready.length) {
         // niets in de wachtrij: alleen de meldingen, steeds de volgende
-        du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), I.beurt);
+        du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), bt);
       } else {
         du = Math.max(1, Math.min(I.duur, per - 1));
-        on = secs % per >= per - du; idx = vbPick(Math.floor(secs / per), I.beurt);
+        on = secs % per >= per - du; idx = vbPick(Math.floor(secs / per), bt);
       }
+      if (on && idx < vbList.length && now < holdUntil) on = false; // net een wijziging in de nummers: geen gewone melding (een 'te laat'-melding gaat wel door)
     }
     if (on && !vbShown) vbShow(idx); else if (on && idx !== vbIdx) vbSwap(idx); else if (!on && vbShown) vbHide(false);
   }
@@ -205,7 +204,7 @@
     // een wijziging in de nummers: een melding over het scherm gaat meteen weg, zodat de animatie te zien is
     var lists = JSON.stringify([D.open, D.ready]), changed = lastLists !== null && lastLists !== lists, ovWas = vbShown;
     lastLists = lists;
-    if (changed) { holdUntil = t + inst().pauze * 1000; if (vbShown && vbIdx < X) vbHide(true); }
+    if (changed) { holdUntil = t + inst().pauze * 1000; if (vbShown && vbIdx < vbList.length) vbHide(true); }
     var s = JSON.stringify([D.open, D.ready, nw, rst]);
     if (s === sig) return; sig = s;
     $('bs').hidden = !D.open.length; $('busy').className = 'chips' + (D.open.length ? '' : ' c'); $('rdy').className = 'chips' + (rst ? ' c' : '');

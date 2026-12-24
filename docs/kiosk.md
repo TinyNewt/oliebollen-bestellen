@@ -69,7 +69,7 @@ Twee meldingen komen **alleen** in beeld zolang er echt vertraging is, met excus
 
 <p align="center"><img src="klantscherm-telaat-online.png" alt="Melding: online bestellingen te laat" width="520"> <img src="klantscherm-telaat-kraam.png" alt="Melding: wachttijd aan de kraam" width="520"></p>
 
-Hoe vaak ze terugkomen stelt u in `config.php` in (zie de tabel hieronder, regels `KLANT_TELAAT_...`). Standaard elke 5 minuten, 15 seconden lang; de twee meldingen komen niet tegelijk (de kraammelding schuift een halve periode op). Tekst aanpassen kan in de twee bestanden in `templates/site/`.
+Hoe vaak ze terugkomen stelt u in `config.php` in, net als bij de andere meldingen: niet in seconden maar **op elke zoveelste beurt** (`KLANT_TELAAT_ONLINE_ELKE` en `KLANT_TELAAT_KRAAM_ELKE`, 2 tot 100, 0 = nooit). Een beurt is een melding in de rij, dus zonder aanpassing duurt een beurt een minuut: met standaard 4 en 5 komt de online-melding om de ~4 minuten en de wachttijdmelding om de ~5 minuten, zolang die situatie speelt. Ze blijven net zo lang staan als de andere meldingen (`KLANT_MELDING_DUUR`) en schuiven een beurt op als ze met een andere vaste melding samenvallen. Anders dan de gewone meldingen blijven ze ook staan als er net iets in de nummers veranderde. Zet u de meldingen helemaal uit (`KLANT_MELDING_ELKE` = 0), dan komen deze ook niet. Tekst aanpassen kan in de twee bestanden in `templates/site/`.
 
 ### Teksten aanpassen (templates)
 
@@ -119,11 +119,10 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon om de `KLANT_MELDING_ELKE` seconden) |
 | `KLANT_LEEG_DUUR` | 20 | bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300) |
 | `KLANT_MELDING_1_ELKE` | 3 | melding 1 (afhalen) komt op elke derde beurt terug (2 tot 100, 0 = gewoon om de beurt) |
-| `KLANT_TELAAT_ONLINE_ELKE` | 300 | om de hoeveel seconden de melding "online bestellingen te laat" komt, zolang die situatie speelt (0 = nooit) |
+| `KLANT_TELAAT_ONLINE_ELKE` | 4 | de melding "online bestellingen te laat" komt op elke zoveelste beurt, zolang die situatie speelt (2 tot 100, 0 = nooit) |
 | `KLANT_TELAAT_ONLINE_VANAF` | 1 | vanaf hoeveel te late online bestellingen die melding komt |
-| `KLANT_TELAAT_KRAAM_ELKE` | 300 | om de hoeveel seconden de wachttijdmelding aan de kraam komt, zolang er een K-bestelling te lang openstaat (0 = nooit) |
+| `KLANT_TELAAT_KRAAM_ELKE` | 5 | de wachttijdmelding aan de kraam komt op elke zoveelste beurt, zolang er een K-bestelling te lang openstaat (2 tot 100, 0 = nooit) |
 | `KLANT_TELAAT_KRAAM_MIN` | 15 | na hoeveel minuten een K-bestelling "te lang" openstaat |
-| `KLANT_TELAAT_DUUR` | 15 | hoe lang elke vertragingsmelding blijft staan (3 tot 120 seconden) |
 | `KLANT_MELDING_5_ELKE` enz. | uit | hetzelfde voor elke andere melding, met het nummer uit de bestandsnaam. Een beurt duurt `KLANT_MELDING_ELKE` seconden, of `KLANT_LEEG_DUUR` bij een lege wachtrij. Vallen twee meldingen op dezelfde beurt, dan schuift er een op. Na twee zulke meldingen achter elkaar komt altijd eerst een gewone, zodat de rest ook aan bod komt |
 
 Voorbeeld: `const KLANT_MELDING_ELKE = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.
