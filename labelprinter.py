@@ -80,6 +80,8 @@ def cli(a):
     except label_api.ApiFout as e:
         print("Fout:", e)
         return 1
+    for o in label_core.te_laat_bestellingen(data):
+        print("Overgeslagen: bestelling #%s (%s, %s) is te laat: de klant heeft zijn bon al." % (o["id"], o.get("name", ""), label_render.tijd_tekst(o.get("slot", ""))))
     lijst = label_core.paren(data)
     if not lijst:
         print("Geen labels gevonden.")
@@ -127,8 +129,8 @@ class Venster:
         else:
             self.ververs()
             if self.cfg.get("kraam_auto"):
-                self.kraam_var.set(True)
-                self.kraam_start()
+                self.root.after(700, self.kraam_startwaarschuwing)
+        self.root.protocol("WM_DELETE_WINDOW", self.sluiten)
 
     # --- opbouw ---
     def bouw(self):
@@ -149,6 +151,7 @@ class Venster:
         for k, t, w in (("dag", "Dag", 90), ("tijd", "Tijdblok", 110), ("nr", "Nr", 50), ("naam", "Naam", 250), ("zakken", "Overzakken", 85), ("betaald", "Betaling", 110)):
             self.lijst.heading(k, text=t)
             self.lijst.column(k, width=w, anchor="w")
+        self.lijst.tag_configure("telaat", foreground="#a8161b")
         self.lijst.bind("<Double-1>", lambda e: self.druk_selectie())
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.lijst.yview)
         self.lijst.configure(yscrollcommand=sb.set)
@@ -179,7 +182,9 @@ class Venster:
         ttk.Checkbutton(kr, text="Automatisch afdrukken (laat dit programma open)", variable=self.kraam_var, command=self.kraam_toggle).pack(side="left")
         ttk.Button(kr, text="Testbon", command=self.testbon).pack(side="right")
         self.kraam_tekst = tk.StringVar(value="Uit")
-        ttk.Label(kr, textvariable=self.kraam_tekst, anchor="w").pack(side="left", padx=12, fill="x", expand=True)
+        self.kraam_label = tk.Label(kr, textvariable=self.kraam_tekst, anchor="w")
+        self.kraam_label.pack(side="left", padx=12, fill="x", expand=True)
+        self.kraam_standaardkleur = self.kraam_label.cget("fg")
 
         self.status = tk.StringVar(value="")
         ttk.Label(self.root, textvariable=self.status, padding=(8, 4), relief="sunken", anchor="w").pack(fill="x", side="bottom")
@@ -255,16 +260,21 @@ class Venster:
         self.b_alles.state(["disabled"] if self.zoekmodus else ["!disabled"])
         self.lijst.delete(*self.lijst.get_children())
         for o in data.get("orders", []):
+            laat = label_core.is_te_laat(o, data)
             st = "Al meegegeven" if o.get("done") else ("Betaald" if o.get("paid") else "Nog te betalen")
-            self.lijst.insert("", "end", iid=str(o["id"]), values=(label_render.dag_tekst(o["date"]), label_render.tijd_tekst(o["slot"]), "#%s" % o["id"], o["name"], len(o.get("labels", [])), st))
+            if laat:
+                st = "TE LAAT, geen label"
+            self.lijst.insert("", "end", iid=str(o["id"]), values=(label_render.dag_tekst(o["date"]), label_render.tijd_tekst(o["slot"]), "#%s" % o["id"], o["name"], len(o.get("labels", [])), st), tags=("telaat",) if laat else ())
         n = sum(len(o.get("labels", [])) for o in data.get("orders", []))
         aantal = label_core.meervoud(len(data.get("orders", [])), "bestelling", "bestellingen")
+        laat = label_core.te_laat_bestellingen(data)
+        n = sum(len(lb) for lb in [o.get("labels", []) for o in data.get("orders", []) if not label_core.is_te_laat(o, data)])
         if self.zoekmodus:
             if len(data.get("orders", [])) == 1:
                 self.lijst.selection_set(self.lijst.get_children())
             self.zet("%s gevonden voor '%s'. Klik de bestelling aan en druk af (of dubbelklik). Wis het zoekveld en druk op Zoeken om terug te gaan naar de dagen." % (aantal, zoektekst))
         else:
-            self.zet("%s, %s. Ze worden afgedrukt op volgorde van afhalen." % (aantal, label_core.meervoud(n, "label", "labels")) + ("  LET OP: geen logo! Zie Instellingen > Logo kiezen." if data.get("_logomelding") else ""))
+            self.zet("%s, %s om af te drukken%s. Op volgorde van afhalen." % (aantal, label_core.meervoud(n, "label", "labels"), (" (%s te laat, krijgen geen label)" % len(laat)) if laat else "") + ("  LET OP: geen logo! Zie Instellingen > Logo kiezen." if data.get("_logomelding") else ""))
         if data.get("_logomelding") and not getattr(self, "_logo_gemeld", False):
             self._logo_gemeld = True
             self.mb.showwarning("Geen logo", data["_logomelding"])
@@ -277,6 +287,7 @@ class Venster:
         return p
 
     def druk(self, lijst, data, titel):
+        lijst = [(o, lb) for o, lb in lijst if not label_core.is_te_laat(o, data)]  # laatste vangnet: te late bestellingen krijgen nooit een label
         if not lijst:
             self.mb.showinfo("Niets te doen", "Er zijn geen labels om af te drukken.")
             return
@@ -301,7 +312,9 @@ class Venster:
     def druk_alles(self):
         if not self.data or self.zoekmodus:
             return
-        self.druk(label_core.paren(self.data), self.data, self.dag.get().split(" (")[0] or "deze dag")
+        laat = label_core.te_laat_bestellingen(self.data)
+        titel = (self.dag.get().split(" (")[0] or "deze dag") + ((" (%s overgeslagen: te laat, die klanten hebben hun bon al)" % label_core.meervoud(len(laat), "bestelling", "bestellingen")) if laat else "")
+        self.druk(label_core.paren(self.data), self.data, titel)
 
     def druk_selectie(self):
         if not self.data:
@@ -310,7 +323,12 @@ class Venster:
         if not ids:
             self.mb.showinfo("Selecteer eerst", "Klik eerst op een of meer bestellingen in de lijst (Ctrl of Shift voor meer).")
             return
-        self.druk(label_core.paren(self.data, ids), self.data, label_core.meervoud(len(ids), "bestelling", "bestellingen"))
+        laat = label_core.te_laat_bestellingen(self.data, ids)
+        if laat and len(laat) == len(ids):
+            self.mb.showinfo("Te laat", "Deze bestelling%s is te laat (het afhaalblok is begonnen en hij is niet ingepakt). Die klanten hebben hun bon al van huis, daarom wordt er geen label afgedrukt." % ("" if len(ids) == 1 else "en"))
+            return
+        titel = label_core.meervoud(len(ids) - len(laat), "bestelling", "bestellingen") + ((" (%s overgeslagen: te laat)" % len(laat)) if laat else "")
+        self.druk(label_core.paren(self.data, ids), self.data, titel)
 
     def zoek(self):
         t = self.nr.get().strip()
@@ -334,7 +352,7 @@ class Venster:
         if not self.data:
             return
         sel = self.lijst.selection()
-        lijst = label_core.paren(self.data, {int(sel[0])} if sel else None)[:1]
+        lijst = label_core.paren(self.data, {int(sel[0])} if sel else None, ook_te_laat=True)[:1]
         if not lijst:
             self.mb.showinfo("Voorbeeld", "Selecteer eerst een bestelling.")
             return
@@ -385,21 +403,47 @@ class Venster:
             label_config.bewaar(self.cfg)
             self.kraam_stop()
 
+    KRAAM_WAARSCHUWING = ("Let op: dit programma drukt nu ELKE bestelling aan de kraam automatisch af.\n\n"
+                          "Doet de Raspberry Pi dat ook, dan komt elke bon dubbel. Zet het dan op een van de twee uit.\n\n"
+                          "Het programma moet open blijven, anders komen er geen bonnen.")
+
+    def kraam_startwaarschuwing(self):
+        """Bij het starten van het programma: kraambonnen stonden aan. Eerst vragen, zodat niemand per ongeluk dubbele bonnen krijgt."""
+        if self.kraam_var.get() or self.poller:
+            return
+        if self.mb.askyesno("Kraambonnen staan AAN", self.KRAAM_WAARSCHUWING + "\n\nAan laten staan?", icon="warning"):
+            self.kraam_var.set(True)
+            self.kraam_start()
+        else:
+            self.cfg["kraam_auto"] = False
+            label_config.bewaar(self.cfg)
+            self.kraam_stop()
+
+    def sluiten(self):
+        if self.poller and not self.mb.askokcancel("Kraambonnen staan aan", "Als u het programma afsluit, worden er GEEN kraambonnen meer afgedrukt.\n\nToch afsluiten?", icon="warning"):
+            return
+        self.kraam_stop()
+        self.root.destroy()
+
     def kraam_start(self):
         self.kraam_stop()
         self.poller = kraam_bon.Poller(lambda: dict(self.cfg), self.kraam_melding)
         self.poller.start()
+        self.kraam_label.configure(fg="#a8161b", font=("TkDefaultFont", 9, "bold"))
+        self.root.title("Oliebollen labelprinter %s  -  KRAAMBONNEN STAAN AAN" % VERSIE)
 
     def kraam_stop(self):
         if self.poller:
             self.poller.stop.set()
             self.poller = None
         self.kraam_tekst.set("Uit")
+        self.kraam_label.configure(fg=self.kraam_standaardkleur, font="TkDefaultFont")
+        self.root.title("Oliebollen labelprinter %s" % VERSIE)
 
     def kraam_melding(self, tekst, ok):
         """Wordt vanuit de achtergrondtaak aangeroepen: de tekst komt op het scherm via de wachtrij."""
         poller = self.poller
-        self.q.put(lambda: self.kraam_tekst.set(tekst) if self.poller is poller and poller is not None else None)
+        self.q.put(lambda: self.kraam_tekst.set("AAN: " + tekst) if self.poller is poller and poller is not None else None)
 
     def testbon(self):
         p = self.printer()

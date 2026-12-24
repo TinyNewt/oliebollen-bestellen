@@ -1,5 +1,7 @@
 """Verbindt ophalen, tekenen en printen. De volgorde is steeds die van afhalen: tijdblok, daarna bestelnummer, daarna zaknummer."""
 import os
+import re
+from datetime import datetime, timezone
 
 import label_api
 import label_config
@@ -7,11 +9,38 @@ import label_render
 import label_send
 
 
-def paren(data, ids=None):
-    """[(bestelling, label)] in de volgorde van de server (tijdblok, bestelnummer, zak). ids = alleen deze bestelnummers."""
+def is_te_laat(o, data):
+    """Te laat: het afhaalblok is begonnen (of voorbij) en de bestelling is niet ingepakt, zoals op het kijk- en klantscherm. Die klanten hebben hun bon/nummer al van huis: er wordt geen label voor afgedrukt.
+    De site meldt dit zelf ('overdue'). Bij een oude site rekent het programma het uit met de tijd van de site; bij twijfel geldt: te laat."""
+    if "overdue" in o:
+        return bool(o["overdue"])
+    try:
+        nu = datetime.fromtimestamp(int(data["now"]) + int(data.get("tzoff", 0)), timezone.utc)
+        dag = nu.strftime("%Y-%m-%d")
+        if o["date"] < dag:
+            return True
+        if o["date"] > dag:
+            return False
+        m = re.search(r"(\d{1,2})[.:](\d{2})", str(o.get("slot", "")))
+        start = int(m.group(1)) * 60 + int(m.group(2)) if m else 0
+        return start <= nu.hour * 60 + nu.minute
+    except Exception:
+        return True
+
+
+def te_laat_bestellingen(data, ids=None):
+    """De bestellingen (alle, of alleen deze nummers) die te laat zijn en dus geen label krijgen."""
+    return [o for o in data.get("orders", []) if (ids is None or o["id"] in ids) and is_te_laat(o, data)]
+
+
+def paren(data, ids=None, ook_te_laat=False):
+    """[(bestelling, label)] in de volgorde van de server (tijdblok, bestelnummer, zak). ids = alleen deze bestelnummers.
+    Bestellingen die te laat zijn worden **altijd** overgeslagen (alleen voor een voorbeeld op het scherm met ook_te_laat=True)."""
     uit = []
     for o in data.get("orders", []):
         if ids is not None and o["id"] not in ids:
+            continue
+        if not ook_te_laat and is_te_laat(o, data):
             continue
         for lb in o.get("labels", []):
             uit.append((o, lb))

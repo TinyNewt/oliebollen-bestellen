@@ -214,6 +214,8 @@ def ronde(cfg, geprint, laatste_fout, melding=None):
     fout, aantal = "", 0
     for job in data.get("jobs", []):
         job["tzoff"] = data.get("tzoff", 0)
+        if not str(job.get("nr", "")).startswith("K"):  # alleen bestellingen aan de kraam (K1, K2 ...): nooit een voorbestelling (#17)
+            continue
         key = "%s:%s" % (job["id"], job["req"])
         if geprint.heeft(key):
             label_api.stuur(cfg["url"], cfg["sleutel"], "bon/done", {"id": job["id"], "req": job["req"]})
@@ -252,7 +254,7 @@ class Poller(threading.Thread):
     def run(self):
         geprint = Geprint(os.path.join(label_config.map_pad(), "kraam-geprint.json"))
         fout, wacht, laatste_ok = "", self.pauze, ""
-        self.melding("Kraambonnen staan aan: wacht op bestellingen ...", True)
+        self.melding("wacht op bestellingen aan de kraam ...", True)
         while not self.stop.is_set():
             cfg = self.haal_cfg()
             try:
@@ -263,11 +265,11 @@ class Poller(threading.Thread):
                 else:
                     wacht = self.pauze
                     if n == 0:
-                        self.melding(laatste_ok or "Kraambonnen staan aan: wacht op bestellingen ...", True)
+                        self.melding(laatste_ok or "wacht op bestellingen aan de kraam ...", True)
             except label_api.ApiFout as e:
-                self.melding("Kraambonnen: %s" % e, False)
+                self.melding("%s" % e, False)
                 wacht = min(60.0, max(wacht, 3.0) * 2)
             except Exception as e:
-                self.melding("Kraambonnen: geen verbinding (%s)" % e, False)
+                self.melding("geen verbinding (%s)" % e, False)
                 wacht = min(60.0, max(wacht, 3.0) * 2)
             self.stop.wait(wacht)
