@@ -30,7 +30,8 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .head .t{font-size:5vh;font-weight:800;margin-right:2vw}
 .head .l{font-size:2.6vh;font-weight:700;color:#d8a53a;text-transform:uppercase;letter-spacing:.08em;margin-right:2vw}
 .head .l.late{background:#c0141c;color:#fff;padding:.3vh 1vw;border-radius:.6vh}
-.head .k{font-size:2.8vh;color:#e8d9c4}
+.head .k{font-size:2.8vh;color:#e8d9c4;margin-right:1.4vw}
+.head .cd.soon{color:#ffb347;font-weight:800}
 .cards{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;position:relative;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:flex-start;align-content:flex-start;font-size:20px}
 .c{background:#fff8e6;color:#2a1a10;border-radius:.5em;margin:0 1% .9em 0;padding:.3em .55em .4em;border-top:.3em solid #a8161b;overflow:hidden}
 .cols2 .c{width:48.5%}.cols3 .c{width:31.7%}.cols4 .c{width:23.5%}

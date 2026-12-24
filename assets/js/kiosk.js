@@ -50,12 +50,19 @@
     keys.sort(function (a, b) { return slotMin(a)[0] - slotMin(b)[0]; });
     if (keys.length) {
       var sm = slotMin(keys[0]), nm = now.getUTCHours() * 60 + now.getUTCMinutes();
-      v.cur = { slot: slotTxt(keys[0]), orders: groups[keys[0]], label: day !== today ? '' : (nm >= sm[1] ? 'late' : (nm >= sm[0] ? 'nu' : 'straks')) };
+      // alles moet ingepakt zijn voordat het afhaalblok begint: is het blok begonnen en staat er nog iets open, dan is het achterstallig
+      v.cur = { slot: slotTxt(keys[0]), orders: groups[keys[0]], label: day !== today ? '' : (nm >= sm[0] ? 'late' : 'straks') };
+      v.cd = (day === today && nm < sm[0]) ? sm[0] - nm : 0; // minuten tot het blok begint (staat buiten de vergelijking, zodat het scherm niet elke minuut opnieuw wordt opgebouwd)
       v.next = []; for (i = 1; i < keys.length; i++) v.next.push([slotTxt(keys[i]), groups[keys[i]].length]);
     }
     return v;
   }
 
+  function setCd(m) { // 'begint over N min': oranje als het bijna zover is
+    var e = $('cd'); if (!e) return;
+    e.innerHTML = m > 0 ? '&middot; begint over ' + (m >= 60 ? Math.floor(m / 60) + ' uur ' + (m % 60 ? (m % 60) + ' min' : '') : m + ' min') : '';
+    e.className = 'k cd' + (m > 0 && m <= 10 ? ' soon' : '');
+  }
   function cardHtml(o) {
     var li = '', i, it;
     for (i = 0; i < o.items.length; i++) { it = o.items[i]; li += '<li><b>' + it.qty + '</b> &times; ' + esc(it.name) + (it.bag ? ' <span class="bg">(' + it.bag + ' per zakje)</span>' : '') + '</li>'; }
@@ -63,9 +70,10 @@
   }
 
   function draw() {
-    var v = view(), c0 = v.clock; v.clock = ''; var s = JSON.stringify(v);
+    var v = view(), c0 = v.clock, cd = v.cur ? v.cd : 0; v.clock = ''; delete v.cd; var s = JSON.stringify(v);
     if (c0) $('clock').innerHTML = c0;
     $('off').hidden = !v.off; $('off').innerHTML = esc(v.off || '');
+    setCd(cd);
     if (s === sig) return; sig = s; clearTimeout(pgT); pgSize = 0;
     if (v.fatal) { $('day').innerHTML = ''; $('side').innerHTML = ''; $('head').innerHTML = ''; $('more').innerHTML = ''; $('cards').className = 'cards'; $('cards').innerHTML = '<div class="ok"><div class="t w">' + esc(v.fatal) + '</div></div>'; return; }
     $('day').innerHTML = esc(v.day || '');
@@ -76,8 +84,9 @@
     $('side').innerHTML = h; $('pb').style.width = (v.total ? Math.round(100 * (v.total - v.left) / v.total) : 0) + '%';
     var c = $('cards'), m = $('more'); m.innerHTML = '';
     if (!v.cur) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">Alles is ingepakt</div><div class="s">' + v.total + ' bestellingen klaar</div></div>'; return; }
-    var lab = { late: '<span class="l late">Achterstallig</span>', nu: '<span class="l">Nu afhaalblok</span>', straks: '<span class="l">Eerstvolgend afhaalblok</span>', '': '' }[v.cur.label];
-    $('head').innerHTML = lab + '<span class="t">' + esc(v.cur.slot) + '</span><span class="k">' + v.cur.orders.length + (v.cur.orders.length === 1 ? ' bestelling' : ' bestellingen') + '</span>';
+    var lab = { late: '<span class="l late">Achterstallig</span>', straks: '<span class="l">Eerstvolgend afhaalblok</span>', '': '' }[v.cur.label];
+    $('head').innerHTML = lab + '<span class="t">' + esc(v.cur.slot) + '</span><span class="k">' + v.cur.orders.length + (v.cur.orders.length === 1 ? ' bestelling' : ' bestellingen') + '</span><span class="k cd" id="cd"></span>';
+    setCd(cd);
     var cnt = v.cur.orders.length, html = '';
     for (i = 0; i < cnt; i++) html += cardHtml(v.cur.orders[i]);
     c.className = 'cards ' + (cnt <= 4 ? 'cols2' : (cnt <= 9 ? 'cols3' : 'cols4')); c.innerHTML = html;
