@@ -1183,7 +1183,16 @@ if ($path === 'labels' && $m === 'GET') {
     $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? '');
     if (!printOn() || !hash_equals(PRINT_KEY, $given)) { usleep(400000); out(['err' => printOn() ? 'Geen toegang: controleer de sleutel.' : 'Zet PRINT_KEY (minimaal 16 tekens) in config.php.'], 403); }
     $s = getS();
-    $cols = 'id,name,date,slot,items,status,done,note,perbag,biz,token,paypick';
+    $cols = 'id,name,date,slot,items,status,done,note,perbag,biz,token,paypick,packed_at';
+    $vandaag = date('Y-m-d'); $nuMin = (int)date('G') * 60 + (int)date('i');
+    // te laat (zoals op het kijk- en klantscherm): het afhaalblok is begonnen of voorbij en de bestelling is niet ingepakt. Die klanten hebben hun bon/nummer al van huis, het Windows-programma drukt er geen label voor af.
+    $teLaat = function ($r) use ($vandaag, $nuMin) {
+        if (!empty($r['packed_at'])) return 0;
+        if ($r['date'] < $vandaag) return 1;
+        if ($r['date'] > $vandaag) return 0;
+        $st = preg_match('/(\d{1,2})[.:](\d{2})/', (string)$r['slot'], $x) ? (int)$x[1] * 60 + (int)$x[2] : 0;
+        return $st <= $nuMin ? 1 : 0;
+    };
     $okRow = function ($r) { return ($r['date'] ?? '') !== '' && ($r['status'] === 'paid' || ($r['status'] === 'unpaid' && payAtPick($r))); };
     $dates = [];
     foreach (q("select $cols from orders where status in ('paid','unpaid') and done=0 and date<>'' order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC) as $r) if ($okRow($r)) {
@@ -1216,7 +1225,7 @@ if ($path === 'labels' && $m === 'GET') {
         $ov = packOrderBags($items, $pb, $s['products'], $s['overbag'] ?? 3); $n = count($ov); $labels = [];
         foreach ($ov as $k => $it) $labels[] = ['n' => $k + 1, 'of' => $n, 'items' => $it, 'qr' => rtrim(BASE_URL, '/') . '/?o=' . $r['token'] . '&b=1&z=' . ($k + 1) . '&n=' . $n];
         $wishes = []; foreach ($items as $i) if (!empty($pb[$i['id'] ?? ''])) $wishes[] = $i['name'] . ': ' . (int)$pb[$i['id']] . ' per zakje';
-        $orders[] = ['id' => (int)$r['id'], 'name' => ($biz && !empty($biz['company'])) ? $biz['company'] : (string)$r['name'], 'date' => $r['date'], 'slot' => (string)$r['slot'], 'paid' => $r['status'] === 'paid' ? 1 : 0, 'done' => (int)$r['done'],
+        $orders[] = ['id' => (int)$r['id'], 'name' => ($biz && !empty($biz['company'])) ? $biz['company'] : (string)$r['name'], 'date' => $r['date'], 'slot' => (string)$r['slot'], 'paid' => $r['status'] === 'paid' ? 1 : 0, 'done' => (int)$r['done'], 'packed' => !empty($r['packed_at']) ? 1 : 0, 'overdue' => $teLaat($r),
             'note' => trim((string)($r['note'] ?? '')), 'wishes' => $wishes, 'labels' => $labels];
     }
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'dates' => array_values($dates), 'date' => $want ?? '', 'orders' => $orders]);
