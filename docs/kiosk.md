@@ -56,7 +56,7 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 | `klantscherm-melding-2-koffie.html` | Melding over koffie en warme chocolademelk op de tafel buiten, met mokjes, stoom en sneeuw. Niet nodig? Verwijder het bestand. |
 | `klantscherm-melding-3-draaiorgel.html` | Melding over het draaiorgel met vrolijke muziek, met slingers, dansend orgel, knipperende lampjes en zwevende noten. Niet nodig? Verwijder het bestand. |
 | `klantscherm-melding-4-nieuwjaar.html` | Nieuwjaarswens met oliebollen, partyhoedje, vuurwerk en confetti. `{{bedrijf}}` wordt de bedrijfsnaam en `{{jaar}}` het nieuwe jaar (vanaf november het volgende jaar). Niet nodig? Verwijder het bestand. |
-| `klantscherm-melding-5-weetjes.html` | Drie oliebollen weetjes met bronvermelding. Elk weetje is een blok `<div class="wj">`. Maak er niet te veel van: een melding staat maar enkele seconden. Niet nodig? Verwijder het bestand. |
+| `klantscherm-melding-5-weetjes.html` | Vijf oliebollen weetjes met bronvermelding. Elk weetje is een blok `<div class="wj">`. Maak er niet te veel van: een melding staat maar enkele seconden. Niet nodig? Verwijder het bestand. |
 
 Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (zonder meldingbestanden komt er geen melding).
 
