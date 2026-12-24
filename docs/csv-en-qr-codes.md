@@ -41,6 +41,25 @@ Beheer, onderdeel met de knop **CSV downloaden**: kies eventueel een dag en down
 
 **Labelprogramma.** Laat het programma van de kolom `QR` een QR-code maken (veld van het type QR-code, niet van het type streepjescode). Print dan per regel een label en plak dat op de overzak.
 
+### Labels afdrukken (algemeen)
+
+Elk programma dat een CSV-bestand met een QR-veld kan samenvoegen, werkt. De stappen zijn overal vrijwel dezelfde:
+
+1. **Bestand openen of importeren.** Kies als scheidingsteken de puntkomma (`;`) en als tekenset UTF-8. Opent Excel het bestand in één kolom, importeer het dan via *Gegevens, Uit tekst/CSV*.
+2. **Labelformaat kiezen** dat bij uw etiketten past (bijvoorbeeld een A4-vel met etiketten, of een labelprinter met rol).
+3. **Velden plaatsen.** Zet bijvoorbeeld het bestelnummer, de naam, het tijdblok en `Overzak` (`1/3`) op het label, en de `Pakbon` als vrije tekst.
+4. **De QR-code maken van de kolom `QR`.** Kies in het programma een QR-code als veld, niet een gewone streepjescode, en koppel het aan de kolom `QR`. De kolom bevat een volledig internetadres; dat moet er ongewijzigd in komen.
+5. **Eerst een proefafdruk** op gewoon papier en scan die met `/pickup` of `/prep`. Pas als dat werkt, print u alle labels.
+
+Programma's die dit meestal kunnen: Word met afdruk-samenvoeging (de veldfunctie `DISPLAYBARCODE` ondersteunt QR-codes in recente versies), Excel of LibreOffice in combinatie met het programma van uw labelprinter, en losse labelprogramma's. De namen van de menu's verschillen per programma en versie.
+
+Tips voor labels die goed scannen:
+
+- Maak de QR-code minstens ongeveer 2 x 2 cm.
+- Houd er witte ruimte omheen en gebruik zwart op wit.
+- Plak het label op een vlak deel van de zak, niet in een vouw, en kies bij voorkeur mat papier om glans te voorkomen.
+- Het adres in de code is lang. Een gemiddelde correctie van fouten is genoeg; een kleine afdruk op een rol werkt het best met een iets grotere code.
+
 ### Hoe de zakken worden ingedeeld
 
 De indeling gebeurt bij het exporteren, per bestelling:
