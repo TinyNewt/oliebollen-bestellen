@@ -163,7 +163,7 @@ svg{display:block}
 .wb:after{content:"";position:absolute;left:3.4vh;bottom:-1.7vh;border-left:1.7vh solid transparent;border-right:1.7vh solid transparent;border-top:1.8vh solid #fff}
 .wb2{background:#ffd9e6;-webkit-animation-delay:.3s;animation-delay:.3s}.wb3{background:#fff0b8;-webkit-animation-delay:.6s;animation-delay:.6s}.wb4{background:#d5f7c8;-webkit-animation-delay:.9s;animation-delay:.9s}.wb5{background:#cfeeff;-webkit-animation-delay:1.2s;animation-delay:1.2s}
 .wb2:after{border-top-color:#ffd9e6}.wb3:after{border-top-color:#fff0b8}.wb4:after{border-top-color:#d5f7c8}.wb5:after{border-top-color:#cfeeff}
-.wbl{font-size:2.3vh;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#6a3a86}.wbn{font-size:4.8vh;font-weight:800;line-height:1.12}.wbv{font-size:2.8vh;font-style:italic}
+.wbl{font-size:2.3vh;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#6a3a86}.wbl:before{content:"";display:inline-block;width:1.5vh;height:1.5vh;margin-right:.9vh;border-radius:50%;border:.35vh solid #14204d;background:#fff;vertical-align:-.1vh}.wb2 .wbl:before{background:#ff7fae}.wb3 .wbl:before{background:#ffd24d}.wb4 .wbl:before{background:#a8f26b}.wb5 .wbl:before{background:#5fd3ff}.wbn{font-size:4.8vh;font-weight:800;line-height:1.12}.wbv{font-size:2.8vh;font-style:italic}
 /* krenten: twee teams en een balk */
 .wvs{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;-webkit-box-align:end;-webkit-align-items:flex-end;align-items:flex-end}
 .wv svg{margin:0 auto;-webkit-animation:hop .7s ease-in-out infinite alternate;animation:hop .7s ease-in-out infinite alternate}.wv1 svg{width:36vh;height:36vh}.wv2 svg{width:25vh;height:25vh;-webkit-animation-delay:.35s;animation-delay:.35s}
@@ -188,7 +188,7 @@ svg{display:block}
 .mu1{color:#e0503c}.mu2{color:#2f9e8f}.mu3{color:#4a7fe0}
 .wbo{-webkit-animation:hop .8s ease-in-out infinite alternate;animation:hop .8s ease-in-out infinite alternate}.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}
 .wfl{-webkit-animation:wflik .5s ease-in-out infinite alternate;animation:wflik .5s ease-in-out infinite alternate}.wsc{-webkit-animation:wtilt 3s ease-in-out infinite;animation:wtilt 3s ease-in-out infinite}.whr{-webkit-animation:whart 1s ease-in-out infinite;animation:whart 1s ease-in-out infinite}
-.wgo{-webkit-animation:wglobe 14s linear infinite;animation:wglobe 14s linear infinite}.wro{-webkit-animation:wturn 6s ease-in-out infinite;animation:wturn 6s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
+.wrk{-webkit-animation:wrock 5s ease-in-out infinite alternate;animation:wrock 5s ease-in-out infinite alternate}.wpn{-webkit-animation:whart 1.6s ease-in-out infinite;animation:whart 1.6s ease-in-out infinite}.wpn.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wpn.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}.wro{-webkit-animation:wturn 6s ease-in-out infinite;animation:wturn 6s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
 .wbb{-webkit-animation:wbel 1.8s linear infinite;animation:wbel 1.8s linear infinite}.wbb.wd2{-webkit-animation-delay:.6s;animation-delay:.6s}.wbb.wd3{-webkit-animation-delay:1.2s;animation-delay:1.2s}
 .wli{-webkit-animation:bln 2.4s ease-in-out infinite alternate;animation:bln 2.4s ease-in-out infinite alternate}
 @-webkit-keyframes wpop{0%{opacity:0;-webkit-transform:translateY(4vh) scale(.9)}100%{opacity:1;-webkit-transform:translateY(0) scale(1)}}
@@ -201,8 +201,8 @@ svg{display:block}
 @keyframes wtilt{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 @-webkit-keyframes whart{0%,100%{-webkit-transform:scale(1)}50%{-webkit-transform:scale(1.35)}}
 @keyframes whart{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
-@-webkit-keyframes wglobe{0%{-webkit-transform:translateX(0)}100%{-webkit-transform:translateX(-330px)}}
-@keyframes wglobe{0%{transform:translateX(0)}100%{transform:translateX(-330px)}}
+@-webkit-keyframes wrock{0%{-webkit-transform:rotate(-7deg)}100%{-webkit-transform:rotate(7deg)}}
+@keyframes wrock{0%{transform:rotate(-7deg)}100%{transform:rotate(7deg)}}
 .wli2{-webkit-animation:wuit 6s ease-in-out infinite;animation:wuit 6s ease-in-out infinite}
 @-webkit-keyframes wturn{0%,32%{-webkit-transform:rotate(0deg)}48%,100%{-webkit-transform:rotate(180deg)}}
 @keyframes wturn{0%,32%{transform:rotate(0deg)}48%,100%{transform:rotate(180deg)}}

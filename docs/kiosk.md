@@ -70,13 +70,13 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 | `klantscherm-melding-8-weetjes-bakken.html` | Weetjes. Wat er in de pan gebeurt, in drie stappen. |
 | `klantscherm-melding-9-weetjes-calorieen.html` | Weetjes. Een weegschaal: een krentenbol tegen twee boterhammen, met de kcal per stuk. |
 | `klantscherm-melding-10-weetjes-krenten.html` | Weetjes. Met of zonder krenten: 65% tegen 35%. |
-| `klantscherm-melding-11-weetjes-wereld.html` | Weetjes. Namen in andere landen, met een draaiende wereldbol en tekstballonnen. |
+| `klantscherm-melding-11-weetjes-wereld.html` | Weetjes. Namen in andere landen, met een wereldbol waarop de vijf landen met een stip staan (zelfde kleur als in de tekstballon). |
 | `klantscherm-melding-12-weetjes-donut.html` | Weetjes. De oliekoek als opa van de donut. |
 | `klantscherm-melding-13-weetjes-cijfers.html` | Weetjes. Drie kaarten met grote getallen. |
 
 **Nummering:** 1 tot en met 5 zijn de gewone meldingen, 6 tot en met 13 de weetjes. Het scherm toont ze op volgorde van nummer (10 komt dus na 9). Een andere volgorde? Verander het nummer in de bestandsnaam.
 
-**Weetjes:** de bronnen staan klein onderaan elke melding. Een weetje niet meer? Verwijder het bestand. De tekeningen (oliebol met of zonder krenten, gezichtje, muts, brood, donut) staan in `klantscherm.html`, zodat de sjablonen klein blijven. Heeft u nog het oude bestand `klantscherm-melding-5-weetjes.html` op de server, verwijder dat dan: de inhoud zit in de nieuwe weetjes.
+**Weetjes:** de bronnen staan klein onderaan elke melding. Een weetje niet meer? Verwijder het bestand. De tekeningen (oliebol met of zonder krenten, gezichtje, muts, brood, donut, aardbol) staan in `klantscherm.html`, zodat de sjablonen klein blijven. Heeft u nog het oude bestand `klantscherm-melding-5-weetjes.html` op de server, verwijder dat dan: de inhoud zit in de nieuwe weetjes.
 
 **Maximaal 20 meldingen:** het scherm gebruikt de eerste 20 bestanden op volgorde van nummer; het zijn er nu 13. Hernoemt u een bestand, verwijder dan het oude van de server, anders ziet u de melding dubbel. Melding 1 (afhalen) komt vaker: op elke derde beurt, dus om de 3 minuten met `KLANT_MELDING_ELKE` op 60 (en elke minuut bij een lege wachtrij). De andere twaalf komen daartussen om de beurt, elk ongeveer eens in de 18 minuten. Aanpassen kan met `KLANT_MELDING_1_ELKE`. Voor de weetjes is `KLANT_MELDING_DUUR` op 15 prettiger om alles te kunnen lezen.
 
