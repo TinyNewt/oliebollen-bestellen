@@ -96,11 +96,11 @@
     var rd = o.st === 'ready';
     return '<div class="ko ' + (rd ? 'rd' : '') + '"><div class="h"><span class="kn">K' + o.nr + '</span>' +
       '<button type="button" class="bd p' + o.paid + '" data-onclick="togglePaid(' + o.id + ',' + (o.paid ? 0 : 1) + ')">' + (o.paid ? 'Betaald' : 'Nog afrekenen') + '</button></div>' +
-      '<div class="it">' + itemsTxt(o.items) + '</div>' +
-      '<div class="mt ' + (!rd && mins(o.created) >= 10 ? 'late' : '') + '">' + (rd ? 'Klaar sinds ' + hm(o.ready_at) + ' (' + mins(o.ready_at) + ' min)' : 'Besteld om ' + hm(o.created) + ' \u00b7 wacht ' + mins(o.created) + ' min') + '</div>' +
+      '<div class="inf"><div class="it">' + itemsTxt(o.items) + '</div>' +
+      '<div class="mt ' + (!rd && mins(o.created) >= 10 ? 'late' : '') + '">' + (rd ? 'Klaar sinds ' + hm(o.ready_at) + ' (' + mins(o.ready_at) + ' min)' : 'Besteld ' + hm(o.created) + ' \u00b7 wacht ' + mins(o.created) + ' min') + '</div></div>' +
       '<div class="bt">' + (D.print ? '<button type="button" class="sec" data-onclick="bon(' + o.id + ',' + o.nr + ')">Bon</button>' : '') +
       (rd ? '<button type="button" class="go" data-onclick="act(\'done\',' + o.id + ')">Meegegeven</button><button type="button" class="sec" data-onclick="act(\'back\',' + o.id + ')">Terug</button>'
-        : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec" data-onclick="rm(' + o.id + ',' + o.nr + ')">Verwijderen</button>') + '</div></div>';
+        : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec del" data-onclick="rm(' + o.id + ',' + o.nr + ')" aria-label="Verwijderen"><span class="tx">Verwijderen</span><span class="x">\u2715</span></button>') + '</div></div>';
   }
   function drawPrint() { // status van de bonnenprinter: een knopje in de balk bovenin, tikken geeft uitleg
     var e = $('pw'); if (!e) return;
@@ -120,13 +120,14 @@
   function fixedMode() { return (window.innerWidth || document.documentElement.clientWidth) >= 740; } // gelijk aan de tabletindeling in kraam.css
   function drawList() {
     var l = D.orders, open = l.filter(function (o) { return o.st === 'open'; }), rd = l.filter(function (o) { return o.st === 'ready'; });
-    var all = open.concat(rd), box = $('list'), cards = all.map(card), i, k, rows, top, bottom, H, kids, first = 0, pg = [];
+    var all = rd.concat(open), // wat klaar is staat vooraan: die klanten wachten bij het loket
+       box = $('list'), cards = all.map(card), i, k, rows, top, bottom, H, kids, first = 0, pg = [];
     $('cnt').innerHTML = l.length ? '<span class="cl">(' + open.length + ' te maken, ' + rd.length + ' klaar)</span><span class="cs">(' + l.length + ')</span>' : '';
     if (!all.length) { box.innerHTML = '<div class="empty2">Niets openstaand.</div>'; pages = 1; page = 0; drawPager(); }
     else if (!fixedMode()) { box.className = ''; box.innerHTML = cards.join(''); pages = 1; page = 0; drawPager(); }
     else {
       // Op de tablet scrolt de lijst niet: alles wat niet past komt op een volgende pagina. Eerst alles neerzetten om te meten, dan alleen de huidige pagina tonen.
-      box.className = box.clientWidth >= 560 ? 'two' : ''; // twee kolommen alleen als de kaarten breed genoeg blijven
+      k = box.clientWidth; box.className = k < 520 ? 'narrow' : k < 700 ? 'tiny' : ''; // smal: Verwijderen wordt een kruisje; heel smal (staande tablet): knoppen onder de inhoud
       box.innerHTML = cards.join(''); kids = box.children; H = box.clientHeight; top = kids[0].offsetTop;
       for (i = 0; i < kids.length; i++) {
         bottom = kids[i].offsetTop + kids[i].offsetHeight;

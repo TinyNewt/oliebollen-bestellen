@@ -58,6 +58,7 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .ko .bt{display:-webkit-box;display:-webkit-flex;display:flex;margin-top:8px}
 .ko .bt button{margin-right:8px}
 .ko .bt button:last-child{margin-right:0}
+.ko .del .x{display:none}
 .ko .bt .go{-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;font-size:18px;padding:14px}
 .bd{display:inline-block;border:0;border-radius:8px;padding:4px 10px;font-size:14px;font-weight:700;cursor:pointer;min-height:0;vertical-align:middle}
 .bd.p0{background:#e07b10;color:#fff}.bd.p1{background:#2a8a3a;color:#fff}
@@ -113,14 +114,35 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
  .pg{display:-webkit-box;display:-webkit-flex;display:flex}
  #rcb{padding:10px 14px;font-size:16px;min-height:48px}
  #list{-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;min-height:0;overflow:hidden;position:relative}
- .ko{margin:0 0 8px;padding:6px 10px 8px}
- .ko .h .kn{font-size:32px}
- .ko .it{font-size:17px}
- .ko .bt{margin-top:6px}
- .ko .bt .go{padding:15px 8px;font-size:20px}
- .ko .bt .sec{padding:10px 12px;font-size:15px;min-height:52px}
- .bd{padding:8px 12px;font-size:15px}
- #list .ko{display:inline-block;vertical-align:top;width:100%}
+ .ko{margin:0 0 6px;padding:6px 8px;border-left-width:6px}
+ .ko .h{width:116px;margin-right:8px}
+ .ko .h .kn{display:block;font-size:28px;margin:0 0 2px}
+ .ko .inf{-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;min-width:0}
+ .ko .it{margin:0;font-size:16px;line-height:1.2}
+ .ko .mt{font-size:13px;margin-top:2px;line-height:1.2}
+ .ko .bt{margin:0 0 0 8px}
+ .ko .bt button{min-height:50px}
+ .ko .bt .sec{min-width:46px}
+ .ko .bt .go{flex:none;min-width:90px;padding:0 10px;font-size:19px}
+ .ko .bt .sec{padding:0 10px;font-size:14px}
+ .ko .bt .del .x{display:none}
+ #list.tiny .bt .del .tx{display:none}
+ #list.tiny .bt .del .x{display:inline;font-size:20px}
+ #list.tiny .bt .del{min-width:52px}
+ #list.tiny .ko .h .kn{font-size:26px;margin-bottom:1px}
+ #list.tiny .ko .bd{min-height:28px;padding:3px 8px}
+ #list:not(.tiny):not(.narrow) .ko .h{width:auto;white-space:nowrap;margin-right:10px}
+ #list:not(.tiny):not(.narrow) .ko .h .kn{display:inline-block;margin:0 8px 0 0;vertical-align:middle}
+ #list.narrow .ko{display:block;padding:6px 10px 8px}
+ #list.narrow .ko .h{width:auto;margin:0}
+ #list.narrow .ko .h .kn{display:inline-block;font-size:30px;margin:0 10px 0 0;vertical-align:middle}
+ #list.narrow .ko .it{margin:3px 0 0;font-size:17px}
+ #list.narrow .ko .mt{font-size:14px}
+ #list.narrow .ko .bt{margin:6px 0 0}
+ #list.narrow .ko .bt .go{-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;font-size:20px}
+ #list.narrow .ko .bt .sec{padding:0 14px}
+ .bd{padding:5px 8px;font-size:13px;min-height:32px}
+ #list .ko{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;width:100%}
  #prods.d1 .pr2,#prods.d2 .pr2{display:inline-block;vertical-align:top;width:49%;margin:0 2% 8px 0;padding:6px 8px 8px;border:1px solid #cfdbe7;border-radius:10px;background:#f7fafd;overflow:visible}
  #prods.d1 .pr2:nth-child(2n),#prods.d2 .pr2:nth-child(2n){margin-right:0}
  #prods.d1 .pn,#prods.d2 .pn{font-size:17px;margin-bottom:4px;line-height:1.15}
@@ -146,6 +168,12 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
  #prods.d3 .st .v{min-width:32px;font-size:25px}
  #prods.d3 .qk{float:none;display:block;margin-top:4px}
  #prods.d3 .qk button{min-width:44px;min-height:38px;font-size:16px;margin:0 4px 0 0;padding:2px 6px}
+ #prods.d3 .pr2{margin-bottom:4px}
+ #prods.d3 .st button{min-height:44px}
+ #prods.d3 .qk button{min-height:36px}
+ .kgrid.w .nt{display:none}
+ .kgrid.w .pay{margin-top:6px}.kgrid.w .pay .pb{padding:12px 8px}
+ .kgrid.w .act{margin-top:6px}.kgrid.w .act .big{padding:14px;font-size:22px}
 }
 @media (min-width:740px) and (max-width:999px){
  .pr2 button{min-width:54px}
@@ -157,7 +185,4 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
  .lh .cl{display:inline}.lh .cs{display:none}
  .kleft{width:40%}
 }
-@media (min-width:740px){
- #list.two .ko{width:49%;margin-right:2%}
- #list.two .ko:nth-child(2n){margin-right:0}
-}
+
