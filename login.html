@@ -1,0 +1,21 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Inloggen</title>
+<link rel="icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-150x150.png" sizes="32x32">
+<link rel="stylesheet" href="assets/css/login.css">
+</head><body>
+<main>
+ <h1>Inloggen</h1>
+ <p id="who" class="note" hidden></p>
+ <form id="f" autocomplete="on">
+  <label for="u">Gebruikersnaam</label>
+  <input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
+  <label for="p">Wachtwoord</label>
+  <input id="p" name="password" type="password" autocomplete="current-password">
+  <p id="err" class="err" role="alert"></p>
+  <button id="go" type="submit">Inloggen</button>
+ </form>
+ <p class="note">Met het algemene wachtwoord kunt u de gebruikersnaam leeg laten.</p>
+ <p><button id="out" type="button" class="link" hidden>Uitloggen</button></p>
+</main>
+<script src="assets/js/login.js"></script>
+</body></html>

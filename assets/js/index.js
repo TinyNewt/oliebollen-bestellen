@@ -1,0 +1,208 @@
+
+const $=id=>document.getElementById(id), eur=c=>'€ '+(c/100).toFixed(2).replace('.',','),
+ esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
+ day=d=>new Date(d+'T12:00').toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'}),
+ api=(u,m,b)=>fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)}).then(r=>r.json());
+let cfg,qty={},qt,pb={};
+const PAGE=/\/opmerking(en)?\/?$/.test(location.pathname); // /opmerking(en): altijd toegestaan, ongeacht de instelling
+const fs=s=>{s=String(s).replace(/(\d{1,2})\.(\d{2})/g,'$1:$2');return /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(s)?s+' uur':s}; // in de database staat 10:30 - 11:00; bij het tonen komt er ' uur' achter
+const OVRP=/\/voorrang\/?$/.test(location.pathname);let OVR=false,LINK=null,LINKK='',FREE=false; // OVR: alleen actief als de pagina /voorrang is én het in het beheer aanstaat; /voorrang: tijdblokken en productlimieten worden genegeerd
+let EXT=PAGE; // extra velden: via de link onder het formulier, of direct via .../opmerking
+const showExt=()=>{EXT=true;document.body.classList.add('ext')};
+async function init(){
+  const o=new URLSearchParams(location.search).get('o');
+  if(o!==null)return result(o);
+  cfg=await api('api/config');{const ml=$('maplnk');if(ml){if(cfg.maps)ml.href=cfg.maps;if(cfg.pickup)ml.textContent=cfg.pickup}}
+  try{ // doorsturen naar het hoofdadres (instelling in het beheer; ?nobase=1 slaat over)
+    if(cfg.forceBase&&cfg.base&&!/[?&]nobase=/.test(location.search)){const b=new URL(cfg.base);
+      if(b.origin!==location.origin){const m=location.pathname.match(/\/(opmerking|voorrang)\/?$/);location.replace(cfg.base.replace(/\/$/,'')+(m?'/'+m[1]:'/')+location.search+location.hash);return}}
+  }catch(e){}
+  OVR=OVRP&&cfg.allowOverride!==false;
+  const K=new URLSearchParams(location.search).get('k'); // eenmalige link met vaste datum/tijd
+  if(K!==null){
+    LINK=await api('api/link/'+encodeURIComponent(K)).catch(()=>({err:'Deze link werkt nu niet. Probeer het later opnieuw.'}));
+    if(LINK.err)return $('app').innerHTML='<p class="err"><b>'+esc(LINK.err)+'</b> Neem contact met ons op voor een nieuwe link of kom langs bij de kraam.</p>';
+    LINKK=K;OVR=!LINK.caps; // limieten alleen als dat bij de link is aangevinkt; beide betaalopties
+  }
+  if(cfg.seasonStopped&&!LINK&&!OVR){ // seizoen gestopt: alleen een melding en na 20 seconden door naar de website (eenmalige links en /voorrang blijven werken)
+    const URLW=cfg.stopUrl;let n=cfg.stopSecs;
+    $('app').innerHTML='<div class="card" data-style="text-align:center">'+UI.ns(cfg.stopHtml)+'</div>';
+    window.RD=setInterval(()=>{n--;if($('cd'))$('cd').textContent=n;if(n<=0){clearInterval(window.RD);location.href=URLW}},1000);
+    return}
+  if(LINK?LINK.closed:cfg.closed)return $('app').innerHTML=UI.ns(cfg.closedHtml)||'<p class="err"><b>Online bestellen is gesloten.</b></p>';
+  const deals=p=>{const g=p.group||p.id,d={};cfg.products.filter(x=>(x.group||x.id)===g).forEach(x=>(x.deals||[]).forEach(e=>d[e.qty]=d[e.qty]||e.price));
+    return Object.entries(d).sort((a,b)=>b[0]-a[0]).map(([q,c])=>q+' voor '+eur(c)).join(' · ')};
+  const notes=Object.values(cfg.products.reduce((m,p)=>{if(p.group)(m[p.group]=m[p.group]||[]).push(p);return m},{}))
+    .filter(a=>a.length>1&&a.some(p=>(p.deals||[]).length)).map(a=>a.map(p=>esc(p.name)).join(' en ')+' tellen samen mee voor de staffelkorting.').join('<br>');
+  const CM=LINK?LINK.cashmode:(cfg.noPayDeadline?'pickup':'deadline'), CASH=LINK?CM!=='off':(OVR||cfg.allowCash!==false); // instelbaar in het beheer
+  if(!CASH&&!cfg.mollie)return $('app').innerHTML='<p class="err"><b>Online bestellen is nu niet mogelijk.</b> Kom gerust langs bij de kraam.</p>';
+  const payBy=LINK?LINK.payBy:String(cfg.deadline).slice(0,10), payByTxt=payBy>=new Date().toLocaleDateString('sv-SE')?'uiterlijk <b>'+day(payBy)+'</b>':'<b>vóór het afhalen</b>';
+  const cashNote=CM==='pickup'?`<div class="dl" id="cashnote" hidden>U betaalt contant bij het afhalen.</div>`:`<div class="dl" id="cashnote" hidden><b>Let op:</b> bij contant betalen moet u ${payByTxt} bij de kraam betaald hebben. De bestelling moet vóór die deadline betaald zijn.</div>`;
+  const NOTE=PAGE||cfg.allowNote!==false, PB=PAGE||cfg.allowPerbag!==false; // instelbaar in het beheer
+  $('app').innerHTML=`<form id="f">
+  <p data-style="margin:10px 0 0;text-align:center"><small>Liever op papier? Dat kan nog steeds, zoals van ouds: haal bij de kraam een bestelformulier, vul het in en betaal daar.</small></p>
+  <div class="card">${PB?`<p class="xt" data-style="margin:0 0 6px"><small><b>Verpakkingswens:</b> vul eerst het aantal in; onder dat product verschijnt dan het veld &lsquo;Aantal per zakje&rsquo;.</small></p>`:''}${cfg.products.map(p=>`<div class="p"><div>${esc(p.name)}<small>${eur(p.price)} per stuk${deals(p)?' · '+deals(p):''}</small>${PB?`<label class="pb xt" id="pbl_${p.id}" hidden>Aantal per zakje <input type="number" name="zakje-${p.id}" inputmode="numeric" min="1" max="999" placeholder="-" aria-label="Aantal ${esc(p.name)} per zakje" data-oninput="setpb('${p.id}',this.value)"></label>`:''}</div>
+   <div class="st"><button type="button" data-onclick="step('${p.id}',-1)">−</button><input class="qn" id="q_${p.id}" type="number" inputmode="numeric" min="0" max="999" value="0" aria-label="Aantal ${esc(p.name)}" data-onfocus="this.select()" data-oninput="setq('${p.id}',this.value)" data-onblur="fixq('${p.id}',this)"><button type="button" data-onclick="step('${p.id}',1)">+</button></div></div>`).join('')}
+   ${notes?`<p data-style="margin:8px 0 0"><small>${notes}</small></p>`:''}<div class="tot" id="tot"></div><div class="nudge" id="nudge" hidden></div></div>
+  ${LINK&&LINK.message?`<div class="card" data-style="white-space:pre-line">${esc(LINK.message)}</div>`:''}
+  ${LINK&&LINK.choose?`<div class="card" id="when"><b>Wanneer komt u ophalen?</b><div class="two" data-style="margin-top:6px"><select id="d" required></select><select id="t" required></select></div>${LINK.label?'<small>Link voor: '+esc(LINK.label)+'</small>':''}${LINK.disc?'<br><b>Korting via deze link: '+esc(LINK.disc)+'</b>':''}</div>`
+  :LINK?`<div class="card" id="when"><b>Afhalen</b><br>${day(LINK.date)}, <b>${esc(fs(LINK.slot))}</b>${LINK.label?'<br><small>Link voor: '+esc(LINK.label)+'</small>':''}${LINK.disc?'<br><b>Korting via deze link: '+esc(LINK.disc)+'</b>':''}<input type="hidden" id="d" value="${esc(LINK.date)}"><input type="hidden" id="t" value="${esc(LINK.slot)}"></div>`
+  :`<div class="card" id="when"><b>Wanneer komt u ophalen?</b><div class="two" data-style="margin-top:6px"><select id="d" required></select><select id="t" required></select></div></div>`}
+  <div class="card"><input id="nm" placeholder="Naam" required autocomplete="name"><input id="ph" type="tel" placeholder="Telefoonnummer" required autocomplete="tel">
+   <input id="em" type="email" placeholder="E-mailadres (hierheen sturen wij uw bon)" required autocomplete="email">
+   <label data-style="display:block;margin-top:10px;font-weight:600"><input type="checkbox" id="bz" data-onchange="toggleBz(this)" data-style="width:auto;margin-right:6px">Zakelijke bestelling (factuur op naam van uw bedrijf)</label>
+   <div id="bzf" hidden><small data-style="color:#6b5a45">U ontvangt dan, naast de bon, een factuur met uw bedrijfsgegevens.</small>
+    <input id="bzc" placeholder="Bedrijfsnaam" autocomplete="organization"><input id="bza" placeholder="T.a.v. (optioneel)">
+    <input id="bzs" placeholder="Straat en huisnummer" autocomplete="street-address"><div data-style="display:flex;gap:8px"><input id="bzp" placeholder="Postcode" data-style="flex:1" autocomplete="postal-code"><input id="bzt" placeholder="Plaats" data-style="flex:2" autocomplete="address-level2"></div>
+    <input id="bzk" placeholder="KvK-nummer (optioneel)"><input id="bzb" placeholder="BTW-nummer (optioneel)"><input id="bzr" placeholder="Uw referentie of inkoopordernummer (optioneel)"></div></div>
+  ${NOTE||PB?`<div class="card xt">${NOTE?`<b>Opmerking</b> <small>(optioneel)</small><textarea id="note" maxlength="500" placeholder="Bijvoorbeeld: graag apart verpakt"></textarea>`:'<b>Verpakkingswens</b><br>'}
+   <small>Uw wens moet haalbaar zijn; wij kunnen niets garanderen. Andere afhaaltijden of -data zijn niet mogelijk: kies hierboven een beschikbaar tijdblok.${PB?' Bij &lsquo;Aantal per zakje&rsquo; bij de producten kunt u aangeven hoeveel stuks in een zakje moeten.':''}</small></div>
+  <p class="xl np"><a href="#" data-onclick="showExt();return false">${NOTE&&PB?'Opmerking of verpakkingswens doorgeven':NOTE?'Opmerking doorgeven':'Verpakkingswens doorgeven'}</a></p>`:''}
+  <div id="paywrap">${CASH&&cfg.mollie?`<div class="card"><b>Hoe wilt u betalen?</b>
+   <label class="pm"><input type="radio" name="pay" value="online" checked><span>Online betalen (iDEAL / Wero e.a.), direct nadat u op de knop heeft gedrukt</span></label>
+   <label class="pm"><input type="radio" name="pay" value="cash"><span>${CM==='pickup'?'Contant betalen bij het afhalen':'Contant betalen bij de kraam'}</span></label>
+   ${cashNote}</div>`
+   : CASH?`<input type="radio" name="pay" value="cash" checked hidden><p data-style="margin:10px 0 0"><small>U betaalt contant ${CM==='pickup'?'bij het afhalen':'bij de kraam'}.</small></p>${cashNote}`
+   : `<input type="radio" name="pay" value="online" checked hidden><p><small>U rekent direct online af (iDEAL / Wero e.a.) nadat u op de knop heeft gedrukt.</small></p>`}</div>
+  <p id="free" class="ok" hidden><b>Er is niets te betalen.</b> Uw bestelling is volledig gekort.</p>
+  <p class="err" id="msg"></p><div class="hpw" aria-hidden="true"><label>Dit veld niet invullen<input type="text" id="hp" name="website" tabindex="-1" autocomplete="off"></label></div><button class="go" id="go">Bestellen en betalen</button><p class="xt" data-style="margin:10px 0 0;text-align:center"><small>Wij gebruiken uw gegevens alleen voor deze bestelling. Zie onze <a href="api/privacy" target="_blank" rel="noopener" class="map">privacyverklaring</a>.</small></p></form>`;
+  const payUi=()=>{const c=document.querySelector('input[name=pay]:checked').value==='cash';const cn=$('cashnote');if(cn)cn.hidden=!c;$('go').textContent=c||FREE?'Bestellen':'Bestellen en betalen'};
+  document.querySelectorAll('input[name=pay]').forEach(r=>r.onchange=payUi);payUi();
+  if(LINK){$('nm').value=LINK.label||'';$('em').value=LINK.email||''} // naam en e-mail alvast invullen (aan te passen)
+  $('d').onchange=()=>{$('msg').textContent='';slots()}; $('t').onchange=()=>{$('t').classList.remove('need');$('msg').textContent=''}; $('f').onsubmit=send;['input','change','click'].forEach(ev=>$('f').addEventListener(ev,()=>{Check.start()},{once:true,passive:true})); if(EXT&&(NOTE||PB))showExt(); days(); slots(); quote(); avail();
+  setInterval(async()=>{if($('d')&&!document.hidden){cfg=await api('api/config');refreshAvail()}},60000); // houdt volle blokken actueel
+}
+async function lost(){
+  const j=await api('api/lookup','POST',{email:$('le').value});
+  $('lm').className=j.err?'err':'ok';
+  $('lm').textContent=j.err||'Als dit e-mailadres bekend is, ontvangt u binnen enkele minuten een e-mail met uw bestelling(en). Kijk ook in uw spammap.';
+}
+function days(){
+  if(LINK&&!LINK.choose)return;
+  const s=$('d'),cur=s.value,AD=LINK&&LINK.choose&&LINK.dates.length?cfg.dates.filter(x=>LINK.dates.includes(x)):cfg.dates,AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots,fl=d=>!OVR&&AS.every(t=>cfg.used[d][t]>=cfg.limits[d][t]||(blocked[d]||{})[t]);
+  s.innerHTML='<option value="" disabled selected>Kies een dag…</option>'+AD.map(d=>
+    `<option value="${d}" ${fl(d)?'disabled':''}>${day(d)}${fl(d)?' (volgeboekt)':''}</option>`).join('');
+  s.value=cur&&AD.includes(cur)&&!fl(cur)?cur:'';if(!s.value)s.selectedIndex=0; // toon altijd de tekst 'Kies een dag…'
+}
+function slots(){
+  if(LINK&&!LINK.choose)return;
+  const d=$('d').value,s=$('t'),cur=s.value;
+  if($('msg').textContent===GONE)$('msg').textContent=''; // een oude melding over een vervallen tijdblok niet laten staan
+  $('d').classList.remove('need');s.classList.remove('need');
+  if(!d){s.innerHTML='<option value="" disabled selected>Kies eerst een dag</option>';s.selectedIndex=0;s.disabled=true;return}
+  s.disabled=false;
+  const ok=t=>OVR||(cfg.used[d][t]<cfg.limits[d][t]&&!(blocked[d]||{})[t]);
+  const AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots;
+  s.innerHTML='<option value="" disabled selected>Kies een tijdblok…</option>'+AS.map(t=>{
+    const c=cfg.limits[d][t],full=!ok(t);
+    return `<option value="${esc(t)}" ${full?'disabled':''}>${esc(fs(t))}${full?(c===0?' (niet beschikbaar)':' (volgeboekt)'):''}</option>`}).join('');
+  s.value=cur&&ok(cur)?cur:'';if(!s.value)s.selectedIndex=0;
+  // alleen melden als het eerder gekozen tijdblok door de bestelling echt is vervallen (dus nu niets meer gekozen is)
+  if(cur&&!s.value&&(blocked[d]||{})[cur]){$('msg').textContent=GONE;clearTimeout(goneT);goneT=setTimeout(()=>{if($('msg').textContent===GONE)$('msg').textContent=''},8000)}
+}
+// Tijdblokken die door een productlimiet geblokkeerd zijn (afhankelijk van de bestelling); de klant ziet nooit de aantallen
+let blocked={},avT,goneT;
+const GONE='Dit tijdblok is niet meer beschikbaar voor uw bestelling. Kies een ander tijdblok.';
+function applySoldout(){ // uitverkochte producten (totale voorraad op): niet meer te bestellen; geen aantallen zichtbaar voor klanten
+  const so=new Set(cfg.soldout||[]);
+  cfg.products.forEach(p=>{const e=$('q_'+p.id);if(!e)return;const r=e.closest('.p'),sold=so.has(p.id);e.disabled=sold;r.querySelectorAll('button').forEach(b=>b.disabled=sold);r.style.opacity=sold?.55:1;
+    let t=r.querySelector('.so');if(sold&&!t){t=document.createElement('b');t.className='so';t.textContent=' Uitverkocht';t.style.color='#a8161b';r.firstElementChild.appendChild(t)}if(!sold&&t)t.remove();
+    if(sold&&qty[p.id]){qty[p.id]=0;e.value=0;const l=$('pbl_'+p.id);if(l)l.hidden=true;quote()}})}
+async function refreshAvail(){applySoldout();const j=await api('api/availability','POST',{items:qty});blocked=j.blocked||{};days();slots()}
+function avail(){clearTimeout(avT);avT=setTimeout(refreshAvail,150)}
+function setq(id,v){qty[id]=Math.max(0,Math.min(999,parseInt(v,10)||0));const l=$('pbl_'+id);if(l){l.hidden=!qty[id];if(!qty[id]){l.firstElementChild.value='';pb[id]=0}}quote();avail()}
+function step(id,n){const i=$('q_'+id);i.value=Math.max(0,Math.min(999,(parseInt(i.value,10)||0)+n));setq(id,i.value)}
+// Goedkoopste prijs voor een groep stukken (zelfde rekenwijze als de server: staffels mogen herhaald en gecombineerd worden); geeft ook terug hoe vaak elke staffel gebruikt is
+function bestCost(pc,d){
+  pc=pc.slice().sort((a,b)=>b-a);const n=pc.length,D=[0],P=[null],ks=Object.keys(d).map(Number).filter(k=>k>0);
+  for(let k=1;k<=n;k++)ks.forEach(q=>{if(k>=q&&D[k-q]!==undefined){const c=D[k-q]+d[q];if(D[k]===undefined||c<D[k]){D[k]=c;P[k]=q}}});
+  let bk=0,bc=null;D.forEach((c,k)=>{if(c===undefined)return;c+=pc.slice(k).reduce((s,x)=>s+x,0);if(bc===null||c<bc){bc=c;bk=k}});
+  const used={};while(bk>0){const q=P[bk];used[q]=(used[q]||0)+1;bk-=q}
+  return{cost:bc,used};
+}
+// Vriendelijke, kleine aanwijzing: alleen als 1 tot 3 extra stuks echt voordeel geven (de extra stuks kosten dan minder dan de losse prijs), en alleen voor wat al besteld is
+function nudge(){
+  const lines=[],seen={};
+  cfg.products.forEach(p=>{const g=p.group||p.id;if(seen[g])return;seen[g]=1;
+    const ps=cfg.products.filter(x=>(x.group||x.id)===g),n=ps.reduce((s,x)=>s+(qty[x.id]||0),0);if(n<1)return;
+    const so=new Set(cfg.soldout||[]),av=ps.filter(x=>!so.has(x.id));if(!av.length)return;
+    const d={};ps.forEach(x=>(x.deals||[]).forEach(e=>d[e.qty]=d[e.qty]||e.price));
+    const pc=[];ps.forEach(x=>{for(let i=0;i<(qty[x.id]||0);i++)pc.push(x.price)});
+    const pmin=Math.min(...av.map(x=>x.price)),now=bestCost(pc,d);
+    for(let gap=1;gap<=3;gap++){
+      const more=bestCost(pc.concat(Array(gap).fill(pmin)),d);
+      if(more.cost>=now.cost+gap*pmin)continue;
+      const ks=Object.keys(more.used).map(Number).filter(k=>(more.used[k]||0)>(now.used[k]||0)).sort((a,b)=>b-a);if(!ks.length)continue;
+      const k=ks[0];
+      lines.push('Ter info: met nog <b>'+gap+'</b> '+(gap===1?'stuk':'stuks')+' ('+av.map(x=>esc(x.name)).join(' of ')+') geldt '+(now.used[k]?'weer ':'')+'de staffelprijs: '+k+' voor '+eur(d[k])+'.');break}
+  });
+  const e=$('nudge');if(!e)return;e.innerHTML=lines.slice(0,2).join('<br>');e.hidden=!lines.length;
+}
+function quote(){nudge();clearTimeout(qt);qt=setTimeout(async()=>{const q=await api('api/quote','POST',{items:qty,link:LINKK});
+  $('tot').innerHTML=(q.discount?`<small>Staffelkorting: −${eur(q.discount)}</small><br>`:'')+(q.adjust?`<small>Korting via uw link: −${eur(q.adjust)}</small><br>`:'')+'Totaal: <b>'+eur(q.total)+'</b>';
+  FREE=!!LINK&&q.total===0&&Object.values(qty).some(v=>v>0); // 100% korting: geen betaalkeuze nodig
+  $('paywrap').hidden=FREE;$('free').hidden=!FREE;const pr=document.querySelector('input[name=pay]:checked');if($('go'))$('go').textContent=FREE||(pr&&pr.value==='cash')?'Bestellen':'Bestellen en betalen'},120)}
+async function send(e){
+  e.preventDefault();
+  if(!$('d').value||!$('t').value){ // actief kiezen is verplicht
+    $('when').scrollIntoView({behavior:'smooth',block:'center'});
+    $('d').classList.toggle('need',!$('d').value);$('t').classList.toggle('need',!$('t').value);
+    $('msg').textContent='Kies eerst een afhaaldag en een tijdblok.';return}
+  $('go').disabled=true;
+  const post=async proof=>api('api/order','POST',{website:$('hp').value,proof,name:$('nm').value,phone:$('ph').value,email:$('em').value,date:$('d').value,slot:$('t').value,
+    pay:document.querySelector('input[name=pay]:checked').value,...($('bz').checked?{biz:{company:$('bzc').value,attn:$('bza').value,street:$('bzs').value,zip:$('bzp').value,city:$('bzt').value,kvk:$('bzk').value,btw:$('bzb').value,ref:$('bzr').value}}:{}),...(LINK?{link:LINKK}:OVR?{override:1}:{}),items:qty,...(EXT?{ext:PAGE?'page':1,note:$('note')?$('note').value:'',perbag:PB?pb:{}}:{})});
+  let j=await post(await Check.get()); // onzichtbare controle bij elke bestelling
+  if(j.retry){Check.start();j=await post(await Check.get())} // controle verlopen (bijv. formulier lang open of telefoon in slaapstand): een keer automatisch opnieuw
+  if(j.err){$('msg').textContent=j.err;$('go').disabled=false;Check.start();cfg=await api('api/config');refreshAvail();return}
+  location.href=j.checkoutUrl||('./?o='+j.token);
+}
+async function payNow(t){const j=await api('api/pay/'+encodeURIComponent(t),'POST');if(j.checkoutUrl)location.href=j.checkoutUrl;else UI.alert(j.err||'Online betalen lukt nu niet.')}
+async function result(o){
+  $('app').innerHTML='<p>Even controleren…</p>';
+  if(!cfg)cfg=await api('api/config').catch(()=>({})); // bon openen via ?o=...: de instellingen (kaartlink, afhaaladres) zijn dan nog niet geladen
+  for(let i=0;i<5;i++){
+    const j=await api('api/order/'+encodeURIComponent(o));
+    if(j.state==='checking'){await new Promise(r=>setTimeout(r,2000));continue}
+    return show(j);
+  }
+  show({state:'failed'});
+}
+function show(j){
+  const A=$('app');
+  if(j.state==='paid'||j.state==='unpaid'){
+    const o=j.order, c=j.company||{}, paid=j.state==='paid';
+    const dl=j.deadline||'', pp=!!j.payAtPickup, when=!pp&&dl&&new Date().toLocaleDateString('sv-SE')<=dl.slice(0,10)?' uiterlijk <b>'+day(dl.slice(0,10))+'</b>':'';
+    const rows=o.lines.map(l=>`<tr><td width="38">${l.qty}×</td><td>${esc(l.name)}</td><td class="r">${eur(l.qty*l.price)}</td></tr>`).join('');
+    const dn=!!j.done, dnAt=j.doneAt?new Date(j.doneAt*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'}):'';
+    A.innerHTML=`<h2 class="ok">✔ ${dn?'Afgehaald - bedankt voor uw bestelling!':paid&&o.total>0?'Betaald - bedankt voor uw bestelling!':'Bestelling ontvangen!'}</h2>${dn?`<div class="card"><b>Deze bestelling is afgehaald${dnAt?' op '+dnAt:''}.</b></div>`:''}
+    <div class="card" id="bon"><b>${esc(c.name||'')}</b><br><small>${c.kvk?'KvK '+esc(c.kvk):''}${c.kvk&&c.btw?' · ':''}${c.btw?'BTW-nr '+esc(c.btw):''}</small>
+     <hr class="bl"><b>Bon #${o.id}</b> · ${new Date(o.created*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})}<br>Besteld door: <b>${esc(o.name)}</b><br>
+     Afhalen: <b>${day(o.date)}, ${esc(fs(o.slot))}</b><br>Afhaaladres: <b><a href="${esc((cfg||{}).maps||'https://maps.app.goo.gl/9DzkwbegL5rzXUby5')}" target="_blank" rel="noopener" class="map">${esc((cfg||{}).pickup||'Praxis Nijmegen, Van Rosenburgweg 108')}</a></b>
+     ${o.note?`<br>Opmerking: <i>${esc(o.note)}</i>`:''}${o.lines.filter(l=>o.perbag&&o.perbag[l.id]).map(l=>`<br>${esc(l.name)}: ${o.perbag[l.id]} per zakje`).join('')}
+     <table class="rc">${rows}
+      ${o.discount?`<tr><td></td><td>Staffelkorting</td><td class="r">−${eur(o.discount)}</td></tr>`:''}
+      ${o.adjust?`<tr><td></td><td>Korting</td><td class="r">−${eur(o.adjust)}</td></tr>`:''}
+      <tr class="tt"><td></td><td><b>Totaal incl. BTW</b></td><td class="r"><b>${eur(o.total)}</b></td></tr>
+      <tr><td></td><td><small>waarvan BTW ${o.vatRate}% over ${eur(o.excl)}</small></td><td class="r"><small>${eur(o.vat)}</small></td></tr></table>
+     ${paid?(o.total===0?'Er is niets te betalen.':'Betaald ✔'+(j.paidAt?' <small class="pd">op '+new Date(j.paidAt*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})+'</small>':'')+(o.credit>0?'<br>U krijgt nog <b>'+eur(o.credit)+'</b> van ons terug bij het afhalen.':'')):`<b>Nog te betalen: ${eur(o.due!=null?o.due:o.total)}</b>${o.due!=null&&o.due<o.total?' <small>(het resterende bedrag)</small>':''}<br>Betaal${when} contant ${pp?'bij het afhalen':'bij de kraam'}${j.canPay?' of direct online':''}.${pp?'':`<div class="dl"><b>Let op:</b> de bestelling moet${when} betaald zijn.</div>`}${j.canPay?`<p class="np"><button class="go" data-onclick="payNow('${o.token}')">Nu online betalen</button></p>`:''}`}</div>
+    ${dn?'':`<div class="card" data-style="text-align:center"><div id="qr"></div><small>Laat deze QR-code zien bij het afhalen.</small></div>`}
+    <p class="np"><button class="btn" data-onclick="print()">Bon afdrukken</button>${o.biz?` <a class="btn" href="api/invoice/${o.token}" target="_blank">Factuur bekijken / PDF</a>`:''}</p>
+    ${o.email&&!dn?`<p class="np">Uw bevestiging en bon is per e-mail gestuurd naar <b>${esc(o.email)}</b> (kijk ook in uw spammap). Laat bij het afhalen de QR-code zien.</p>`:''}`;
+    if(!dn){const qr=qrcode(0,'M');qr.addData(new URL('./?o='+o.token,location.href).href);qr.make();
+    $('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});}
+  }else if(j.state==='failed'){
+    A.innerHTML=`<h2 class="err">✖ Uw bestelling is niet gelukt</h2>
+    <p><b>De betaling is niet voltooid, daarom is uw bestelling niet geplaatst.</b> Er is geen geld van uw rekening afgeschreven.</p>
+    <p>${j.retryUrl?'Wilt u alsnog bestellen? Probeer de betaling dan opnieuw. Uw plek wordt nog even voor u vastgehouden.':'Wilt u alsnog bestellen? Plaats dan een nieuwe bestelling.'}</p>
+    ${j.retryUrl?`<a class="btn" href="${esc(j.retryUrl)}">Opnieuw betalen</a>`:''}<a class="btn" href="./">${j.retryUrl?'Opnieuw bestellen':'Nieuwe bestelling plaatsen'}</a>`;
+  }else if(j.state==='cancelled'){
+    A.innerHTML='<h2 class="err">Deze bestelling is geannuleerd.</h2><a class="btn" href="./">Nieuwe bestelling</a>';
+  }else A.innerHTML='<h2 class="err">Bestelling niet gevonden</h2><a class="btn" href="./">Naar het bestelformulier</a>';
+}
+init();
+
+
+// Hulpfuncties voor knoppen (voorheen inline)
+const toggleLost=()=>{clearInterval(window.RD);$('lost').hidden=!$('lost').hidden}, toggleBz=el=>{$('bzf').hidden=!el.checked};
+const setpb=(id,v)=>{pb[id]=parseInt(v,10)||0}, fixq=(id,el)=>{el.value=qty[id]||0};
+UI.reg({fixq,lost,payNow,setpb,setq,showExt,step,toggleBz,toggleLost,print:()=>window.print()});

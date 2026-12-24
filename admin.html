@@ -1,0 +1,175 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Beheer bestellingen</title>
+<link rel="icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-150x150.png" sizes="32x32">
+<link rel="icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-300x300.png" sizes="192x192">
+<link rel="apple-touch-icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-300x300.png">
+<link rel="stylesheet" href="assets/css/admin.css">
+<link rel="stylesheet" href="assets/css/dlg.css">
+<script src="assets/js/ui.js"></script>
+</head><body>
+<h1>Beheer bestellingen</h1>
+<p class="np" id="ubar" hidden data-style="margin:-6px 0 10px;color:#555"><span id="uwho"></span> &middot; <button type="button" data-onclick="logout()" data-style="padding:3px 10px">Uitloggen</button></p>
+<fieldset class="np" data-style="border:2px solid #a8161b"><legend><b>Zoek bestelling</b></legend>
+<div data-style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" type="search" placeholder="Naam, telefoonnummer, bestelnummer of scan de QR-code" data-style="flex:1;min-width:220px;font-size:17px" data-oninput="lookup()" autocomplete="off"><button class="pri" id="scanbtn" data-onclick="startScan()">📷 Scan QR-code</button><button data-onclick="clrCode()">Wissen</button></div>
+<div id="scanbox" hidden data-style="margin-top:10px"><button class="pri" data-onclick="stopScan()" data-style="margin-bottom:8px">⏹ Stop camera</button><br><video id="qv" playsinline muted data-style="width:100%;max-width:420px;border-radius:8px;background:#000"></video></div>
+<p id="scanerr" class="vol"></p>
+<div id="scan"></div></fieldset>
+
+<details class="np" id="dtpay" data-style="border:2px solid #c0392b;border-radius:8px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b data-style="font-size:17px">Nog te betalen</b> <span id="paysum"></span></summary><div id="paylist" data-style="margin-top:8px"></div></details>
+<fieldset class="np wr" id="ff"><legend id="ftitle">Bestelling handmatig invoeren (papieren formulier)</legend>
+<div id="editbar" hidden></div>
+<div class="mform">
+ <div>
+  <h4>Klant</h4>
+  <div class="f"><label for="mn">Naam</label><input id="mn" autocomplete="off"></div>
+  <div class="f"><label for="mp">Telefoon <small>(optioneel)</small></label><input id="mp" type="tel" autocomplete="off"></div>
+  <div class="f"><label for="me">E-mail <small>(optioneel)</small></label><input id="me" type="email" autocomplete="off"></div>
+  <div class="f"><label for="mbz">Zakelijk</label><label data-style="font-weight:400"><input type="checkbox" id="mbz" data-onchange="toggleMbz(this)"> factuur op naam van een bedrijf</label></div>
+  <div id="mbzf" hidden>
+   <div class="f"><label for="bzc">Bedrijfsnaam</label><input id="bzc" autocomplete="off"></div>
+   <div class="f"><label for="bza">T.a.v.</label><input id="bza" autocomplete="off"></div>
+   <div class="f"><label for="bzs">Straat + nr.</label><input id="bzs" autocomplete="off"></div>
+   <div class="f"><label for="bzp">Postcode</label><input id="bzp" autocomplete="off"></div>
+   <div class="f"><label for="bzt">Plaats</label><input id="bzt" autocomplete="off"></div>
+   <div class="f"><label for="bzk">KvK</label><input id="bzk" autocomplete="off"></div>
+   <div class="f"><label for="bzb">BTW-nummer</label><input id="bzb" autocomplete="off"></div>
+   <div class="f"><label for="bzr">Referentie</label><input id="bzr" autocomplete="off"></div>
+  </div>
+  <h4 data-style="margin-top:16px">Afhalen en betaling</h4>
+  <div class="f"><label for="md">Dag</label><select id="md" data-onchange="clrD()"></select></div>
+  <div class="f"><label for="ms">Tijdblok</label><select id="ms" data-onchange="clrT()"></select></div>
+  <div class="f"><label for="mcd">Afwijkende datum</label><input id="mcd" placeholder="dd-mm-jjjj" inputmode="numeric" data-oninput="whenSum()" data-onblur="fixD('mcd')"></div>
+  <div class="f"><label for="mct">Afwijkende tijd</label><input id="mct" placeholder="bijv. 17:30" data-oninput="whenSum()" data-onblur="fixT('mct')"></div>
+  <div id="msum" data-style="margin:4px 0 6px;padding:6px 8px;border-radius:6px;background:#eef3ea"></div>
+  <small class="hint">Kiest u een dag of tijdblok, dan wordt de bijbehorende afwijkende datum of tijd gewist. Alleen invullen als de afspraak buiten de vaste dagen of tijdblokken valt. Dit gaat dan voor op de lijst en de bezetting wordt niet gecontroleerd.</small>
+  <div class="f"><label for="mst">Betaling</label><select id="mst"><option value="" id="mpick" selected disabled>— kies een betaling —</option><option value="unpaid">Nog te betalen (uiterlijk de betaaldeadline, contant of via betaallink)</option><option value="pickup">Nog te betalen bij het afhalen (geen betaaldeadline)</option><option value="paid">Al betaald</option><option value="" id="mkeep" disabled hidden>Ongewijzigd</option></select></div>
+  <div class="f"><span></span><label data-style="font-weight:400"><input type="checkbox" id="mf"> volle tijdblok toch toestaan</label></div>
+ </div>
+ <div><h4>Bestelling</h4><div id="mi"></div>
+  <small class="hint">Vul losse stuks in en/of het aantal zakken (staffel). De stuks worden automatisch opgeteld en de staffelprijs wordt berekend.</small>
+  <div class="f"><label for="mnote">Opmerking</label><textarea id="mnote" maxlength="500" rows="3" placeholder="Opmerking van de klant (optioneel)" data-style="width:100%;font:inherit;padding:8px;border:1px solid #ccc;border-radius:6px;resize:vertical"></textarea></div>
+  <div class="f"><label for="madj">Korting (€)</label><input id="madj" name="madj" inputmode="decimal" placeholder="0,00" data-oninput="mtot()" data-onblur="mtot()"></div>
+ </div>
+</div>
+<div class="mfoot"><b id="mt" data-style="font-size:17px">Totaal € 0,00</b><button class="pri" id="msave" data-onclick="saveOrder()">Opslaan</button><button id="mcancel" hidden data-onclick="resetForm()">Stop met bewerken</button><span id="mm"></span></div>
+</fieldset>
+
+<details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Eenmalige bestel-link maken en mailen</b></summary>
+<small>Een klant kan met deze link één keer bestellen (standaard ook als de bestelperiode gesloten is). U bepaalt zelf of de afhaaltijd vastligt of dat de klant kiest, en of de limieten (volle tijdblokken, productlimieten) gelden. Betalen kan online of contant (met de betaaldeadline).</small>
+<div data-style="margin-top:8px"><b>Afhaaltijd</b><br>
+ <label><input type="radio" name="lkmode" value="fix" data-onchange="lkMode()"> Vaste dag en tijd (u bepaalt; vul hieronder dag en tijd in)</label>
+ <label data-style="margin-left:12px"><input type="radio" name="lkmode" value="choose" checked data-onchange="lkMode()"> De klant kiest zelf een tijdblok</label></div>
+<div id="lkch" data-style="margin-top:6px;padding:6px 8px;background:#f6f1e4;border-radius:6px">
+ <b>Toegestane dagen</b> <small>(uit de instellingen)</small><br><span id="lkcd"></span><br>
+ <b>Toegestane tijdblokken</b><br><span id="lkcs"></span></div>
+<div data-style="margin-top:6px"><label><input type="checkbox" id="lkclo" checked data-onchange="lkPreview()"> <b>Sluitingstijd respecteren</b></label><br><small>Aan: de link werkt niet meer nadat het bestellen is gesloten (de sluitingstijd uit de instellingen; bij een afwijkende dag of tijd buiten de gewone afhaaldagen is dat het einde van de dag vóór het afhalen). Uit: de link blijft altijd bruikbaar.</small></div>
+<div data-style="margin-top:6px"><label><input type="checkbox" id="lkcaps" checked data-onchange="lkPreview()"> <b>Limieten respecteren</b></label><br><small>Aan: een vol tijdblok (max. bestellingen) en de productlimieten per tijdblok gelden ook voor deze link. Uit: de klant kan altijd bestellen. Staat standaard aan.</small></div>
+<div data-style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">
+ <span id="lkfix" data-style="display:contents">
+ <label>Dag<br><input id="lkd" placeholder="dd-mm-jjjj" inputmode="numeric" data-style="width:110px" data-oninput="lkFix()" data-onblur="fixD('lkd')"></label>
+ <label>Tijdblok<br><select id="lks" data-onchange="lkFix()"></select></label>
+ <label>of eigen tijd<br><input id="lkt" placeholder="bijv. 13:15" data-style="width:110px" data-oninput="lkFix()" data-onblur="fixT('lkt')"></label>
+ </span>
+ <label>Contant betalen<br><select id="lkc" data-onchange="lkPreview()"><option value="default" selected>Volgens de algemene instelling</option><option value="deadline">Bij de kraam, vóór de deadline</option><option value="pickup">Pas bij het afhalen</option><option value="off">Niet toestaan (alleen online)</option></select></label>
+ <label>Korting<br><input id="lkdv" type="number" min="0" step="0.01" placeholder="0" data-style="width:80px" data-oninput="lkPreview()"><select id="lkdt" data-onchange="lkPreview()"><option value="pct">%</option><option value="eur">€</option></select></label>
+ <label>Voor wie (naam, wordt ingevuld)<br><input id="lkl" placeholder="naam" maxlength="60" data-style="width:150px"></label>
+</div>
+<div id="lkdet" data-style="margin-top:10px">
+<label data-style="display:block;margin-top:8px">E-mailadres van de klant<br><input id="lke" type="email" placeholder="klant@voorbeeld.nl" data-style="width:260px"></label>
+<div data-style="margin-top:8px"><b>Mail die de klant krijgt</b> <small>(alleen het gele vak kunt u aanpassen; de rest staat vast en volgt de dag en tijd hierboven)</small>
+<div data-style="border:2px solid #a8161b;border-radius:8px;padding:10px 14px;margin-top:6px;background:#fff;max-width:560px">
+ <small data-style="color:#555">Onderwerp: <b id="lksub"></b></small>
+ <hr data-style="border:0;border-top:1px solid #ddd;margin:6px 0">
+ <div id="lkpre"></div>
+ <textarea id="lkm" rows="3" maxlength="1000" data-style="width:100%;background:#fff3c4;border:2px solid #d8a53a" placeholder="Hier uw eigen bericht, bijvoorbeeld: Hallo Piet, hierbij de link om uw bestelling te plaatsen. (Dit staat ook bovenaan het bestelformulier.)"></textarea>
+ <div id="lkpost"></div>
+</div></div></div>
+<div data-style="margin-top:8px"><button class="pri" data-onclick="makeLink(true)">Link maken en mailen</button></div>
+</details>
+<p id="lkmsg" class="vol"></p>
+<div id="lkout"></div>
+<div id="lklist"></div>
+
+<h2>Bezetting</h2><div class="sc" id="occ"></div>
+<details id="dtord" open><summary data-style="cursor:pointer"><h2 data-style="display:inline">Bestellingen</h2></summary>
+<p class="flt" data-style="margin:8px 0"><select id="fd" data-onchange="pg1();render()"></select>
+ <select id="so" data-onchange="pg1();render()" title="Sorteren" aria-label="Sorteren"><option value="when">Sorteren: afhaaltijd</option><option value="new">Nieuwste bestelling eerst</option><option value="old">Oudste bestelling eerst</option><option value="name">Naam A-Z</option><option value="amt">Bedrag hoog-laag</option><option value="owe">Nog te betalen eerst</option></select>
+ <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="hd" checked data-onchange="pg1();buildFilter();render()"> verberg afgehandeld <small>(afgehaald of geannuleerd)</small></label>
+ <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="hist" data-onchange="setHist()"> toon ook vorige seizoenen</label>
+ <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="auto" checked data-onchange="setAuto()"> automatisch verversen <small id="autot" data-style="color:#555"></small></label></p>
+<div id="sum"></div><div id="list"></div></details>
+<p class="np adm" data-style="margin-top:24px"><button id="setbtn" data-onclick="openSettings()">⚙ Instellingen en prijzen wijzigen…</button> <span id="setmsg" data-style="color:#176b2c"></span></p>
+<details class="np" id="invbox" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer" data-onclick="invLoad()"><h2 data-style="display:inline">Facturen</h2> <small>(alle facturen en creditfacturen per klant)</small></summary>
+<p><input id="invq" type="search" placeholder="Zoek op bedrijf, naam of factuurnummer" data-style="width:100%;max-width:420px;padding:9px;font-size:16px" data-oninput="invRender()"></p>
+<div id="invlist"></div></details>
+<details class="np adm" data-style="margin-top:16px"><summary data-style="cursor:pointer;color:#555">Alle pagina's en links</summary>
+<table data-style="width:100%;border-collapse:collapse" id="pagelist"><tbody>
+<tr><td><a href="./" target="_blank"><b>Bestelformulier</b></a></td><td class="pl" data-p="">klanten bestellen hier</td><td class="pu"></td></tr>
+<tr><td><a href="opmerking" target="_blank"><b>/opmerking</b></a></td><td>bestelformulier met opmerking en aantal per zakje meteen uitgeklapt, altijd open ongeacht de instelling (ook /opmerkingen)</td><td class="pu" data-p="opmerking"></td></tr>
+<tr><td><a href="voorrang" target="_blank"><b>/voorrang</b></a></td><td>bestelformulier waarop de limieten (tijdblok vol, productlimiet) worden genegeerd en contant betalen altijd kan; alleen voor klanten die u de link geeft. <b>Werkt alleen als &lsquo;Link /voorrang actief&rsquo; aanstaat in de instellingen</b>, anders stuurt de link door naar het gewone formulier</td><td class="pu" data-p="voorrang"></td></tr>
+<tr><td><a href="prep" target="_blank"><b>/prep</b></a></td><td>voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="prep"></td></tr>
+<tr><td><a href="pickup" target="_blank"><b>/pickup</b></a></td><td>afhalen: bon en overzakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="pickup"></td></tr>
+<tr><td><b>/admin</b> (deze pagina)</td><td>beheer, alleen met het beheerwachtwoord</td><td class="pu" data-p="admin"></td></tr>
+</tbody></table>
+
+</details>
+<fieldset class="np" id="setbox" hidden><legend>Instellingen &amp; prijzen</legend>
+ <p data-style="background:#fff3cd;border:1px solid #e0c36a;border-radius:6px;padding:8px">Let op: wijzigingen gelden direct voor nieuwe bestellingen. <button data-onclick="closeSettings()">Sluiten zonder opslaan</button></p>
+ <p>Standaard maximum bestellingen per tijdblok: <input id="cap" type="number" data-style="width:70px"> &nbsp; Zakken per overzak: <input id="ob" type="number" min="1" data-style="width:70px">
+ Sluitingstijd (DD-MM-JJJJ UU:MM): <input id="dl"></p>
+ <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
+ <b>Extra opties op het bestelformulier</b>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="anote"> <b>Opmerking</b> mogelijk</label><br><small>Klanten zien onder het formulier een link om een opmerking te plaatsen.</small></div>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="apb"> <b>Aantal per zakje</b> mogelijk</label><br><small>Klanten kunnen per product opgeven hoeveel stuks in een zakje moeten (via dezelfde link onder het formulier).</small></div>
+ <small data-style="display:block;margin-top:6px;color:#555">De pagina /opmerking toont opmerking en aantal per zakje altijd, ook als deze twee uit staan.</small>
+ </div>
+ <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
+ <b>Betalen</b>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="acash"> <b>Contant betalen bij de kraam</b> mogelijk</label><br><small>Uit: klanten kunnen alleen online betalen. Aan: ze kiezen op het formulier tussen online en contant (met de betaaldeadline erbij).</small></div>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="anodl"> <b>Betaaldeadline opschorten</b> (voor iedereen)</label><br><small>Aan: niemand hoeft vóór een deadline te betalen. Contante bestellingen worden gewoon ingepakt en klaargezet; betalen kan bij het afhalen (de bestelling wordt pas meegegeven als deze betaald is). Op het formulier, de bon en de mail staat dan &lsquo;betalen bij het afhalen&rsquo; zonder deadline, ook voor bestaande bestellingen. Weer uit: de deadline geldt weer.</small></div>
+ </div>
+ <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
+ <b>Speciale link /voorrang</b>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="aovr"> Link <b>/voorrang</b> actief</label><br><small>Aan: via die link kan altijd besteld worden (tijdblok vol en productlimiet worden genegeerd) en contant betalen kan altijd. Uit: de link stuurt door naar het gewone formulier.</small></div>
+ </div>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="afb"> Doorsturen naar het hoofdadres (<span id="afbu"></span>)</label><br><small>Aan: wie de site via een ander adres opent (bijv. www of een tweede domein) wordt doorgestuurd naar het adres uit <code>BASE_URL</code> in config.php. Dit geldt voor het bestelformulier, /opmerking en /voorrang; /admin, /prep en /pickup worden nooit doorgestuurd. Controleer eerst of dat adres klopt; met <code>?nobase=1</code> achter het adres slaat u de doorverwijzing over.</small></div>
+ <p>Afhaaldagen (DD-MM-JJJJ, één per regel)<br><textarea id="dates" rows="3" data-onblur="valDates(true)" data-oninput="valDates(false)"></textarea><div id="datesval" data-style="font-size:13px"></div>
+ &nbsp;Tijdblokken (één per regel)<br><textarea id="slots" rows="6" cols="26" data-onblur="valSlots(true)" data-oninput="valSlots(false)" placeholder="10:30 - 11:00"></textarea><div id="slotsval" data-style="font-size:13px"></div></p>
+ <p><b>Maximum per tijdblok</b> (leeg = standaard, 0 = geblokkeerd)</p><div id="capt" data-style="overflow-x:auto"></div>
+ <div class="sc"><table id="pt"><tr><th>Product</th><th>Prijs per stuk</th><th>Groep (telt samen)</th><th>Staffel: aantal=prijs <small>(geldt voor de hele groep)</small></th><th>Zakgroep</th><th>Max. per zak</th><th>Max. per tijdblok <small>(geldt voor de hele groep)</small></th><th>Voorraad totaal <small>(alleen dit product)</small></th><th>Voorraad totaal <small>(hele groep)</small></th><th>Verkocht</th><th></th></tr></table></div><button data-onclick="addP()">+ Product</button> <button data-onclick="save()"><b>Instellingen opslaan</b></button> <span id="sm"></span>
+ <div data-style="margin-top:22px;padding-top:14px;border-top:2px solid #ddd">
+  <h4 data-style="margin:0 0 8px;color:#a8161b">Export voor labels en pakbon (CSV)</h4>
+  <div data-style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+   <label>Dag <select id="csvday"></select></label>
+   <button class="pri" data-onclick="exportCsv()">⬇ CSV downloaden</button>
+  </div>
+  <small data-style="color:#777">Alleen betaalde bestellingen die nog niet zijn afgehaald, gesorteerd op dag en tijd.</small>
+ </div>
+<details id="seasbox" data-style="margin-top:22px;border:2px solid #c0392b;border-radius:8px;padding:8px 12px;background:#fff6f5"><summary data-style="cursor:pointer;color:#c0392b"><b>⚠ Seizoen stoppen / nieuw seizoen starten</b></summary>
+ <div data-style="margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #e0c0bc;border-radius:6px"><b>Seizoen stoppen</b> <span id="stopst"></span><br>
+  <small>Het bestelformulier toont dan dat het seizoen afgelopen is en stuurt na 20 seconden door naar arnoldsfunenfoods.nl; bestellen via het formulier is niet meer mogelijk. Het beheer, /pickup, /prep, bestaande bestellingen en bon-links werken gewoon door, evenals eenmalige links en /voorrang. Dit is omkeerbaar.</small><br>
+  <button type="button" id="stopbtn" data-onclick="stopSeason()" data-style="margin-top:6px"></button></div>
+ <div data-style="margin-top:12px"><b>Nieuw seizoen starten</b><br><b data-style="color:#c0392b;font-size:16px">LET OP: dit kan niet ongedaan gemaakt worden.</b>
+ <ul data-style="margin:8px 0 8px 18px;padding:0">
+  <li>Alle <b>openstaande bestellingen</b> (nog te betalen en wachtend op betaling) worden <b>geannuleerd</b>: <b id="seasopen">…</b> nu.</li>
+  <li>Ongebruikte eenmalige links worden verwijderd.</li>
+  <li>De voorraadtelling begint opnieuw bij nul. Bij klanten die hun bestelling opvragen worden alleen nog bestellingen van het nieuwe seizoen getoond.</li>
+  <li><b>Betaalde bestellingen blijven staan</b> (er staan nu <b id="seaspaid">…</b> betaalde bestellingen die nog niet zijn meegegeven; die worden niet geannuleerd). Alle gegevens blijven bewaard voor de administratie.</li>
+ </ul>
+ <small>Huidige seizoen loopt vanaf: <b id="seasd">…</b>. Maak eerst een kopie van <code>data/orders.sqlite</code> en pas daarna de afhaaldagen en de sluitingstijd aan.</small>
+ <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:200px"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
+</details>
+<details id="usr" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Gebruikers en logboek</b></summary>
+ <div id="ulocks"></div>
+ <p><small>Iedere medewerker logt in met een eigen gebruikersnaam en wachtwoord. <b>Beheerder</b>: alles. <b>Medewerker kraam</b>: bestellingen bekijken, invoeren, wijzigen, betaald zetten en afhalen, plus /prep en /pickup; geen instellingen, links, seizoen of gebruikers. <b>Alleen inpakken/afhalen</b>: alleen /prep en /pickup. <b>Alleen lezen</b>: bestellingen bekijken. Het wachtwoord uit <code>config.php</code> blijft als noodtoegang werken.</small></p>
+ <div id="ulist" class="sc"></div>
+ <h4>Nieuwe gebruiker</h4>
+ <div data-style="display:grid;grid-template-columns:210px 260px;gap:8px;align-items:center;margin:6px 0"><label for="unm">Gebruikersnaam</label><input id="unm" autocomplete="off"></div>
+ <div data-style="display:grid;grid-template-columns:210px 260px;gap:8px;align-items:center;margin:6px 0"><label for="upw">Wachtwoord <small>(min. 10 tekens)</small></label><input id="upw" type="password" autocomplete="new-password"></div>
+ <div data-style="display:grid;grid-template-columns:210px 260px;gap:8px;align-items:center;margin:6px 0"><label for="urole">Rol</label><select id="urole"></select></div>
+ <p><button class="pri" data-onclick="addUser()">Gebruiker toevoegen</button> <span id="umsg"></span></p>
+ <h4>Logboek <small>(laatste 300 wijzigingen)</small></h4>
+ <div id="ulog" class="sc" data-style="max-height:360px;overflow:auto"></div>
+</details>
+</fieldset>
+<script src="api/asset/admin.js"></script></body></html>

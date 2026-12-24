@@ -1,0 +1,610 @@
+
+const $=id=>document.getElementById(id), eur=c=>'€ '+(c/100).toFixed(2).replace('.',','),
+ esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
+ day=d=>new Date(d+'T12:00').toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'}),
+ api=(u,m,b)=>fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)}).then(r=>{if(r.status===401){location.reload();return new Promise(()=>{})} return r.json()}); // 401 = sessie verlopen: inlogformulier
+let cfg,orders=[],editId=null,HIST=false;try{HIST=localStorage.getItem('adm.hist')==='1'}catch(e){}
+const inSeason=o=>!cfg.seasonStart||Number(o.created)>=cfg.seasonStart, vis=o=>HIST||inSeason(o); // standaard alleen het huidige seizoen; oude bestellingen blijven bewaard en doorzoekbaar
+async function setHist(){PG=1;HIST=$('hist').checked;try{localStorage.setItem('adm.hist',HIST?'1':'0')}catch(e){}
+  orders=await api('api/admin/orders'+(HIST?'?hist=1':'')); // vorige seizoenen worden alleen opgehaald als het vinkje aan staat
+  buildFilter();render();lookup()}
+const dayY=d=>HIST?day(d)+' '+String(d).slice(0,4):day(d); // met het vinkje aan staat het jaar erbij
+let PG=1,HLJUMP=true;const PS=10,pg1=()=>{PG=1},goPg=n=>{PG+=n;render();const e=$('dtord');if(e)e.scrollIntoView({block:'start'})};
+const HL=(location.search.match(/[?&]c=([0-9a-f]{24})/)||[])[1]||'';
+
+async function load(){
+  cfg=await api('api/config'); orders=await api('api/admin/orders'+(HIST?'?hist=1':''));
+  const us=await api('api/admin/usage'); cfg.plimit=us.plimit;cfg.sold=us.sold;seasTxt(); cfg.pused=us.pused; cfg.products=us.products;
+  if(!$('md').options.length)init();else syncLists();
+  $('hist').checked=HIST;seasTxt();buildFilter();render();
+  if(HL&&!$('code').value)$('code').value=HL;
+  lookup();
+}
+function syncLists(){ // dagen en tijdblokken in keuzelijsten opnieuw opbouwen (ook na het wijzigen van de instellingen), gekozen waarden blijven staan
+  const keep=(id,html)=>{const e=$(id),cur=e.value;e.innerHTML=html;if([...e.options].some(o=>o.value===cur))e.value=cur};
+  keep('md','<option value="">— kies een dag —</option>'+cfg.dates.map(d=>`<option value="${d}">${day(d)}</option>`).join(''));
+  keep('ms','<option value="">— kies een tijdblok —</option>'+cfg.slots.map(t=>`<option value="${esc(t)}">${esc(fs(t))}</option>`).join(''));
+  keep('lks','<option value="">— eigen tijd →</option>'+cfg.slots.map(t=>`<option value="${esc(t)}">${esc(fs(t))}</option>`).join(''));
+  const off=new Set([...document.querySelectorAll('.lkcdc:not(:checked),.lkcsc:not(:checked)')].map(x=>x.value));
+  lkLists();document.querySelectorAll('.lkcdc,.lkcsc').forEach(x=>{if(off.has(x.value))x.checked=false});
+}
+function init(){
+  syncLists();
+  buildProducts();buildCaps();whenSum();
+  loadLinks();lkPreview();
+  $('cap').value=cfg.cap;$('ob').value=cfg.overbag||3;$('anote').checked=cfg.allowNote!==false;$('apb').checked=cfg.allowPerbag!==false;$('acash').checked=cfg.allowCash!==false;$('anodl').checked=!!cfg.noPayDeadline;$('aovr').checked=cfg.allowOverride!==false;$('afb').checked=!!cfg.forceBase;$('afbu').textContent=cfg.base||'';$('dl').value=nlD(cfg.deadline.slice(0,10))+cfg.deadline.slice(10);$('dates').value=cfg.dates.map(nlD).join('\n');$('slots').value=cfg.slots.map(s=>fs(s).replace(/\s*uur\s*$/i,'')).join('\n');valSlots(false);valDates(false);
+  cfg.products.forEach(p=>addP(p));
+}
+const fin=o=>o.done||o.status==='cancelled'; // afgehandeld: afgehaald of geannuleerd
+function buildFilter(){
+  const cur=$('fd').value, ds=[...new Set([...cfg.dates,...orders.filter(vis).map(o=>o.date)])].sort();
+  // Met 'verberg afgehandeld' aan: alleen dagen waar nog iets te zien is
+  const fds=$('hd').checked?ds.filter(x=>orders.some(o=>vis(o)&&o.date===x&&o.status!=='expired'&&!fin(o))):ds;
+  $('fd').innerHTML='<option value="">Alle dagen</option>'+fds.map(d=>`<option value="${d}">${dayY(d)}</option>`).join('');
+  $('fd').value=cur; if($('fd').value!==cur)$('fd').value='';
+  const cd=$('csvday').value;
+  $('csvday').innerHTML='<option value="">Alle dagen</option>'+ds.map(d=>`<option value="${d}">${day(d)}</option>`).join('');
+  $('csvday').value=cd;
+}
+
+/* ---------- bestelformulier (nieuw of bewerken) ---------- */
+const dealsOf=p=>{const g=p.group||p.id,q=new Set();cfg.products.filter(x=>(x.group||x.id)===g).forEach(x=>(x.deals||[]).forEach(e=>q.add(e.qty)));return [...q].sort((a,b)=>b-a)};
+function buildProducts(){
+  $('mi').innerHTML=cfg.products.map(p=>`<div class="prod"><div class="pn">${esc(p.name)}<small>${eur(p.price)} per stuk</small></div>
+   <div class="qs"><label class="qi">Stuks<input name="stuks-${p.id}" type="number" min="0" max="999" inputmode="numeric" data-pcs="${p.id}" placeholder="0" data-oninput="pcs()" data-onfocus="this.select()"></label>
+   ${dealsOf(p).map(q=>`<label class="qi">Zak ${q}<input name="zak-${p.id}" type="number" min="0" max="99" inputmode="numeric" data-bag="${p.id}" data-q="${q}" placeholder="0" data-oninput="pcs()" data-onfocus="this.select()"></label>`).join('')}
+   <label class="qi" id="pbl_${p.id}" hidden>Per zakje<input name="perzak-${p.id}" type="number" min="1" max="999" inputmode="numeric" data-pb="${p.id}" placeholder="-" data-onfocus="this.select()"></label>
+   <span class="sum" id="s_${p.id}"></span></div></div>`).join('');
+}
+const pn=id=>{const p=cfg.products.find(x=>x.id===id);let n=+document.querySelector(`[data-pcs="${id}"]`).value||0,bag=false;
+  document.querySelectorAll(`[data-bag="${id}"]`).forEach(i=>{const k=+i.value||0;if(k){bag=true;n+=k*(+i.dataset.q)}});return {n:Math.min(999,n),bag}};
+function perbagFrom(){const o={};document.querySelectorAll('[data-pb]').forEach(i=>{const n=parseInt(i.value,10)||0;if(n>0)o[i.dataset.pb]=n});return o}
+function itemsFrom(){const it={};cfg.products.forEach(p=>{const r=pn(p.id);if(r.n>0)it[p.id]=r.n});return it}
+function pcs(){cfg.products.forEach(p=>{const r=pn(p.id);$('s_'+p.id).textContent=r.bag?'= '+r.n+' stuks':'';const l=$('pbl_'+p.id);l.hidden=!(r.n>0);if(l.hidden)l.firstElementChild.value=''});mtot()}
+const fs=s=>{s=String(s).replace(/(\d{1,2})\.(\d{2})/g,'$1:$2');return /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(s)?s+' uur':s}; // in de database staat 10:30 - 11:00; bij het tonen komt er ' uur' achter
+const adjCents=()=>Math.round((parseFloat(($('madj').value||'0').replace(',','.'))||0)*100);
+const mstFree=()=>{const st=$('mst');delete st.dataset.prev;st.disabled=false};
+async function mtot(){
+  const q=await api('api/quote','POST',{items:itemsFrom()}), want=adjCents(), adj=Math.max(0,Math.min(want,q.total));
+  if(want!==adj&&document.activeElement!==$('madj'))$('madj').value=adj?(adj/100).toFixed(2).replace('.',','):''; // korting nooit hoger dan het bedrag en nooit negatief
+  const zero=q.total-adj<1&&q.total>0, st=$('mst');
+  if(zero){if(!st.dataset.prev)st.dataset.prev=st.value;st.value='paid';st.disabled=true}else if(st.dataset.prev!==undefined){st.value=st.dataset.prev;delete st.dataset.prev;st.disabled=false}
+  $('mt').textContent='Totaal '+eur(q.total-adj)+(q.discount?' (staffelkorting '+eur(q.discount)+' verwerkt)':'')+(adj?' (korting '+eur(adj)+')':'')+(zero?' - niets te betalen, wordt als betaald opgeslagen':'');
+}
+function nlD(i){const m=String(i||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:String(i||'')} // JJJJ-MM-DD -> DD-MM-JJJJ
+function isoD(v){v=String(v||'').trim();if(!v)return '';let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/),y,mo,da;
+  if(m){[y,mo,da]=[m[1],m[2],m[3]]}else{m=v.match(/^(\d{1,2})\s*[-\/.\s]\s*(\d{1,2})\s*[-\/.\s]\s*(\d{2}|\d{4})$/)||v.match(/^(\d{2})(\d{2})(\d{4})$/);if(!m)return '';[da,mo,y]=[m[1],m[2],m[3].length===2?'20'+m[3]:m[3]]}
+  const t=new Date(+y,+mo-1,+da);if(t.getFullYear()!==+y||t.getMonth()!==+mo-1||t.getDate()!==+da)return '';
+  return y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0')} // 30-12-2026 / 30/12/26 / 30122026 -> JJJJ-MM-DD ('' = ongeldig)
+function fixD(id){const e=$(id),v=e.value.trim(),i=isoD(v);if(v&&i)e.value=nlD(i);e.style.outline=v&&!i?'2px solid #c0392b':'';if(id==='mcd')whenSum();else lkFix()}
+function fixDL(){const m=String($('dl').value).trim().match(/^(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})$/);const i=m?isoD(m[1]):isoD($('dl').value);return i?i+' '+(m?String(m[2]).padStart(2,'0')+':'+m[3]:'23:59'):''}
+// Tijdblokken: één per regel, bijv. 10:30 - 11:00 (zonder 'uur'; dat komt er alleen bij het tonen achter)
+function slotPart(v){v=String(v).trim().replace(/\s*(uur|u|h)$/i,'');const m=v.match(/^(\d{1,2})\s*[.:;,hHuU\s]\s*(\d{2})$/)||v.match(/^(\d{1,2})(\d{2})$/);if(!m||+m[1]>23||+m[2]>59)return null;return m[1]+':'+m[2]} // uur zoals getypt (09:30 blijft 09:30), zodat bestaande tijdblokken hetzelfde blijven
+function slotCheck(){const errs=[],slots=[],seen=new Set(),iv=[];
+  $('slots').value.split('\n').forEach((raw,i)=>{const x=raw.trim();if(!x)return;const p=x.replace(/\s*uur\s*$/i,'').split(/\s*[-\u2013\u2014]\s*/);
+    if(p.length>2||!p[0]){errs.push('Regel '+(i+1)+': "'+x+'" gebruik bijv. 10:30 - 11:00');return}
+    const a=slotPart(p[0]),b=p.length===2?slotPart(p[1]):null;
+    if(a===null||(p.length===2&&b===null)){errs.push('Regel '+(i+1)+': "'+x+'" is geen geldige tijd (gebruik bijv. 10:30 - 11:00)');return}
+    const mins=t=>{const q=t.split(':');return +q[0]*60+ +q[1]};
+    if(b!==null&&mins(b)<=mins(a)){errs.push('Regel '+(i+1)+': de eindtijd moet na de begintijd liggen ('+x+')');return}
+    const key=b!==null?a.replace(/^(\d):/,'0$1:')+'-'+b.replace(/^(\d):/,'0$1:'):a;
+    const s=b!==null?a+' - '+b:a;if(seen.has(s)){errs.push('Regel '+(i+1)+': "'+x+'" staat er dubbel in');return}
+    seen.add(s);slots.push(s);if(b!==null)iv.push([mins(a),mins(b),s])});
+  const warn=[];iv.slice().sort((p,q)=>p[0]-q[0]).forEach((v,k,arr)=>{if(k&&v[0]<arr[k-1][1])warn.push('"'+arr[k-1][2]+'" en "'+v[2]+'" overlappen')});
+  return {errs,slots,warn}}
+function valSlots(fix){const r=slotCheck(),e=$('slotsval');
+  if(fix&&!r.errs.length)$('slots').value=r.slots.map(s=>s.replace(/\s*uur$/,'')).join('\n'); // nette schrijfwijze, zonder uur
+  e.innerHTML=r.errs.length?'<span data-style="color:#c0392b">'+r.errs.map(esc).join('<br>')+'</span>':(r.warn.length?'<span data-style="color:#9a6a00">Let op: '+r.warn.map(esc).join('; ')+'</span>':(r.slots.length?'<span data-style="color:#176b2c">✔ '+r.slots.length+' tijdblokken</span>':''))}
+function valDates(fix){const bad=[],ok=[];$('dates').value.split('\n').forEach((raw,i)=>{const x=raw.trim();if(!x)return;const iso=isoD(x);if(!iso){bad.push('Regel '+(i+1)+': "'+x+'" is geen geldige datum (dd-mm-jjjj)');return}ok.push(iso)});
+  if(fix&&!bad.length)$('dates').value=[...new Set(ok)].map(nlD).join('\n');
+  $('datesval').innerHTML=bad.length?'<span data-style="color:#c0392b">'+bad.map(esc).join('<br>')+'</span>':(ok.length?'<span data-style="color:#176b2c">✔ '+ok.length+' dagen</span>':'')}
+function normT(v){v=String(v).trim();let m=v.match(/^(\d{1,2})\s*(?:[.:;,\-\/hHuU]|\s)\s*(\d{2})\s*(?:uur|u|h)?$/i)||v.match(/^(\d{1,2})(\d{2})\s*(?:uur|u|h)?$/i);
+  if(!m){const h=v.match(/^(\d{1,2})\s*(?:uur|u|h)?$/i);if(h)m=[0,h[1],'00'];else return v}
+  return +m[1]>23||+m[2]>59?v:String(m[1]).padStart(2,'0')+':'+m[2]}
+function fixT(id){const e=$(id);e.value=normT(e.value);if(id==='mct')whenSum();else lkPreview()} // 12.00 / 12;00 / 1200 -> 12:00
+function whenSum(){ // laat zien welke afhaaltijd er straks wordt opgeslagen; een afwijkende waarde gaat voor op de lijst
+  const cd=isoD($('mcd').value),ct=$('mct').value.trim(),dd=cd||$('md').value,tt=ct||$('ms').value;
+  $('md').style.opacity=cd?.45:1;$('ms').style.opacity=ct?.45:1;
+  const custom=!!(cd||ct);
+  $('msum').style.background=custom?'#fff1d6':'#eef3ea';
+  $('msum').innerHTML='<b>Afhalen:</b> '+(dd?day(dd):'<i>geen dag</i>')+', '+(tt?esc(fs(tt)):'<i>geen tijd</i>')+(custom?' <b>(afwijkend, bezetting niet gecontroleerd)</b> <button type="button" data-onclick="clrCustom()">Afwijkend wissen</button>':'');
+}
+function formErr(ids,msg){ // ontbrekende velden rood markeren en melding tonen
+  ids.forEach(i=>$(i).classList.add('bad'));$('mm').textContent='⚠ '+msg;$('mm').className='err';$(ids[0]).scrollIntoView({block:'center'});if($(ids[0]).focus)$(ids[0]).focus();
+}
+document.addEventListener('input',e=>e.target.classList&&e.target.classList.remove('bad'));
+document.addEventListener('change',e=>{e.target.classList&&e.target.classList.remove('bad');if(e.target.closest&&e.target.closest('#mi'))$('mi').classList.remove('bad')});
+async function saveOrder(){
+  document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));$('mm').className='';
+  if($('mcd').value.trim()&&!isoD($('mcd').value)){formErr(['mcd'],'De afwijkende datum is niet geldig. Gebruik dag-maand-jaar, bijv. 30-12-2026.');return}
+  const cdv=isoD($('mcd').value),ctv=$('mct').value.trim(),miss=[],why=[]; // bij een nieuwe of gewijzigde bestelling moet bewust een dag, tijd en betaling gekozen worden
+  if(!$('mn').value.trim()){miss.push('mn');why.push('naam')}
+  if(!Object.keys(itemsFrom()).length){miss.push('mi');why.push('minstens één product')}
+  if(!cdv&&!$('md').value){miss.push('md');why.push('afhaaldag')}
+  if(!ctv&&!$('ms').value){miss.push('ms');why.push('tijdblok')}
+  if($('mst').selectedOptions[0].id==='mpick'){miss.push('mst');why.push('betaling')}
+  if(miss.length){formErr(miss,'Nog niet ingevuld: '+why.join(', ')+'.');return}
+  const b={biz:$('mbz').checked?{company:$('bzc').value,attn:$('bza').value,street:$('bzs').value,zip:$('bzp').value,city:$('bzt').value,kvk:$('bzk').value,btw:$('bzb').value,ref:$('bzr').value}:null,name:$('mn').value,phone:$('mp').value,email:$('me').value,date:$('md').value,slot:$('ms').value,
+    custom_date:isoD($('mcd').value),custom_time:$('mct').value,status:$('mst').value==='pickup'?'unpaid':$('mst').value,paypick:$('mst').value==='pickup'?1:($('mst').value?0:undefined),force:$('mf').checked,adjust:adjCents(),items:itemsFrom(),note:$('mnote').value,perbag:perbagFrom()};
+  let j=editId?await api('api/admin/order/'+editId,'PUT',b):await api('api/admin/order','POST',b);
+  for(let n=0;editId&&j&&j.need&&n<4;n++){ // eerst keuzes maken: factuur vervangen en/of verschil verrekenen
+    if(j.need==='invoice'){
+      const c=await dlg({title:'Factuur wordt vervangen',body:'<p>Voor deze bestelling is al een factuur uitgegeven (<b>'+esc(j.invno)+'</b>).</p><p>De wijziging maakt een creditfactuur voor de oude factuur en een nieuwe factuur met een nieuw nummer.</p>',buttons:[{t:'Doorgaan en opslaan',v:'go',cls:'pri'}]});
+      if(!c)return;
+      b.reinvoice=true}
+    else if(j.need==='settle'){
+      const d=j.diff,a=eur(Math.abs(d));
+      const bt=d>0?[{t:'Klant betaalt '+a+' nu contant',v:'cash',cls:'pri'},{t:'Het verschil staat open (betalen bij het afhalen of online)',v:'open'}]:[{t:a+' contant teruggegeven',v:'cash',cls:'pri'}].concat(j.mollie?[{t:a+' terugbetalen via Mollie',v:'mollie'}]:[]);
+      const c=await dlg({title:'Totaal gewijzigd',body:'<p>De klant heeft <b>'+eur(j.paid)+'</b> betaald. Het nieuwe totaal is <b>'+eur(j.total)+'</b>, dus <b>'+a+(d>0?' meer':' minder')+'</b>.</p><p>'+(d>0?'Hoe wordt het verschil betaald?':'Hoe krijgt de klant het verschil terug?')+'</p>',buttons:bt});
+      if(!c){$('mm').textContent='De wijziging is niet opgeslagen.';$('mm').className='err';return}
+      b.settle=c.v}
+    else break;
+    if(b.mailchange===undefined){if(b.email){const c=await dlg({title:'Klant mailen?',body:'<p>Wilt u de klant een e-mail sturen over de wijziging (nieuw totaal, wat er nog te betalen of terug te krijgen is, en een eventuele nieuwe factuur)?</p>',buttons:[{t:'Ja, e-mail sturen',v:'yes',cls:'pri'},{t:'Nee, niet mailen',v:'no'}]});if(!c)return;b.mailchange=c.v==='yes'}else b.mailchange=false}
+    j=await api('api/admin/order/'+editId,'PUT',b)}
+  $('mm').textContent=j.err?'⚠ '+j.err:'Opgeslagen ✔';$('mm').className=j.err?'err':'';
+  if(j.ok){resetForm();$('mm').textContent='Opgeslagen ✔';await load()}
+}
+function resetForm(){
+  editId=null;
+  ['mn','mp','me','mcd','mct','madj','mnote','bzc','bza','bzs','bzp','bzt','bzk','bzb','bzr'].forEach(i=>$(i).value='');mstFree();$('mbz').checked=false;$('mbzf').hidden=true;$('mf').checked=false;$('mst').value='';$('mkeep').disabled=$('mkeep').hidden=true;
+  document.querySelectorAll('#mi input').forEach(i=>i.value='');
+  $('ms').value='';$('md').value='';whenSum();
+  $('ftitle').textContent='Bestelling handmatig invoeren (papieren formulier)';$('editbar').hidden=true;$('mcancel').hidden=true;$('msave').textContent='Opslaan';
+  $('mm').textContent='';pcs();
+}
+async function startEdit(id){
+  const o=orders.find(x=>x.id===id);
+  const gone=o.items.filter(i=>!cfg.products.some(p=>p.id===i.id));
+  if(gone.length&&!await UI.confirm('Let op\n\n'+gone.map(i=>i.name).join(', ')+' staat niet meer in de productlijst en verdwijnt bij het opslaan.',{ok:'Doorgaan met wijzigen'}))return;
+  resetForm();editId=id;
+  $('mn').value=o.name;$('mp').value=o.phone;$('me').value=o.email||'';
+  if(o.biz){$('mbz').checked=true;$('mbzf').hidden=false;const z=o.biz;$('bzc').value=z.company||'';$('bza').value=z.attn||'';$('bzs').value=z.street||'';$('bzp').value=z.zip||'';$('bzt').value=z.city||'';$('bzk').value=z.kvk||'';$('bzb').value=z.btw||'';$('bzr').value=z.ref||''}
+  if(cfg.dates.includes(o.date)&&cfg.slots.includes(o.slot)){$('md').value=o.date;$('ms').value=o.slot}
+  else{$('mcd').value=nlD(o.date);$('mct').value=o.slot}
+  whenSum();
+  o.items.forEach(i=>{const e=document.querySelector(`[data-pcs="${i.id}"]`);if(e)e.value=i.qty;const b=document.querySelector(`[data-pb="${i.id}"]`);if(b&&o.perbag&&o.perbag[i.id])b.value=o.perbag[i.id]});
+  $('mnote').value=o.note||'';
+  $('madj').value=o.adjust?(o.adjust/100).toFixed(2).replace('.',','):'';
+  const keep=!(o.status==='paid'||o.status==='unpaid'); // 'Ongewijzigd' alleen tonen bij wijzigen van een bestelling met een andere status
+  mstFree();$('mkeep').disabled=$('mkeep').hidden=!keep;if(keep)$('mkeep').selected=true;else $('mst').value=o.status==='unpaid'&&o.paypick?'pickup':o.status;
+  $('ftitle').textContent='Bestelling #'+id+' wijzigen';
+  $('editbar').hidden=false;
+  $('editbar').innerHTML='Je wijzigt <b>#'+id+' '+esc(o.name)+'</b>. De prijs wordt opnieuw berekend met de huidige prijzen en staffels.';
+  $('mcancel').hidden=false;$('msave').textContent='Wijzigingen opslaan';
+  pcs();$('ff').scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- overzicht ---------- */
+// Per tijdblok het verbruik van producten met een limiet (bijv. bollen 84/100)
+const glab=g=>{const ps=cfg.products.filter(p=>(p.group||p.id)===g);return ps.length>1?g:(ps[0]?ps[0].name:g)};
+const pl=(d,s)=>Object.entries(cfg.plimit||{}).map(([g,m])=>{const u=((((cfg.pused||{})[d]||{})[s])||{})[g]||0;return `<br><small class="${u>=m?'vol':''}">${esc(glab(g))}: ${u}/${m}</small>`}).join('');
+function render(){
+  $('occ').innerHTML='<table><tr><th></th>'+cfg.slots.map(s=>`<th>${esc(fs(s))}</th>`).join('')+'</tr>'+cfg.dates.map(d=>
+   `<tr><th>${day(d)}</th>`+cfg.slots.map(s=>{const n=cfg.used[d][s], c=cfg.limits[d][s], full=n>=c;
+   return `<td class="${full?'vol':''}" data-style="${full?'background:#fde2e2':''}">${n} / ${c}${c===0?' dicht':full?' VOL':''}${pl(d,s)}</td>`}).join('')+'</tr>').join('')+'</table>';
+  const d=$('fd').value, hide=$('hd').checked;
+  const rows=orders.filter(o=>vis(o)&&(!d||o.date===d)&&o.status!=='expired'&&!(hide&&fin(o))).sort(sorter($('so').value));
+  const open=rows.filter(o=>!o.done&&(o.status==='paid'||o.status==='unpaid')), t={};
+  open.forEach(o=>o.items.forEach(i=>t[i.name]=(t[i.name]||0)+i.qty));
+  const due=open.filter(o=>o.status==='unpaid').reduce((a,o)=>a+(o.due!=null?o.due:o.total),0);
+  $('sum').innerHTML=`<p><b>${open.length}</b> bestellingen nog af te halen<span class="sep"> &middot; </span><span class="nw">nog te ontvangen: <b>${eur(due)}</b></span></p><p>`+
+   (Object.entries(t).map(([n,q])=>`<b>${q}&times;</b> ${esc(n)}`).join(' &middot; ')||'Niets meer af te halen')+'</p>';
+  const pay=o=>(o.status==='unpaid'?`<b class="vol">Nog te betalen ${eur(o.due!=null?o.due:o.total)}</b>${o.paypick?'<br><small class="pdt">bij het afhalen</small>':''}`:o.status==='paid'?'Betaald'+pdt(o,true):{paid:'Betaald',pending:'Wacht op betaling',cancelled:'Geannuleerd'}[o.status]||o.status)+rfdTxt(o);
+  const rowH=o=>{const off=o.status==='cancelled'||o.status==='pending';
+    const h=`<tr class="${o.status==='cancelled'?'canc ':''}${o.source==='manual'?'c ':''}${o.done||off?'dim ':''}${o.done?'done ':''}${o.token===HL?'hl':''}">
+   <td class="k"><input name="klaar" type="checkbox" ${o.done?'checked':''} ${off||(!o.done&&o.status!=='paid')?'disabled':''} ${o.status==='unpaid'&&!o.done?'title="Eerst als betaald markeren"':''} data-onchange="dn(${o.id},this.checked)" data-style="width:22px;height:22px"></td>
+   <td data-label="Dag / tijd">${dayY(o.date)}<br>${esc(fs(o.slot))}</td>
+   <td data-label="Naam" class="nm">${esc(o.name)}${o.biz?`<br><small>🏢 ${esc(o.biz.company)}</small>`:''}<br><small>#${o.id}${o.source==='manual'?' &middot; handmatig':''}${o.source==='voorrang'?' &middot; voorrang':''}${o.source==='link'?' &middot; eenmalige link':''}</small>${o.email?'<br><small>'+esc(o.email)+'</small>':''}${gaveAt(o)?'<br><small>'+gaveAt(o)+'</small>':''}${o.packed_at&&!o.done?'<br><small>Ingepakt '+fmtT(o.packed_at)+'</small>':''}${wishes(o)?'<br><small><b>Opmerking:</b> '+esc(wishes(o))+'</small>':''}</td>
+   <td data-label="Telefoon">${o.phone?`<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:'<small data-style="color:#999">-</small>'}</td>
+   <td data-label="Bestelling">${o.items.map(i=>i.qty+'&times; '+esc(i.name)).join('<br>')}</td>
+   <td data-label="Totaal">${eur(o.total)}${o.discount?`<br><small>staffelkorting ${eur(o.discount)}</small>`:''}${o.adjust?`<br><small>korting ${eur(o.adjust)}</small>`:''}</td>
+   <td data-label="Betaling">${o.done&&o.status==='unpaid'?'Afgehaald (contant)':pay(o)}</td>
+   <td class="act">${actBtns(o)}</td></tr>`;
+    return o.status==='cancelled'?h.replace(/(<td data-label="(?:Dag \/ tijd|Naam|Telefoon|Bestelling|Totaal)"[^>]*>)([\s\S]*?)(<\/td>)/g,'$1<span class="sx">$2</span>$3'):h}; // geannuleerd: de gegevens doorgestreept
+  const tbl=rs=>'<table class="ol"><thead><tr><th>Klaar</th><th>Dag / tijd</th><th>Naam</th><th>Tel.</th><th>Bestelling</th><th>Totaal</th><th>Betaling</th><th></th></tr></thead><tbody>'+rs.map(rowH).join('')+'</tbody></table>';
+  const pages=Math.max(1,Math.ceil(rows.length/PS));
+  if(HLJUMP&&HL){const i=rows.findIndex(o=>o.token===HL);if(i>=0){PG=Math.floor(i/PS)+1;HLJUMP=false}}
+  if(PG>pages)PG=pages;if(PG<1)PG=1;
+  const pager=pages>1?`<p class="pg"><button data-onclick="goPg(-1)" ${PG<=1?'disabled':''}>&lsaquo; Vorige</button> <span>Pagina <b>${PG}</b> van ${pages} &middot; ${(PG-1)*PS+1}-${Math.min(PG*PS,rows.length)} van ${rows.length}</span> <button data-onclick="goPg(1)" ${PG>=pages?'disabled':''}>Volgende &rsaquo;</button></p>`:'';
+  $('list').innerHTML=pager+tbl(rows.slice((PG-1)*PS,PG*PS))+pager;
+  // Nog te betalen: alle openstaande contante bestellingen van het huidige seizoen, ongeacht het dagfilter
+  const owe=orders.filter(o=>vis(o)&&o.status==='unpaid'&&!o.done).sort(byWhen), oweT=owe.reduce((a,o)=>a+(o.due!=null?o.due:o.total),0);
+  $('paysum').innerHTML=owe.length?`<span class="vol">&middot; ${owe.length} bestelling${owe.length===1?'':'en'} &middot; ${eur(oweT)}</span>`:'<span data-style="color:#176b2c">&middot; niets openstaand</span>';
+  $('paylist').innerHTML=owe.length?tbl(owe):'<p data-style="margin:0;color:#555">Er staan geen bestellingen open om te betalen.</p>';
+}
+// Inklapbare blokken: stand wordt onthouden
+['dtpay','dtord'].forEach(id=>{const e=document.getElementById(id);if(!e)return;try{const v=localStorage.getItem('adm.'+id);if(v==='0')e.open=false;else if(v==='1')e.open=true}catch(x){}e.addEventListener('toggle',()=>{try{localStorage.setItem('adm.'+id,e.open?'1':'0')}catch(x){}})});
+let useHL=true,qs=null;
+// Sorteren op datum en daarna op tijd (eerste tijd in het tijdblok, ook voor eigen tijden als 9:30 of 17.30)
+const tk=t=>{const m=String(t).match(/(\d{1,2})[:.](\d{2})/);return m?+m[1]*60+ +m[2]:9999};
+const byWhen=(a,b)=>a.date.localeCompare(b.date)||tk(a.slot)-tk(b.slot)||String(a.slot).localeCompare(String(b.slot))||a.id-b.id;
+// Sortering van de bestellingenlijst; standaard op afhaaltijd (zoals voorheen), bij gelijke waarde altijd op afhaaltijd
+const pdt=(o,br)=>o.status==='paid'&&o.paid_at?(br?'<br>':' ')+'<small class="pdt">'+new Date(o.paid_at*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})+'</small>':'';
+const owes=o=>o.status==='unpaid'&&!o.done?1:0;
+const sorter=k=>k==='new'?(a,b)=>b.id-a.id:k==='old'?(a,b)=>a.id-b.id:k==='name'?(a,b)=>String(a.name).localeCompare(String(b.name),'nl',{sensitivity:'base'})||byWhen(a,b):k==='amt'?(a,b)=>b.total-a.total||byWhen(a,b):k==='owe'?(a,b)=>owes(b)-owes(a)||byWhen(a,b):byWhen;
+// Camera-scanner (qr-scanner, MIT; staat lokaal in dezelfde map). De gescande tekst gaat naar het zoekvak.
+async function startScan(){
+  $('scanerr').textContent='';
+  try{
+    const QrScanner=(await import(new URL('assets/js/qr-scanner.min.js',document.baseURI).href)).default;
+    if(!qs)qs=new QrScanner($('qv'),r=>{
+      $('code').value=String(r.data||r);useHL=false;lookup();stopScan();
+      if(navigator.vibrate)navigator.vibrate(120);
+    },{preferredCamera:'environment',highlightScanRegion:true,returnDetailedScanResult:true});
+    $('scanbox').hidden=false;$('scanbtn').hidden=true;await qs.start();
+  }catch(e){
+    $('scanbox').hidden=true;$('scanbtn').hidden=false;
+    $('scanerr').textContent='Camera niet beschikbaar: '+((e&&e.message)||e)+'. Open de pagina via https en geef toestemming voor de camera.';
+  }
+}
+function stopScan(){if(qs)qs.stop();$('scanbox').hidden=true;$('scanbtn').hidden=false}
+const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const ndig=t=>{let d=String(t||'').replace(/\D/g,'');if(d.startsWith('0031'))d='0'+d.slice(4);else if(d.startsWith('31')&&d.length>9)d='0'+d.slice(2);return d};
+// Knoppen per bestelling: gelijk in de lijst en in de zoekresultaten
+const cxTxt=o=>o.status==='cancelled'&&o.cancel_reason?`<br><small class="cxr"><b>Reden:</b> ${esc(o.cancel_reason)}</small>`:'';
+const rfdTxt=o=>cxTxt(o)+(o.credit>0?`<br><b class="vol">Nog terug te geven ${eur(o.credit)}</b>`:'')+(o.refunded>0?`<br><small class="pdt">Terugbetaald ${eur(o.refunded)}</small>`:'');
+const invBtn=o=>{
+  if(!o.biz||o.status==='pending')return '';
+  const st='display:inline-block;padding:6px 10px;border:1px solid #888;border-radius:4px;background:#eee;color:#000;text-decoration:none;font-size:14px;margin:2px;cursor:pointer';
+  return (o.docs||[]).length?`<button data-onclick="invDocs(${o.id})">Facturen (${o.docs.length+(o.invno?1:0)})</button>`:`<a class="btn" href="api/invoice/${o.token}" target="_blank" data-style="${st}">Factuur${o.invno?' '+esc(o.invno):''}</a>`};
+async function mailDoc(id,no){
+  const j=await api('api/admin/order/'+id+'/maildoc','POST',{no});
+  await UI.alert(j.ok?'De link naar '+no+' is gemaild naar '+j.to+'.':(j.err||'Mailen mislukt.'),{title:j.ok?'Verstuurd':'Mislukt'});return !!j.ok}
+// Na het annuleren van een bestelling met factuur: de creditfactuur aan de klant mailen?
+async function offerCredit(id,no){
+  if(!no)return;
+  const o=orders.find(x=>x.id===id);
+  if(!o||!o.email){await UI.alert('Er is creditfactuur '+no+' gemaakt. Deze klant heeft geen e-mailadres. U vindt de creditfactuur onder "Facturen" bij de bestelling.',{title:'Creditfactuur gemaakt'});return}
+  const c=await UI.dlg({title:'Creditfactuur mailen?',body:'<p>Voor de vervallen factuur is creditfactuur <b>'+esc(no)+'</b> gemaakt.</p><p>Wilt u de klant een e-mail met de link naar deze creditfactuur sturen (<b>'+esc(o.email)+'</b>)?</p>',buttons:[{t:'Ja, creditfactuur mailen',v:'yes',cls:'pri'},{t:'Nee, niet mailen',v:'no'}],noCancel:true});
+  if(c&&c.v==='yes')await mailDoc(id,no);
+}
+async function invDocs(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  const row=(no,txt,sub,amt)=>`<a class="dlgl" href="api/invoice/${o.token}?no=${encodeURIComponent(no)}" target="_blank"><b>${esc(no)}</b> ${esc(txt)}<small>${esc(sub)}</small><span>${amt<0?'- '+eur(-amt):eur(amt)}</span></a>`;
+  const d8=t=>t?fmtT(t).slice(0,10):'';
+  let h='<p>Tik op een document om het te openen.</p>';
+  if(o.invno)h+=row(o.invno,o.status==='cancelled'?'Factuur (vervallen)':'Factuur (actueel)',o.invdate?d8(o.invdate):'',o.total);
+  [...(o.docs||[])].reverse().forEach(d=>{h+=row(d.no,d.kind==='credit'?'Creditfactuur':'Eerdere factuur (vervangen)',(d.kind==='credit'&&d.ref?'op '+d.ref+' · ':'')+d8(d.ts),d.amount||0)});
+  const bt=[];
+  if(o.email){const cr=[...(o.docs||[])].reverse().find(d=>d.kind==='credit');
+    if(cr)bt.push({t:'Creditfactuur '+cr.no+' mailen aan de klant',v:'m:'+cr.no});
+    if(o.invno)bt.push({t:'Factuur '+o.invno+' mailen aan de klant',v:'m:'+o.invno})}
+  bt.push({t:'Sluiten',v:'ok',cls:'pri'});
+  const c=await UI.dlg({title:'Facturen bij bestelling #'+id,body:h,buttons:bt,noCancel:true});
+  if(c&&c.v.startsWith('m:'))await mailDoc(id,c.v.slice(2));
+}
+const canRefund=o=>!!o.mol&&(o.status==='paid'||o.status==='cancelled');
+const actBtns=o=>`<button data-onclick="startEdit(${o.id})">Wijzig</button>${invBtn(o)}${o.status==='cancelled'?`<button data-onclick="st(${o.id},'unpaid')">Herstel</button>`:
+    (o.status!=='paid'?`<button data-onclick="st(${o.id},'paid')">Betaald</button>`:'')+(o.method==='mollie'&&o.status==='paid'?'':`<button data-onclick="st(${o.id},'cancelled')">Annuleer</button>`)+(o.status==='paid'||o.status==='unpaid'?`<button data-onclick="mailIt(${o.id})">Mail</button>`:'')+(o.credit>0?`<button class="wr" data-onclick="settleCr(${o.id})">Verrekenen</button>`:'')+(canRefund(o)?`<button class="adm" data-onclick="refund(${o.id})">Terugbetalen</button>`:'')}`;
+function orderCard(o){
+  const st=(o.status==='unpaid'?'<span class="vol">Nog te betalen</span>'+(o.paypick?' <small class="pdt">bij het afhalen</small>':''):o.status==='paid'?'Betaald'+pdt(o,false):{paid:'Betaald',pending:'Wacht op betaling',cancelled:'Geannuleerd'}[o.status]||o.status)+rfdTxt(o);
+  const cx=o.status==='cancelled';
+  return `<div class="${cx?'ocard canc':'ocard'}" data-style="border:2px solid ${cx?'#999':'#a8161b'};border-radius:8px;padding:10px;margin-top:8px${cx?';background:#f1f1f1':''}">${cx?'<div class="cbadge">GEANNULEERD</div>':''}<span class="sx"><b>#${o.id} ${esc(o.name)}</b>${o.biz?` &middot; 🏢 ${esc(o.biz.company)}`:''}</span> ${o.phone?` &middot; <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:''}<br>
+   <span class="sx">${dayY(o.date)} ${esc(fs(o.slot))}<br>${o.items.map(i=>i.qty+'&times; '+esc(i.name)).join('<br>')}</span><br>${wishes(o)?'<b>Opmerking:</b> '+esc(wishes(o))+'<br>':''}<span class="sx"><b>${eur(o.total)}</b></span> &middot; <b>${st}</b>${o.done?' &middot; <b>afgehaald</b>'+(o.done_at?' <small>('+fmtT(o.done_at)+')</small>':''):''}<br>
+   ${!o.done&&o.status==='paid'?`<button class="pri" data-onclick="dn(${o.id},true)">Markeer als klaar</button> `:''}${o.done?`<button data-onclick="dn(${o.id},false)">↩ Afhalen ongedaan maken</button> `:''}${actBtns(o)}</div>`;
+}
+async function lookup(){
+  const raw=$('code').value.trim()||(useHL?HL:''), el=$('scan');
+  if(!raw){el.innerHTML='';return}
+  const tok=raw.match(/[0-9a-f]{24}/i); let res;
+  if(tok){const t=tok[0].toLowerCase();res=orders.filter(o=>o.token===t);
+    if(!res.length&&!HIST){const one=await api('api/admin/orders?token='+t).catch(()=>[]); // een bon uit een vorig seizoen scannen kan altijd, ook zonder het vinkje
+      if(Array.isArray(one)&&one.length){orders.push(...one);res=one;if($('code').value.trim()!==raw&&(useHL?HL:'')!==raw)return}}}
+  else{
+    const words=norm(raw).replace(/^#/,'').split(/\s+/).filter(Boolean), dg=ndig(raw), num=/^#?\d+$/.test(raw)?raw.replace('#',''):null;
+    res=orders.filter(o=>o.status!=='expired'&&((num&&String(o.id)===num)||(dg.length>=3&&ndig(o.phone).includes(dg))||
+      words.every(w=>norm(o.name+' '+(o.email||'')+' '+(o.biz?o.biz.company+' '+(o.biz.attn||''):'')).includes(w))));
+  }
+  res.sort(byWhen);
+  el.innerHTML=!res.length?'<p class="vol">Geen bestelling gevonden</p>':res.slice(0,8).map(orderCard).join('')+(res.length>8?`<p>… en ${res.length-8} meer, maak de zoekopdracht specifieker.</p>`:'');
+}
+// CSV voor labels/pakbon: één regel per bestelling, de producten in één veld gescheiden door een nieuwe regel
+// Inpakken: producten gaan per zakgroep in zakken met een maximum; een aantal zakken gaat in één overzak.
+// Zakgroep/max per zak staan per product in de instellingen; zonder instelling geldt een standaard op basis van de naam.
+const bagOf=p=>{
+  if(p.bag!==undefined)return {bag:p.bag,cap:+p.bagcap||0};
+  const n=String(p.name||'').toLowerCase();
+  if(/oliebol|krentenbol|rozijnenbol|krenten/.test(n))return {bag:'bollen',cap:12};
+  if(/appelbeignet/.test(n))return {bag:'appel',cap:5};
+  if(/wafel/.test(n))return {bag:'wafel',cap:5};
+  return {bag:'',cap:0};
+};
+function packOrder(o){
+  const groups=new Map();
+  o.items.forEach(i=>{
+    const p=cfg.products.find(x=>x.id===i.id)||{id:i.id,name:i.name}, b0=bagOf(p), pbn=+((o.perbag||{})[i.id])||0;
+    // wens van de klant (aantal per zakje) gaat voor: dit product krijgt eigen zakken van dat formaat (nooit meer dan het maximum per zak)
+    const b=pbn>0?{bag:'',cap:b0.cap>0?Math.min(pbn,b0.cap):pbn}:b0, key=b.bag||('p_'+i.id);
+    if(pbn>0){let g=groups.get(key);if(!g){g={cap:b.cap,w:b0.cap>0?Math.min(1,b.cap/b0.cap):1,items:[]};groups.set(key,g)}g.items.push({name:i.name,qty:i.qty});return} // w: een kleiner zakje telt als een deel van een normaal zakje in de overzak
+    let g=groups.get(key);if(!g){g={cap:Infinity,w:1,items:[]};groups.set(key,g)}
+    if(b.bag&&b.cap>0&&g.cap===Infinity)g.cap=b.cap;
+    g.items.push({name:i.name,qty:i.qty});
+  });
+  const bags=[];
+  groups.forEach(g=>{
+    let cur=[],room=g.cap;
+    g.items.forEach(it=>{
+      let left=it.qty;
+      while(left>0){
+        if(room===0){bags.push({it:cur,w:g.w});cur=[];room=g.cap}
+        const take=Math.min(left,room);cur.push({name:it.name,qty:take});left-=take;room-=take;
+      }
+    });
+    if(cur.length)bags.push({it:cur,w:g.w});
+  });
+  const per=Math.max(1,+cfg.overbag||3), overs=[];
+  // overzak: maximaal 'per' normale zakken; kleinere zakjes (klantwens) tellen naar verhouding mee
+  let m=new Map(),load=0;
+  const flush=()=>{if(m.size)overs.push([...m].map(([name,qty])=>({name,qty})));m=new Map();load=0};
+  bags.forEach(b=>{
+    if(load>0&&load+b.w>per+1e-9)flush();
+    b.it.forEach(x=>m.set(x.name,(m.get(x.name)||0)+x.qty));load+=b.w;
+  });
+  flush();
+  return overs;
+}
+async function exportCsv(){
+  const d=$('csvday').value, sep=';';
+  const rows=orders.filter(o=>vis(o)&&(!d||o.date===d)&&o.status==='paid'&&!o.done).sort(byWhen); // alleen betaalde bestellingen die nog niet zijn afgehaald
+  if(!rows.length){await UI.alert('Geen bestellingen om te exporteren.');return}
+  const q=v=>{v=String(v==null?'':v);return /[";,\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const head=['Bestelnummer','Naam','Telefoon','Dag','Tijdblok','Pakbon','Betaling','Totaal','QR','Overzak','Opmerking'];
+  // één regel per overzak; 'Overzak' = nummer/totaal (leeg als de bestelling in één overzak past)
+  const lines=rows.flatMap(o=>{const ov=packOrder(o);return ov.map((it,k)=>[o.id,o.biz&&o.biz.company?o.biz.company:o.name,o.phone,day(o.date),fs(o.slot).replace(/\s*uur\s*$/i,''),it.map(i=>i.qty+' x '+i.name).join('\n'),
+    o.status==='paid'?'Betaald':'Nog te betalen',eur(o.status==='paid'?o.total:(o.due!=null?o.due:o.total)),cfg.base+'/?o='+o.token+'&b=1&z='+(k+1)+'&n='+ov.length,ov.length>1?(k+1)+'/'+ov.length:'',wishes(o)])});
+  const csv='\ufeff'+[head,...lines].map(r=>r.map(q).join(sep)).join('\r\n')+'\r\n';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='bestellingen-'+(d||'alle')+'.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+async function mailIt(id){
+  const o=orders.find(x=>x.id===id), e=await UI.prompt('Bevestiging mailen naar:',{value:o.email||'',type:'email',ok:'Versturen',title:'Bevestiging mailen'});
+  if(!e)return;
+  const j=await api('api/admin/order/'+id+'/resend','POST',{email:e.trim()});
+  await UI.alert(j.ok?'E-mail verstuurd':(j.err||'Mislukt'),{title:j.ok?'Verstuurd':'Mislukt'});if(j.ok){o.email=e.trim();render();lookup()}
+}
+const fmtT=t=>{const d=new Date(t*1000),p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
+const wishes=o=>[o.note?o.note:'',...o.items.filter(i=>o.perbag&&o.perbag[i.id]).map(i=>i.name+': '+o.perbag[i.id]+' per zakje')].filter(Boolean).join(' | ');
+const gaveAt=o=>o.done&&o.done_at?'Meegegeven '+fmtT(o.done_at):'';
+const dn=async(id,v)=>{
+  const j=await api('api/admin/order/'+id,'PATCH',{done:v?1:0});
+  if(j.err){await UI.alert(j.err);render();lookup();return}
+  const o=orders.find(x=>x.id===id);if(o){o.done=v?1:0;o.done_at=v?Math.floor(Date.now()/1000):0}render();lookup()};
+/* Eigen keuzevenster (in plaats van prompt/confirm met nummers): {title, body (html), input (placeholder of leeg), buttons:[{t,v,cls}]} geeft {v,text} of null bij annuleren */
+const dlg=o=>UI.dlg(o);
+async function settleCr(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  const c=await dlg({title:'Tegoed verrekenen',body:'<p>Bestelling #'+id+' ('+esc(o.name)+'): de klant krijgt nog <b>'+eur(o.credit)+'</b> terug.</p>',buttons:[{t:eur(o.credit)+' contant teruggegeven',v:'cash',cls:'pri'},{t:'Terugbetalen via Mollie (alleen beheerder)',v:'mollie'}]});
+  if(!c)return;
+  const j=await api('api/admin/order/'+id+'/settle','POST',{how:c.v});
+  if(j.err){await UI.alert(j.err);return}
+  load()
+}
+async function refund(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  const k=await dlg({title:'Bestelling #'+id+' terugbetalen',body:'<p><b>'+esc(o.name)+'</b>: de bestelling wordt volledig terugbetaald en geannuleerd.</p><p>Hoe krijgt de klant het geld terug?</p>',buttons:[{t:'Via Mollie terugbetalen',v:'mollie',cls:'pri'},{t:'Contant teruggegeven aan de klant',v:'cash'}]});
+  if(!k)return;
+  if(k.v==='cash'){
+    if(o.status!=='paid'){await UI.alert('Alleen een betaalde bestelling kan zo worden geannuleerd.');return}
+    const bedrag=eur(o.paid_amt!=null?o.paid_amt:o.total);
+    const c=await dlg({title:'Contant teruggegeven',body:'<p>De bestelling wordt geannuleerd en er wordt vastgelegd dat <b>'+esc(o.name)+'</b> '+bedrag+' contant terug heeft gekregen.</p>'+(o.email?'<p>De klant krijgt hierover een e-mail.</p>':'')+'<p>Dit kan niet ongedaan worden gemaakt.</p>',input:'Reden van annulering (niet verplicht)',buttons:[{t:'Vastleggen en annuleren',v:'go',cls:'pri'}]});
+    if(!c)return;
+    const j=await api('api/admin/order/'+id+'/refund','POST',{how:'cash',reason:c.text});
+    if(j.err){await UI.alert(j.err);return}
+    await UI.alert('Vastgelegd: contant teruggegeven. De bestelling is geannuleerd.',{title:'Vastgelegd'});await offerCredit(id,j.credit);load();return
+  }
+  const i=await api('api/admin/order/'+id+'/refund');
+  if(i.err){await UI.alert(i.err);return}
+  if(i.max<1){await UI.alert(i.refunded>0?'Deze betaling is al volledig terugbetaald ('+eur(i.refunded)+').':'Voor deze betaling kan niets worden terugbetaald (Mollie-status: '+i.status+').');return}
+  const c=await dlg({title:'Terugbetalen via Mollie',body:'<p>Er wordt <b>'+eur(i.max)+'</b> teruggestort aan <b>'+esc(o.name)+'</b> en de bestelling wordt geannuleerd.</p>'+(o.email?'<p>De klant krijgt hierover een e-mail.</p>':'')+'<p>Dit kan niet ongedaan worden gemaakt.</p>',input:'Reden (niet verplicht)',buttons:[{t:eur(i.max)+' terugbetalen',v:'go',cls:'pri'}]});
+  if(!c)return;
+  const j=await api('api/admin/order/'+id+'/refund','POST',{reason:c.text});
+  if(j.err){await UI.alert(j.err);return}
+  await UI.alert('Terugbetaling van '+eur(i.max)+' is aangevraagd bij Mollie'+(j.status?' (status: '+j.status+')':'')+'. De bestelling is geannuleerd.',{title:'Terugbetaling aangevraagd'});await offerCredit(id,j.credit);load()
+}
+const st=async(id,s)=>{
+  const o=orders.find(x=>x.id===id), t={cancelled:'annuleren',paid:'als betaald markeren',unpaid:'herstellen'}[s]||s;
+  const warn=s==='cancelled'&&o.method==='mollie'&&o.status==='paid'?'<p><b>Let op:</b> de online betaling wordt niet automatisch terugbetaald. Gebruik daarna de knop \'Terugbetalen\' bij de bestelling.</p>':'';
+  const c=await dlg({title:'Bestelling #'+id+' '+t+'?',body:'<p>'+esc(o.name)+', '+eur(o.total)+'</p>'+warn,input:s==='cancelled'?'Reden van annulering (niet verplicht)':'',buttons:[{t:{cancelled:'Ja, annuleren',paid:'Ja, als betaald markeren',unpaid:'Ja, herstellen'}[s]||'Ja, doorgaan',v:'go',cls:'pri'}]});
+  if(!c)return;
+  const j=await api('api/admin/order/'+id,'PATCH',s==='cancelled'?{status:s,reason:c.text}:{status:s});await offerCredit(id,j&&j.credit);load()};
+
+/* ---------- facturenoverzicht ---------- */
+let INV=[];
+async function invLoad(){
+  const l=$('invlist');l.textContent='Laden...';
+  try{const r=await api('api/admin/invoices');if(!Array.isArray(r))throw new Error(r&&r.err||'Laden mislukt');INV=r;invRender()}catch(e){l.textContent=e.message}
+}
+function invRender(){
+  const words=norm($('invq').value).split(/\s+/).filter(Boolean),l=$('invlist');
+  const rows=INV.filter(d=>{const t=norm(d.no+' '+d.company+' '+d.name+' #'+d.order);return words.every(w=>t.includes(w))});
+  if(!rows.length){l.innerHTML='<p class="vol">'+(INV.length?'Geen facturen gevonden.':'Er zijn nog geen facturen.')+'</p>';return}
+  const g={};rows.forEach(d=>{const k=(d.company||d.name).trim().toLowerCase();(g[k]=g[k]||{n:d.company||d.name,r:[]}).r.push(d)});
+  const cut=rows.length>300;let n=0,h='';
+  Object.values(g).sort((a,b)=>a.n.localeCompare(b.n,'nl')).forEach(c=>{
+    if(n>=300)return;
+    const net=INV.filter(d=>(d.company||d.name).trim().toLowerCase()===(c.r[0].company||c.r[0].name).trim().toLowerCase()).reduce((s,d)=>s+d.amount,0);
+    h+=`<h4 data-style="margin:14px 0 4px">${esc(c.n)} <small data-style="font-weight:400">· ${c.r.length} document${c.r.length>1?'en':''} · netto gefactureerd ${eur(net)}</small></h4>`;
+    c.r.forEach(d=>{n++;if(n>300)return;
+      const soort=d.kind==='credit'?'Creditfactuur':(d.live?(d.status==='cancelled'?'Factuur (vervallen)':'Factuur'):'Factuur (vervangen of gecrediteerd)');
+      h+=`<div data-style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><a class="btn" href="api/invoice/${d.token}?no=${encodeURIComponent(d.no)}" target="_blank" data-style="display:inline-block;padding:6px 10px;border:1px solid #888;border-radius:4px;background:#eee;color:#000;text-decoration:none;font-size:14px"><b>${esc(d.no)}</b></a><span>${esc(soort)}${d.ref?' op '+esc(d.ref):''}</span><span>${d.ts?fmtT(d.ts).slice(0,10):''}</span><span>bestelling #${d.order}</span><b data-style="margin-left:auto">${d.amount<0?'- '+eur(-d.amount):eur(d.amount)}</b></div>`});
+  });
+  l.innerHTML=h+(cut?'<p class="vol">Er zijn meer dan 300 resultaten: maak de zoekopdracht specifieker.</p>':'');
+}
+/* ---------- instellingen ---------- */
+function buildCaps(){
+  $('capt').innerHTML='<table><tr><th></th>'+cfg.dates.map(d=>`<th>${day(d)}</th>`).join('')+'</tr>'+
+   cfg.slots.map(t=>`<tr><th>${esc(fs(t))}</th>`+cfg.dates.map(d=>`<td><input name="cap" type="number" min="0" data-style="width:64px" data-d="${d}" data-t="${esc(t)}" placeholder="${cfg.cap}" value="${(v=>v==null?'':v)(((cfg.caps||{})[d]||{})[t])}"></td>`).join('')+'</tr>').join('')+'</table>';
+}
+
+const dl=d=>(d||[]).map(x=>x.qty+'='+(x.price/100).toFixed(2)).join(' ');
+// Een limiet per tijdblok geldt voor de hele groep: wijzigen bij één product past alle producten in dezelfde groep aan
+const grpOf=r=>r.cells[2].firstChild.value.trim().toLowerCase(), prodRows=()=>[...$('pt').rows].slice(1);
+function syncLim(el,c){c=c||6;const r=el.closest('tr'),g=grpOf(r);if(!g)return;prodRows().forEach(x=>{if(x!==r&&grpOf(x)===g)x.cells[c].firstChild.value=el.value})}
+function adoptLim(el){ // groep ingevuld: staffel, maximum per tijdblok en totale voorraad gelden voor de hele groep; neem ze over van de groep (of zet die van dit product bij de groep)
+  const r=el.closest('tr'),g=el.value.trim().toLowerCase();if(!g)return;
+  [3,6,8].forEach(c=>{const others=prodRows().filter(x=>x!==r&&grpOf(x)===g),m=others.find(x=>x.cells[c].firstChild.value);
+    if(m)r.cells[c].firstChild.value=m.cells[c].firstChild.value;else if(r.cells[c].firstChild.value)others.forEach(x=>x.cells[c].firstChild.value=r.cells[c].firstChild.value)})}
+function groupDeals(p){ // staffels van een groep gelden voor alle producten in de groep (zoals de prijsberekening): samenvoegen, eerste per aantal wint
+  const g=p.group||p.id,seen={},out=[];(cfg.products||[]).filter(x=>(x.group||x.id)===g).forEach(x=>(x.deals||[]).forEach(q=>{if(!seen[q.qty]){seen[q.qty]=1;out.push(q)}}));return out}
+function addP(p){const id=p?p.id:'n'+Date.now(), r=$('pt').insertRow();r.dataset.id=id;
+  r.innerHTML=`<td><input name="p-naam" value="${p?esc(p.name):''}" size="22" placeholder="Naam"></td><td>€ <input name="p-prijs" value="${p?(p.price/100).toFixed(2):''}" size="5"></td>
+   <td><input name="p-groep" value="${p?esc(p.group||''):''}" size="9" placeholder="optioneel" data-onchange="adoptLim(this)"></td><td><input name="p-staffel" value="${p?dl(groupDeals(p)):''}" size="22" placeholder="12=12.50 6=7.00" data-oninput="syncLim(this,3)"></td>
+   <td><input name="p-zak" value="${p?esc(bagOf(p).bag):''}" size="9" placeholder="geen"></td><td><input name="p-zakmax" type="number" min="0" value="${p?(bagOf(p).cap||''):''}" data-style="width:70px" placeholder="onbeperkt"></td><td><input name="p-slotmax" type="number" min="0" value="${p&&p.slotmax?p.slotmax:''}" data-style="width:80px" placeholder="onbeperkt" data-oninput="syncLim(this,6)"></td>
+   <td><input name="p-voorraad" type="number" min="0" value="${p&&p.stock?p.stock:''}" data-style="width:80px" placeholder="onbeperkt"></td><td><input name="p-groepvoorraad" type="number" min="0" value="${p&&p.gstock?p.gstock:''}" data-style="width:80px" placeholder="onbeperkt" data-oninput="syncLim(this,8)"></td>
+   <td>${p?soldTxt(p):''}</td>
+   <td><button data-onclick="rmRow(this)">✕</button></td>`;
+  ['Product','Prijs per stuk','Groep (telt samen)','Staffel: aantal=prijs (hele groep)','Zakgroep','Max. per zak','Max. per tijdblok (hele groep)','Voorraad totaal (dit product)','Voorraad totaal (hele groep)','Verkocht',''].forEach((t,i)=>{if(r.cells[i])r.cells[i].dataset.label=t})}
+function seasTxt(){stopTxt();const t=cfg.seasonStart;const op=orders.filter(o=>inSeason(o)&&(o.status==='unpaid'||o.status==='pending')).length,pd=orders.filter(o=>inSeason(o)&&o.status==='paid'&&!o.done).length;$('seasopen').textContent=op;$('seaspaid').textContent=pd;$('seasd').textContent=t?new Date(t*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'}):'het begin (alle bestellingen)'}
+function stopTxt(){const s=!!cfg.seasonStopped;$('stopst').innerHTML=s?'<b data-style="color:#c0392b">— nu gestopt</b>':'<span data-style="color:#176b2c">— formulier is open</span>';$('stopbtn').textContent=s?'Seizoen weer openen':'Seizoen stoppen'}
+async function stopSeason(){const s=!cfg.seasonStopped;
+  if(!await UI.confirm(s?'Seizoen stoppen?\n\nHet bestelformulier toont dat het seizoen afgelopen is en stuurt klanten na 20 seconden door naar arnoldsfunenfoods.nl. Bestellen via het formulier is niet meer mogelijk.':'Seizoen weer openen?\n\nHet bestelformulier werkt dan weer.',{ok:s?'Seizoen stoppen':'Seizoen weer openen'}))return;
+  const j=await api('api/admin/season/stop','POST',{stopped:s});if(j.err)return UI.alert(j.err);cfg.seasonStopped=j.stopped;stopTxt()}
+async function newSeason(){
+  if($('seasin').value.trim()!=='NIEUW SEIZOEN')return;
+  if(!await UI.confirm('LAATSTE WAARSCHUWING\n\nAlle openstaande bestellingen worden geannuleerd en de voorraadtelling begint opnieuw. Dit kan niet ongedaan gemaakt worden.',{ok:'Nieuw seizoen starten'}))return;
+  const j=await api('api/admin/season/new','POST',{confirm:$('seasin').value.trim()});if(j.err){$('seasm').textContent=j.err;return}
+  cfg.seasonStart=j.seasonStart;$('seasin').value='';$('seasgo').disabled=true;$('seasm').textContent='Nieuw seizoen gestart ✔ ('+j.cancelled+' openstaande bestellingen geannuleerd, '+j.links+' links verwijderd)';await load()}
+function soldTxt(p){const s=cfg.sold||{p:{},g:{}},g=p.group||p.id,a=(s.p||{})[p.id]||0,b=(s.g||{})[g]||0;
+  const bad=(p.stock>0&&a>=p.stock)||(p.gstock>0&&b>=p.gstock);return `<small data-style="${bad?'color:#c0392b;font-weight:700':''}">${a} stuks${g!==p.id||p.gstock>0?' (groep '+b+')':''}${bad?' · op':''}</small>`}
+async function openSettings(){
+  if(!await UI.confirm('Instellingen en prijzen openen?\n\nWijzigingen gelden direct voor nieuwe bestellingen.',{ok:'Openen'}))return;
+  if(ME&&ME.role==='admin')loadUsers();
+  $('setbox').hidden=false;$('setbtn').hidden=true;$('setmsg').textContent='';$('setbox').scrollIntoView({behavior:'smooth'});
+}
+function closeSettings(){$('setbox').hidden=true;$('setbtn').hidden=false}
+async function save(){
+  if(!await UI.confirm('Instellingen opslaan?\n\nPrijzen, staffels, tijdblokken, maxima en sluitingstijd gelden direct voor nieuwe bestellingen.',{ok:'Opslaan'}))return;
+  const num=v=>Math.round(parseFloat(String(v).replace(',','.'))*100);
+  const products=[...$('pt').rows].slice(1).map(r=>({id:r.dataset.id,name:r.cells[0].firstChild.value.trim(),price:num(r.cells[1].lastChild.value),
+   group:r.cells[2].firstChild.value.trim().toLowerCase(),bag:r.cells[4].firstChild.value.trim().toLowerCase(),bagcap:parseInt(r.cells[5].firstChild.value,10)||0,slotmax:parseInt(r.cells[6].firstChild.value,10)||0,stock:parseInt(r.cells[7].firstChild.value,10)||0,gstock:parseInt(r.cells[8].firstChild.value,10)||0,
+   deals:r.cells[3].firstChild.value.split(/[\s;]+/).map(x=>x.split('=')).filter(x=>x.length===2).map(x=>({qty:+x[0],price:num(x[1])})).filter(d=>d.qty>1&&d.price>=0)})).filter(p=>p.name&&p.price>=0);
+  const gl={};products.forEach(p=>{const g=p.group||p.id;if(p.slotmax>0&&!(g in gl))gl[g]=p.slotmax});
+  products.forEach(p=>{p.slotmax=gl[p.group||p.id]||0}); // één limiet per groep, voor alle producten in die groep
+  const gdl={};products.forEach(p=>{const g=p.group||p.id;if(p.deals.length&&!(g in gdl))gdl[g]=p.deals});products.forEach(p=>{p.deals=gdl[p.group||p.id]||[]}); // één staffel per groep
+  const gs={};products.forEach(p=>{const g=p.group||p.id;if(p.gstock>0&&!(g in gs))gs[g]=p.gstock});products.forEach(p=>{p.gstock=gs[p.group||p.id]||0}); // idem voor de totale voorraad van de groep
+  const l=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
+  const dts=[];for(const x of l($('dates').value)){const i=isoD(x);if(!i){await UI.alert('Ongeldige afhaaldag: "'+x+'". Gebruik dag-maand-jaar, bijv. 30-12-2026.');return}if(!dts.includes(i))dts.push(i)}
+  const dlv=fixDL();if(!dlv){await UI.alert('Ongeldige sluitingstijd. Gebruik bijv. 29-12-2026 16:00.');return}
+  const sv=slotCheck();if(sv.errs.length){await UI.alert('Controleer de tijdblokken:\n'+sv.errs.join('\n'));return}
+  const sls=sv.slots;
+  if(!dts.length||!sls.length){await UI.alert('Vul minstens één afhaaldag en één tijdblok in.');return}
+  const caps={};
+  document.querySelectorAll('#capt input').forEach(i=>{if(i.value.trim()!==''&&+i.value!==+$('cap').value)(caps[i.dataset.d]=caps[i.dataset.d]||{})[i.dataset.t]=Math.max(0,parseInt(i.value,10)||0)});
+  await api('api/admin/settings','PUT',{cap:+$('cap').value,overbag:Math.max(1,parseInt($('ob').value,10)||3),allowNote:$('anote').checked,allowPerbag:$('apb').checked,allowCash:$('acash').checked,noPayDeadline:$('anodl').checked,allowOverride:$('aovr').checked,forceBase:$('afb').checked,caps,deadline:dlv,dates:dts,slots:sls,products});
+  closeSettings();$('setmsg').textContent='Instellingen opgeslagen ✔ (ververs de pagina als u dagen of tijdblokken heeft gewijzigd)';load();
+}
+
+/* ---------- automatisch verversen ---------- */
+// Elke 30 seconden de bestellingen opnieuw ophalen (alleen als dit tabblad zichtbaar is, er geen venster open staat en er iets veranderd is). Uit te zetten met het vinkje.
+let AUTO=true,autoSig='',autoBusy=false,autoNote='';try{AUTO=localStorage.getItem('adm.auto')!=='0'}catch(e){}
+function setAuto(){AUTO=$('auto').checked;try{localStorage.setItem('adm.auto',AUTO?'1':'0')}catch(e){}if(!AUTO)$('autot').textContent='';else autoRefresh()}
+async function autoRefresh(){
+  if(!AUTO||autoBusy||document.hidden||UI.dlgOpen()||!cfg)return;
+  autoBusy=true;
+  try{
+    const o=await api('api/admin/orders'+(HIST?'?hist=1':''));
+    if(!Array.isArray(o))return;
+    const sig=JSON.stringify(o);
+    if(sig!==autoSig){
+      const known=new Set(orders.map(x=>x.id)),nw=o.filter(x=>!known.has(x.id));
+      autoNote=autoSig&&nw.length?' · '+nw.length+(nw.length>1?' nieuwe bestellingen':' nieuwe bestelling'):'';
+      autoSig=sig;orders=o;seasTxt();buildFilter();render();lookup();
+    }
+    $('autot').textContent='(bijgewerkt '+new Date().toTimeString().slice(0,5)+autoNote+')';
+  }catch(e){}finally{autoBusy=false}
+}
+setInterval(autoRefresh,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});
+$('auto').checked=AUTO;whoami();load();
+document.querySelectorAll('#pagelist td.pu').forEach(td=>{td.textContent=new URL(td.dataset.p||'',location.href.replace(/admin\/?$/,'')).href});
+
+/* ---------- eenmalige bestel-links ---------- */
+let lkT=0;
+function lkChoose(){return document.querySelector('input[name=lkmode]:checked').value==='choose'}
+function lkMode(){const c=lkChoose();$('lkch').hidden=!c;if(c){$('lkd').value='';$('lks').value='';$('lkt').value=''}lkPreview()} // 'klant kiest' leegt de vaste velden
+function lkFix(){const r=document.querySelector('input[name=lkmode][value=fix]');if(r&&!r.checked){r.checked=true;lkMode()}else lkPreview()} // begint u een dag/tijd in te vullen, dan wordt het een vaste tijd
+function lkLists(){$('lkcd').innerHTML=(cfg.dates||[]).map(x=>`<label data-style="margin-right:10px"><input name="lk-dag" type="checkbox" class="lkcdc" value="${esc(x)}" checked> ${day(x)}</label>`).join('');
+  $('lkcs').innerHTML=(cfg.slots||[]).map(x=>`<label data-style="margin-right:10px;white-space:nowrap"><input name="lk-blok" type="checkbox" class="lkcsc" value="${esc(x)}" checked> ${esc(fs(x))}</label>`).join('')}
+function lkSel(c){return [...document.querySelectorAll('.'+c+':checked')].map(x=>x.value)}
+function lkExtra(){const b={caps:$('lkcaps').checked?1:0,closing:$('lkclo').checked?1:0};return lkChoose()?{...b,choose:1,cdates:lkSel('lkcdc'),cslots:lkSel('lkcsc')}:b}
+function lkDisc(){const cm=$('lkc').value;const v=parseFloat(String($('lkdv').value).replace(',','.'))||0,t=$('lkdt').value;return v>0?{cashmode:cm,dtype:t,dval:t==='pct'?Math.min(100,Math.round(v)):Math.round(v*100)}:{cashmode:cm}}
+function lkPreview(){clearTimeout(lkT);lkT=setTimeout(async()=>{
+  const j=await api('api/admin/link/preview','POST',{date:isoD($('lkd').value),slot:$('lks').value||$('lkt').value.trim(),choose:lkChoose()?1:0,...lkDisc()});
+  if(j.err)return;$('lksub').textContent=j.subject;$('lkpre').innerHTML=UI.ns(j.before);$('lkpost').innerHTML=UI.ns(j.after);
+  document.querySelectorAll('#lkpre a,#lkpost a').forEach(x=>{x.removeAttribute('href');x.style.pointerEvents='none';x.style.cursor='default'}) // voorbeeld: links zijn niet te klikken
+  }, 250)}
+const lkUrl=t=>new URL('./?k='+t,location.href.replace(/admin\/?(\?.*)?$/,'')).href;
+async function loadLinks(){
+  const r=await api('api/admin/links');
+  if(!Array.isArray(r)){$('lklist').textContent='';return}
+  r.forEach(l=>LK[l.token]=l);
+  $('lklist').innerHTML=r.length?'<table data-style="width:100%;border-collapse:collapse;margin-top:8px">'+r.map(l=>{
+    const st=l.order?`<b>Gebruikt</b> door #${l.order.id} ${esc(l.order.name)} (${{paid:'betaald',unpaid:'nog te betalen',pending:'wacht op betaling'}[l.order.status]||esc(l.order.status)})`:'<b data-style="color:#176b2c">Open</b>';
+    return `<tr data-style="border-top:1px solid #ddd"><td data-style="padding:5px">${l.choose?'<b>Klant kiest</b>'+(()=>{try{const x=JSON.parse(l.cdates||'null');return x?'<br><small>'+x.map(day).join(', ')+'</small>':''}catch(e){return ''}})():day(l.date)+', '+esc(fs(l.slot))}${l.caps?'<br><small>limieten gelden</small>':''}${l.closing?'<br><small>sluitingstijd geldt</small>':''}${l.cashmode==='default'?'<br><small>contant: algemene instelling</small>':''}${l.label?'<br><small>'+esc(l.label)+'</small>':''}${l.cashmode==='pickup'?'<br><small>contant: pas bij afhalen</small>':l.cashmode==='off'?'<br><small>alleen online betalen</small>':''}${l.dval>0?'<br><small>korting '+(l.dtype==='pct'?l.dval+'%':eur(l.dval))+'</small>':''}${l.sent?'<br><small>gemaild naar '+esc(l.email)+' ('+fmtT(l.sent)+')</small>':''}</td><td data-style="padding:5px">${st}</td>
+     <td data-style="padding:5px;white-space:nowrap"><button data-onclick="copyLink('${l.token}')">Kopieer link</button> <button data-onclick="mailLinkTo('${l.token}')">Mail</button> <button data-onclick="delLink('${l.token}')">${l.order?'Verwijder':'Intrekken'}</button></td></tr>`}).join('')+'</table>':'<small>Nog geen links gemaakt.</small>';
+}
+async function makeLink(mail){
+  if(!lkChoose()&&!isoD($('lkd').value)){$('lkmsg').textContent='Vul een geldige dag in (dag-maand-jaar, bijv. 30-12-2026).';return}
+  const slot=$('lks').value||$('lkt').value.trim(), em=$('lke').value.trim();
+  if(mail&&!em){$('lke').focus();$('lkmsg').textContent='Vul een e-mailadres in om te mailen.';return}
+  const j=await api('api/admin/link','POST',{date:isoD($('lkd').value),slot,label:$('lkl').value,message:$('lkm').value,email:mail?em:'',...lkDisc(),...lkExtra()});
+  if(j.err){$('lkmsg').textContent=j.err;return}
+  $('lkmsg').textContent=mail?(j.mailed?'Link gemaakt en gemaild naar '+em+'.':'Link gemaakt, maar mailen is mislukt. Kopieer de link en stuur hem zelf.'):'';const u=lkUrl(j.token);
+  $('lkout').innerHTML=`<div data-style="background:#eef7ee;border:1px solid #9fd1a6;border-radius:8px;padding:8px;margin-top:6px">Link klaar: <input readonly id="lkurl" value="${esc(u)}" data-style="width:100%" data-onfocus="this.select()"><button class="pri" data-onclick="copyLink('${j.token}')" data-style="margin-top:6px">Kopieer link</button></div>`;
+  $('lkl').value='';loadLinks();
+}
+const LK={};
+async function mailLinkTo(t){
+  const em=await UI.prompt('E-mailadres van de klant:',{value:(LK[t]&&LK[t].email)||'',type:'email',ok:'Link mailen',title:'Link mailen'});if(!em)return;
+  const j=await api('api/admin/link/'+t+'/mail','POST',{email:em.trim()});
+  $('lkmsg').textContent=j.ok?'Link gemaild naar '+em.trim()+'.':(j.err||'Mailen mislukt.');loadLinks();
+}
+async function copyLink(t){
+  const u=lkUrl(t);
+  try{await navigator.clipboard.writeText(u);$('lkmsg').textContent='Link gekopieerd.'}catch(e){await UI.prompt('Automatisch kopiëren lukt niet. Kopieer de link hieronder zelf:',{value:u,readonly:true,ok:'Sluiten',title:'Link kopiëren'})}
+}
+async function delLink(t){
+  if(!await UI.confirm('Deze link verwijderen?\n\nHij werkt dan niet meer.',{ok:'Verwijderen'}))return;
+  await api('api/admin/link/'+t,'DELETE');loadLinks();
+}
+
+
+// Hulpfuncties voor knoppen (voorheen inline)
+const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
+const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
+const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
+UI.reg({setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+
+// ---- Gebruikers, rollen en logboek (alleen beheerder) ----
+let ME=null;
+async function whoami(){
+  try{const r=await fetch('api/admin/me');if(!r.ok)return;ME=await r.json()}catch(e){return}
+  document.body.classList.add('r-'+ME.role);$('uwho').innerHTML='Ingelogd als <b>'+esc(ME.name)+'</b> ('+esc(ME.roleName)+')';$('ubar').hidden=false;
+  if(ME.role==='admin')loadUsers();
+}
+async function loadUsers(){
+  const j=await api('api/admin/users');if(!j.users)return;
+  const nm=k=>k==='*'?'het algemene wachtwoord / onbekende namen':'<b>'+esc(k)+'</b>';
+  $('ulocks').innerHTML=(j.locks||[]).map(l=>`<p data-style="background:#fdecea;border:1px solid #c0392b;border-radius:8px;padding:8px 10px;margin:8px 0">🔒 Inloggen geblokkeerd voor ${nm(l.k)} tot ${fmtT(l.until).split(' ').pop()} (te veel foute pogingen). <button type="button" data-onclick="unlock('${esc(l.k)}')">Blokkade opheffen</button></p>`).join('');
+  $('urole').innerHTML='<option value="">— kies een rol —</option>'+Object.entries(j.roles).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+  $('ulist').innerHTML=j.users.length?`<table><thead><tr><th>Gebruiker</th><th>Rol</th><th>Laatst ingelogd</th><th></th></tr></thead><tbody>`+j.users.map(u=>{const me=u.username===ME.name&&ME.name!=='beheer (config)';
+    return `<tr${u.active?'':' data-style="opacity:.5"'}><td><b>${esc(u.username)}</b>${u.active?'':' <small>(uitgeschakeld)</small>'}${me?' <small>(u)</small>':''}</td>
+    <td><select data-onchange="uRole(${u.id},this.value)" aria-label="Rol van ${esc(u.username)}"${me?' disabled':''}>${Object.entries(j.roles).map(([k,v])=>`<option value="${k}"${k===u.role?' selected':''}>${esc(v)}</option>`).join('')}</select></td>
+    <td>${u.last_login?fmtT(u.last_login):'nog niet'}</td>
+    <td><button data-onclick="uPw(${u.id})">Wachtwoord…</button> ${me?'':`<button data-onclick="uAct(${u.id},${u.active?0:1})">${u.active?'Uitschakelen':'Inschakelen'}</button> <button data-onclick="uDel(${u.id})">Verwijder</button>`}</td></tr>`}).join('')+'</tbody></table>':'<p><i>Nog geen eigen gebruikers. Er wordt nu ingelogd met het wachtwoord uit config.php.</i></p>';
+  const lg=await api('api/admin/log');
+  $('ulog').innerHTML=Array.isArray(lg)&&lg.length?'<table><thead><tr><th>Tijd</th><th>Gebruiker</th><th>Actie</th></tr></thead><tbody>'+lg.map(r=>`<tr><td data-style="white-space:nowrap">${fmtT(r.ts)}</td><td>${esc(r.user)}</td><td>${esc(r.action)}${r.detail?' <small>'+esc(r.detail)+'</small>':''}</td></tr>`).join('')+'</tbody></table>':'<p><i>Nog niets vastgelegd.</i></p>';
+}
+const umsg=(t,bad)=>{$('umsg').textContent=t;$('umsg').className=bad?'err':''};
+async function unlock(k){const j=await api('api/admin/users/unlock','POST',{key:k});umsg(j.err?'⚠ '+j.err:'Blokkade opgeheven ✔',!!j.err);loadUsers()}
+async function addUser(){
+  const j=await api('api/admin/users','POST',{username:$('unm').value.trim(),password:$('upw').value,role:$('urole').value});
+  if(j.err){umsg('⚠ '+j.err,true);return}
+  $('unm').value='';$('upw').value='';$('urole').value='';umsg('Gebruiker toegevoegd ✔');loadUsers();
+}
+async function uRole(id,role){const j=await api('api/admin/users/'+id,'PATCH',{role});umsg(j.err?'⚠ '+j.err:'Rol gewijzigd ✔',!!j.err);loadUsers()}
+async function uPw(id){const pw=await UI.prompt('Nieuw wachtwoord (minstens 10 tekens):',{type:'password',ok:'Wachtwoord opslaan',title:'Nieuw wachtwoord'});if(!pw)return;const j=await api('api/admin/users/'+id,'PATCH',{password:pw});umsg(j.err?'⚠ '+j.err:'Wachtwoord gewijzigd ✔',!!j.err)}
+async function uAct(id,a){const j=await api('api/admin/users/'+id,'PATCH',{active:a});umsg(j.err?'⚠ '+j.err:'Opgeslagen ✔',!!j.err);loadUsers()}
+async function uDel(id){if(!await UI.confirm('Deze gebruiker verwijderen?',{ok:'Verwijderen'}))return;const j=await api('api/admin/users/'+id,'DELETE');umsg(j.err?'⚠ '+j.err:'Verwijderd ✔',!!j.err);loadUsers()}

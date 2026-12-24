@@ -1,0 +1,8 @@
+# Productiegegevens: nooit in Git
+data/*
+!data/.htaccess
+*.sqlite
+*.sqlite-*
+# Lokale kopie van de eigen configuratie
+config.local.php
+.DS_Store

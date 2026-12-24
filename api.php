@@ -1,0 +1,1320 @@
+<?php
+ini_set('display_errors', '0'); // geen foutmeldingen in JSON/PNG laten lekken
+// Oliebollen bestelsysteem (PHP + SQLite + Mollie). Instellingen staan in config.php
+require __DIR__ . '/config.php';
+if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van Rosenburgweg 108'); // afhaaladres zoals klanten het zien
+if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
+if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
+if (!defined('STOP_URL')) define('STOP_URL', 'https://arnoldsfunenfoods.nl'); // waar klanten heen gaan als het seizoen gestopt is
+if (!defined('STOP_SECS')) define('STOP_SECS', 20);
+if (!defined('ORDER_BOT_CHECK')) define('ORDER_BOT_CHECK', true); // onzichtbare controle bij elke bestelling die een klant zelf plaatst (contant of online, ook via een eenmalige link; niet bij bestellingen die u in het beheer invoert)
+if (!defined('ORDER_CHECK_BITS')) define('ORDER_CHECK_BITS', 16); // moeilijkheid van de rekenopdracht; 16 = ongeveer een halve seconde. Elke +1 is dubbel zo zwaar (maximaal 20)
+if (!defined('ORDER_IP_MAX')) define('ORDER_IP_MAX', 6); // maximaal zoveel bestellingen per uur vanaf hetzelfde IP-adres (gedeeld wifi: ruim genoeg)
+if (!defined('INVOICE_PREFIX')) define('INVOICE_PREFIX', 'OB-'); // voorvoegsel factuurnummer, zodat het niet botst met uw eigen boekhoudpakket
+if (!defined('INVOICE_START')) define('INVOICE_START', 1);   // eerste factuurnummer van elk jaar
+if (!defined('INVOICE_LOGO')) define('INVOICE_LOGO', ''); // volledige internetadres van uw logo voor op de factuur; leeg = logo.png in de map zelf
+if (!defined('COMPANY_ADDRESS')) define('COMPANY_ADDRESS', ''); // adres op de factuur (verplicht op een factuur); komt NIET op de bon
+defined('MAIL_FROM') || define('MAIL_FROM', 'bestel@' . preg_replace('/^www\./', '', $_SERVER['HTTP_HOST'] ?? 'localhost'));
+defined('PICKUP_PASS') || define('PICKUP_PASS', ''); // wachtwoord voor /pickup (personeel aan de kraam); leeg = alleen het beheerwachtwoord werkt
+defined('COMPANY_NAME') || define('COMPANY_NAME', 'Arnolds Fun & Foods');
+defined('COMPANY_KVK') || define('COMPANY_KVK', '');
+defined('COMPANY_BTW') || define('COMPANY_BTW', '');
+defined('VAT_RATE') || define('VAT_RATE', 9); // BTW-percentage dat op nieuwe bestellingen wordt vastgelegd
+date_default_timezone_set('Europe/Amsterdam');
+$dir = __DIR__ . '/data';
+if (!is_dir($dir)) {
+    mkdir($dir, 0755);
+    file_put_contents("$dir/.htaccess", "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
+}
+$db = new PDO('sqlite:' . $dir . '/orders.sqlite');
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$db->exec("create table if not exists settings(k text primary key,v text)");
+$db->exec("create table if not exists users(id integer primary key autoincrement,username text unique collate nocase,hash text,role text,active integer default 1,created integer,last_login integer)");
+$db->exec("create table if not exists loginfail(k text primary key,n integer,ts integer,until integer)"); // foute inlogpogingen per gebruiker (niet per IP-adres)
+$db->exec("create table if not exists audit(id integer primary key autoincrement,ts integer,user text,role text,action text,detail text)");
+$db->exec("create table if not exists orders(id integer primary key autoincrement,name text,phone text,date text,slot text,
+ items text,total integer,method text,status text,source text,pay_id text,created integer)");
+foreach (['done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer'] as $c) {
+    try { $db->exec("alter table orders add column $c"); } catch (Exception $e) {} // migraties
+}
+$db->exec("create table if not exists lookups(k text,ts integer)");
+$db->exec("create table if not exists invdocs(id integer primary key autoincrement,order_id integer,no text,kind text,ref text,ts integer,data text)"); // eerdere facturen en creditfacturen (vaste momentopname)
+$db->exec("create table if not exists refunds(id integer primary key autoincrement,order_id integer,rid text,amount integer,status text,ts integer,user text,reason text)"); // terugbetalingen via Mollie
+$db->exec("create table if not exists links(token text primary key, date text, slot text, label text, created integer)"); // eenmalige bestel-links met vaste datum/tijd
+foreach (['message text', 'email text', 'sent integer', 'dtype text', 'dval integer', 'cashmode text', 'choose integer default 0', 'caps integer default 0', 'cdates text', 'cslots text', 'closing integer default 0'] as $c) { try { $db->exec("alter table links add column $c"); } catch (Exception $e) {} }
+$db->exec("create table if not exists pickup_scans(order_id integer, bag integer, total integer, ts integer, primary key(order_id, bag))"); // gescande overzakken per bestelling
+$db->exec("update orders set token=lower(hex(randomblob(12))) where token is null or token=''");
+
+// Standaardinstellingen (prijzen in cent). Producten met dezelfde 'group' tellen samen voor de staffel.
+const DEF = '{"cap":15,"deadline":"2026-12-29 16:00","dates":["2026-12-30","2026-12-31"],"slots":["10:30 - 11:00","11:30 - 12:00","12:30 - 13:00","13:30 - 14:00","14:30 - 15:00","15:30 - 16:00"],"products":[{"id":"olie","name":"Oliebol","price":125,"group":"bollen","deals":[{"qty":12,"price":1250},{"qty":6,"price":700}],"bag":"bollen","bagcap":12},{"id":"krent","name":"Krenten/rozijnenbol","price":125,"group":"bollen","deals":[],"bag":"bollen","bagcap":12},{"id":"appel","name":"Appelbeignet","price":250,"group":"","deals":[{"qty":5,"price":1100}],"bag":"appel","bagcap":5},{"id":"berl","name":"Berlinerbol","price":350,"group":"","deals":[],"bag":"","bagcap":0}],"overbag":3}';
+
+function q($sql, $a = []) { global $db; $s = $db->prepare($sql); $s->execute($a); return $s; }
+function getS() { $r = q("select v from settings where k='s2'")->fetchColumn(); return json_decode($r ?: DEF, true); }
+// Maximum per dag + tijdblok: eigen waarde uit de instellingen, anders het standaardmaximum
+function toColon($s) { return preg_replace('/(\d{1,2})\.(\d{2})/', '$1:$2', (string)$s); } // 10.30 -> 10:30
+// Tijdblokken staan in de database zonder 'uur' (10:30 - 11:00); alleen bij het tonen wordt ' uur' toegevoegd
+function normSlot($s) { return trim(preg_replace('/\s*(?:uur|u)$/iu', '', trim(preg_replace('/\s+/u', ' ', preg_replace('/\s*[\x{2013}\x{2014}]\s*/u', ' - ', toColon($s)))))); } // een lange streep tussen de tijden wordt een koppelstreepje
+function fslot($s) { $s = (string)$s; return preg_match('/^\d{1,2}:\d{2} - \d{1,2}:\d{2}$/', $s) ? $s . ' uur' : $s; }
+function capOf($s, $d, $t) { return isset($s['caps'][$d][$t]) ? (int)$s['caps'][$d][$t] : (int)$s['cap']; }
+function used($d, $t) {
+    return (int)q("select count(*) from orders where date=? and slot=? and
+      (status in ('paid','unpaid') or (status='pending' and created>?))", [$d, $t, time() - 1200])->fetchColumn();
+}
+// Maximaal aantal stuks per tijdblok per productgroep (producten met dezelfde 'group' tellen samen; anders het product zelf)
+function groupMap($s) { $m = []; foreach ($s['products'] as $p) $m[$p['id']] = $p['group'] ?: $p['id']; return $m; }
+function groupLimits($s) {
+    $l = [];
+    foreach ($s['products'] as $p) { $g = $p['group'] ?: $p['id']; $mx = (int)($p['slotmax'] ?? 0); if ($mx > 0 && !isset($l[$g])) $l[$g] = $mx; }
+    return $l;
+}
+// Totale voorraad (over alle dagen heen): per product ('stock') en/of per groep ('gstock', één waarde voor de hele groep)
+function stockLimits($s) {
+    $p = []; $g = [];
+    foreach ($s['products'] as $x) {
+        if ((int)($x['stock'] ?? 0) > 0) $p[$x['id']] = (int)$x['stock'];
+        $gr = $x['group'] ?: $x['id']; if ((int)($x['gstock'] ?? 0) > 0 && !isset($g[$gr])) $g[$gr] = (int)$x['gstock'];
+    }
+    return ['p' => $p, 'g' => $g];
+}
+function stockUsed($s) { // verkochte stuks (betaald, contant of net gestarte online betaling) per product en per groep
+    $gm = groupMap($s); $p = []; $g = [];
+    // alleen bestellingen van het huidige seizoen (sinds 'Nieuw seizoen starten' in het beheer); oudere bestellingen blijven bewaard voor de administratie
+    $rows = q("select items from orders where created>=? and (status in ('paid','unpaid') or (status='pending' and created>?))", [(int)($s['seasonStart'] ?? 0), time() - 1200])->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($rows as $it) foreach (json_decode($it, true) ?: [] as $l) { $n = (int)$l['qty']; $p[$l['id']] = ($p[$l['id']] ?? 0) + $n; $gr = $gm[$l['id']] ?? $l['id']; $g[$gr] = ($g[$gr] ?? 0) + $n; }
+    return ['p' => $p, 'g' => $g];
+}
+function soldOut($s) { // producten die niet meer te bestellen zijn (alleen id's, nooit aantallen)
+    $lim = stockLimits($s); if (!$lim['p'] && !$lim['g']) return [];
+    $u = stockUsed($s); $gm = groupMap($s); $out = [];
+    foreach ($s['products'] as $x) { $gr = $gm[$x['id']] ?? $x['id'];
+        if ((isset($lim['p'][$x['id']]) && ($u['p'][$x['id']] ?? 0) >= $lim['p'][$x['id']]) || (isset($lim['g'][$gr]) && ($u['g'][$gr] ?? 0) >= $lim['g'][$gr])) $out[] = $x['id']; }
+    return $out;
+}
+function stockError($s, $lines, $manual) { // null als er genoeg voorraad is
+    $lim = stockLimits($s); if (!$lim['p'] && !$lim['g']) return null;
+    $u = stockUsed($s); $gm = groupMap($s); $mp = []; $mg = []; $names = [];
+    foreach ($lines as $l) { $n = (int)$l['qty']; $mp[$l['id']] = ($mp[$l['id']] ?? 0) + $n; $gr = $gm[$l['id']] ?? $l['id']; $mg[$gr] = ($mg[$gr] ?? 0) + $n; $names[$l['id']] = $l['name']; }
+    foreach ($mp as $id => $n) if (isset($lim['p'][$id]) && ($u['p'][$id] ?? 0) + $n > $lim['p'][$id])
+        return $manual ? 'Van ' . $names[$id] . ' zijn nog maar ' . max(0, $lim['p'][$id] - ($u['p'][$id] ?? 0)) . ' stuks op voorraad. Bestel minder, of vink "volle tijdblok toch toestaan" aan.' : 'Helaas, ' . mb_strtolower($names[$id]) . ' is niet meer in deze hoeveelheid beschikbaar. Kies een kleiner aantal of een ander product.';
+    foreach ($mg as $gr => $n) if (isset($lim['g'][$gr]) && ($u['g'][$gr] ?? 0) + $n > $lim['g'][$gr])
+        return $manual ? 'Van ' . groupLabel($s, $gr) . ' zijn samen nog maar ' . max(0, $lim['g'][$gr] - ($u['g'][$gr] ?? 0)) . ' stuks op voorraad. Bestel minder, of vink "volle tijdblok toch toestaan" aan.' : 'Helaas, ' . groupLabel($s, $gr) . ' is niet meer in deze hoeveelheid beschikbaar. Kies een kleiner aantal of een ander product.';
+    return null;
+}
+function groupLabel($s, $g) {
+    $n = [];
+    foreach ($s['products'] as $p) if (($p['group'] ?: $p['id']) === $g) $n[] = mb_strtolower($p['name']);
+    return implode(' / ', $n);
+}
+// Aantal stuks per groep dat in een tijdblok al besteld is (betaald, contant of openstaande betaling binnen 20 min)
+function usedPieces($d, $t) {
+    $gm = groupMap(getS()); $out = [];
+    $rows = q("select items from orders where date=? and slot=? and (status in ('paid','unpaid') or (status='pending' and created>?))", [$d, $t, time() - 1200])->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($rows as $it) foreach (json_decode($it, true) ?: [] as $l) { $g = $gm[$l['id']] ?? $l['id']; $out[$g] = ($out[$g] ?? 0) + (int)$l['qty']; }
+    return $out;
+}
+// Beveiligingsheaders voor alle antwoorden van de app (de .htaccess zet dezelfde headers voor losse bestanden zoals index.html)
+function securityHeaders() {
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://arnoldsfunenfoods.nl; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'");
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') header('Strict-Transport-Security: max-age=31536000');
+}
+securityHeaders();
+function out($d, $code = 200) { http_response_code($code); header('Content-Type: application/json'); echo json_encode($d); exit; }
+function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+function eur($c) { return '€ ' . number_format($c / 100, 2, ',', '.'); }
+// Uiterste betaaldatum (Y-m-d): standaard de sluitingsdatum uit de instellingen; bij een afwijkende afhaaldatum/-tijd de dag vóór het afhalen
+// Algemene instelling 'betaaldeadline opschorten': voor iedereen geldt dan betalen bij het afhalen (terug uitzetten brengt de deadline weer terug)
+function payAtPick($r) { return !empty($r['paypick']) || !empty(getS()['noPayDeadline']); }
+// Is er na een wijziging een verschil met wat de klant al betaalde? paid_amt (alleen dan gevuld) = netto ontvangen bedrag; leeg = alles verrekend.
+function dueOf($r) { if (($r['status'] ?? '') !== 'unpaid') return 0; return isset($r['paid_amt']) && $r['paid_amt'] !== null ? max(0, (int)$r['total'] - (int)$r['paid_amt']) : (int)$r['total']; }
+function creditOf($r) { return (($r['status'] ?? '') === 'paid' && isset($r['paid_amt']) && $r['paid_amt'] !== null) ? max(0, (int)$r['paid_amt'] - (int)$r['total']) : 0; }
+function payDeadlineDate($r) {
+    $s = getS();
+    if (($r['date'] ?? '') === '') return substr($s['deadline'], 0, 10); // link waarbij de klant zelf kiest
+    if (!in_array($r['date'], $s['dates'], true) || !in_array($r['slot'], $s['slots'], true)) return date('Y-m-d', strtotime($r['date'] . ' 12:00 -1 day'));
+    return substr($s['deadline'], 0, 10);
+}
+// Eenmalige link: een link is 'gebruikt' zolang er een betaalde, contante of net gestarte online bestelling aan hangt
+function linkRow($t) { return preg_match('/^[0-9a-f]{20}$/', (string)$t) ? q("select * from links where token=?", [$t])->fetch(PDO::FETCH_ASSOC) : false; }
+function linkDiscAmt($type, $val, $total) { // extra korting via de link, in centen (percentage van het totaal of vast bedrag)
+    $val = max(0, (int)$val);
+    if ($type === 'pct') return (int)round($total * min(100, $val) / 100);
+    if ($type === 'eur') return min($val, (int)$total);
+    return 0;
+}
+function linkDiscText($type, $val) { return $type === 'pct' && $val > 0 ? (int)$val . '%' : ($type === 'eur' && $val > 0 ? eur((int)$val) : ''); }
+// Sluitmoment voor bestellen: de sluitingstijd uit de instellingen, of bij een afwijkende dag/tijd (buiten de lijsten) het einde van de dag vóór het afhalen
+// Eigen tijd normaliseren: 12.00, 12;00, 12,00, 12-00, 12 00, 1200, 12u00, 12h, 12 uur -> '12:00'. Vrije tekst blijft ongemoeid; een onmogelijke tijd (25:00) geeft null.
+function normTime($t) {
+    $t = trim((string)$t);
+    if (preg_match('/^(\d{1,2})\s*(?:[.:;,\-\/hHuU]|\s)\s*(\d{2})\s*(?:uur|u|h)?$/iu', $t, $m) || preg_match('/^(\d{1,2})(\d{2})\s*(?:uur|u|h)?$/iu', $t, $m)) $hm = [(int)$m[1], (int)$m[2]];
+    elseif (preg_match('/^(\d{1,2})\s*(?:uur|u|h)?$/iu', $t, $m)) $hm = [(int)$m[1], 0];
+    else return $t;
+    return ($hm[0] > 23 || $hm[1] > 59) ? null : sprintf('%02d:%02d', $hm[0], $hm[1]);
+}
+// Datum normaliseren naar JJJJ-MM-DD: accepteert 30-12-2026, 30/12/2026, 30.12.2026, 30122026, 30-12-26 en JJJJ-MM-DD; anders null
+function normDate($d) {
+    $d = trim((string)$d);
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $d, $m)) [$y, $mo, $da] = [$m[1], $m[2], $m[3]];
+    elseif (preg_match('/^(\d{1,2})\s*[-\/.\s]\s*(\d{1,2})\s*[-\/.\s]\s*(\d{2}|\d{4})$/', $d, $m) || preg_match('/^(\d{2})(\d{2})(\d{4})$/', $d, $m)) [$da, $mo, $y] = [$m[1], $m[2], strlen($m[3]) === 2 ? '20' . $m[3] : $m[3]];
+    else return null;
+    return checkdate((int)$mo, (int)$da, (int)$y) ? sprintf('%04d-%02d-%02d', $y, $mo, $da) : null;
+}
+function closingAt($date, $slot) {
+    $s = getS();
+    if ($date === '' || (in_array($date, $s['dates'], true) && in_array($slot, $s['slots'], true))) return $s['deadline'];
+    return payDeadlineDate(['date' => $date, 'slot' => $slot]) . ' 23:59';
+}
+function linkCash($lk) { // contantmodus van de link; 'default' volgt de algemene instelling (contant aan/uit)
+    $c = (string)($lk['cashmode'] ?? '');
+    if ($c === 'default') return (getS()['allowCash'] ?? true) ? (!empty(getS()['noPayDeadline']) ? 'pickup' : 'deadline') : 'off';
+    return in_array($c, ['pickup', 'off'], true) ? $c : (!empty(getS()['noPayDeadline']) ? 'pickup' : 'deadline');
+}
+function linkOrder($t) { return q("select id,name,status from orders where link=? and (status in ('paid','unpaid') or (status='pending' and created>?)) order by id limit 1", [$t, time() - 1200])->fetch(PDO::FETCH_ASSOC); }
+function linkMailParts($lk) { // [onderwerp, html] van de linkmail
+    $dd = payDeadlineDate(['date' => $lk['date'], 'slot' => $lk['slot']]);
+    $ch = !empty($lk['choose']);
+    $v = ['afhaaltekst' => $ch ? 'en daarbij zelf uw afhaaldag en tijdblok te kiezen. Afhalen kan bij <a href="' . h(MAPS_URL) . '" style="color:inherit">' . h(PICKUP_LOCATION) . '</a>.'
+            : 'voor afhalen op <b>' . nl($lk['date']) . ', ' . h(fslot($lk['slot'])) . '</b> bij <a href="' . h(MAPS_URL) . '" style="color:inherit">' . h(PICKUP_LOCATION) . '</a>.',
+        'bericht' => trim((string)($lk['message'] ?? '')) !== '' ? '<p>' . nl2br(h(trim($lk['message']))) . '</p>' : '',
+        'link' => h(BASE_URL . '/?k=' . $lk['token']),
+        'korting' => ($kt = linkDiscText($lk['dtype'] ?? '', $lk['dval'] ?? 0)) !== '' ? '<p>Met deze link krijgt u <b>' . h($kt) . '</b> korting op uw bestelling.</p>' : '',
+        'betaaltekst' => ($cm = linkCash($lk)) === 'off' ? 'U kunt online betalen.' : ($cm === 'pickup' ? 'U kunt online betalen of contant bij het afhalen.'
+            : 'U kunt online betalen of contant bij de kraam' . (date('Y-m-d') <= $dd ? ' (uiterlijk ' . nl($dd) . ')' : '') . '.')];
+    return tplMail('mail/link', $v);
+}
+function mailLink($lk, $email) { // eenmalige link per mail, met eigen begeleidende tekst
+    [$subject, $html] = linkMailParts($lk);
+    $ok = sendMail($email, $subject ?: 'Uw persoonlijke bestellink', $html);
+    if ($ok) q("update links set email=?, sent=? where token=?", [$email, time(), $lk['token']]);
+    return $ok;
+}
+function nl($d) {
+    $t = strtotime($d . ' 12:00');
+    $w = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+    $m = ['', 'januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+    return $w[date('w', $t)] . ' ' . date('j', $t) . ' ' . $m[(int)date('n', $t)];
+}
+// ---- Inloggen: HTTP Basic met gebruikersnaam + wachtwoord. Rollen: admin, staff (medewerker kraam), pickup (alleen /prep en /pickup), readonly.
+// Noodtoegang blijft bestaan: ADMIN_PASS (met elke gebruikersnaam) = beheerder, PICKUP_PASS = pickup. ----
+const ROLES = ['admin' => 'Beheerder', 'staff' => 'Medewerker kraam', 'pickup' => 'Alleen inpakken/afhalen', 'readonly' => 'Alleen lezen'];
+$ME = null;
+// ---- Inloggen via een eigen inlogpagina (formulier) en een ondertekend sessie-cookie (12 uur, HttpOnly, SameSite=Strict) ----
+// Bcrypt controleren is bewust traag en gebeurt daarom alleen bij het inloggen; elk volgend verzoek kost alleen een snelle controle van het cookie.
+const SESS = 'ob_sess';
+function sessPath() { return rtrim((string)(parse_url(BASE_URL, PHP_URL_PATH) ?: '/'), '/') . '/'; }
+function authSecret() {
+    $v = q("select v from settings where k='authsecret'")->fetchColumn();
+    if (!$v) { q("insert or ignore into settings values('authsecret',?)", [bin2hex(random_bytes(32))]); $v = q("select v from settings where k='authsecret'")->fetchColumn(); }
+    return (string)$v;
+}
+// Controle bij elke bestelling door een klant: eenmalige code + kleine rekenopdracht, verborgen valstrikveld, minimale wachttijd en een limiet per IP-adres.
+function orderCheck($body) {
+    if (!ORDER_BOT_CHECK) return null;
+    $bad = 'De controle is niet gelukt. Ververs de pagina en probeer het opnieuw.';
+    if (trim((string)($body['website'] ?? '')) !== '') return $bad; // valstrikveld: alleen een robot vult dit in
+    $pr = $body['proof'] ?? null; $t = is_array($pr) ? (string)($pr['t'] ?? '') : ''; $n = is_array($pr) ? (string)($pr['n'] ?? '') : '';
+    if (!preg_match('/^v1\.(\d{9,11})\.([0-9a-f]{12})\.([0-9a-f]{24})$/', $t, $m) || !preg_match('/^\d{1,12}$/', $n)) return $bad;
+    if (!hash_equals(substr(hash_hmac('sha256', "v1.$m[1].$m[2]", authSecret()), 0, 24), $m[3])) return $bad;
+    $age = time() - (int)$m[1]; if ($age < 4 || $age > 1800) return $bad;
+    $bits = max(8, min(20, (int)ORDER_CHECK_BITS));
+    $w = unpack('N', substr(hash('sha256', $t . ':' . $n, true), 0, 4))[1];
+    if (($w >> (32 - $bits)) !== 0) return $bad;
+    q("delete from lookups where ts<?", [time() - 3600]);
+    if ((int)q("select count(*) from lookups where k=?", ['p:' . $m[2] . $m[3]])->fetchColumn()) return $bad; // elke code werkt maar een keer
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    if ((int)q("select count(*) from lookups where k=?", ['c:' . $ip])->fetchColumn() >= (int)ORDER_IP_MAX) return 'Vanaf uw verbinding zijn al meerdere bestellingen geplaatst. Probeer het later opnieuw, of kom langs bij de kraam.';
+    q("insert into lookups values(?,?)", ['p:' . $m[2] . $m[3], time()]); // de code is nu gebruikt; de IP-teller loopt pas op bij een gelukte bestelling
+    return null;
+}
+function b64u($s) { return rtrim(strtr(base64_encode((string)$s), '+/', '-_'), '='); }
+function b64d($s) { return (string)base64_decode(strtr((string)$s, '-_', '+/')); }
+// de sleutel wijzigt mee met het wachtwoord: wachtwoord of config aangepast = bestaande sessies ongeldig
+function sessKey($kind, $row) { return $kind === 'a' ? sha1(ADMIN_PASS) : ($kind === 'p' ? sha1(PICKUP_PASS) : substr((string)$row['hash'], -20)); }
+function sessSig($kind, $exp, $nm, $row) { return hash_hmac('sha256', $kind . '.' . $exp . '.' . $nm . '.' . sessKey($kind, $row), authSecret()); }
+function sessSet($kind, $name, $row = null) {
+    $exp = time() + 43200; $nm = b64u($name);
+    @setcookie(SESS, $kind . '.' . $exp . '.' . $nm . '.' . sessSig($kind, $exp, $nm, $row), ['expires' => $exp, 'path' => sessPath(), 'httponly' => true, 'samesite' => 'Strict', 'secure' => !empty($_SERVER['HTTPS'])]);
+}
+function sessClear() { @setcookie(SESS, '', ['expires' => 1, 'path' => sessPath(), 'httponly' => true, 'samesite' => 'Strict']); }
+// Controleert gebruikersnaam + wachtwoord (alleen bij het inloggen): [naam, rol, id, kind, rij] of null. Het config-wachtwoord werkt met elke gebruikersnaam.
+function checkCreds($u, $pw) {
+    if ($pw === '') return null;
+    $r = $u !== '' ? q("select * from users where username=?", [$u])->fetch(PDO::FETCH_ASSOC) : false;
+    if ($r) { // bestaande gebruikersnaam: alleen het wachtwoord van dat account telt (het algemene wachtwoord werkt hier niet)
+        if ($r['active'] && password_verify($pw, (string)$r['hash'])) {
+            try { // oude hash met hogere kosten (PHP 8.4: 12) vervangen door kosten 10
+                if (password_needs_rehash((string)$r['hash'], PASSWORD_BCRYPT, ['cost' => 10])) { $r['hash'] = password_hash($pw, PASSWORD_BCRYPT, ['cost' => 10]); q("update users set hash=? where id=?", [$r['hash'], $r['id']]); }
+                q("update users set last_login=? where id=?", [time(), $r['id']]);
+            } catch (Exception $e) {}
+            return [$r['username'], $r['role'], (int)$r['id'], (string)$r['id'], $r];
+        }
+        return null;
+    }
+    if (ADMIN_PASS !== '' && hash_equals(ADMIN_PASS, $pw)) return [$u !== '' ? $u : 'beheer (config)', 'admin', 0, 'a', null];
+    if (PICKUP_PASS !== '' && hash_equals(PICKUP_PASS, $pw)) return [$u !== '' ? $u : 'afhalen (config)', 'pickup', 0, 'p', null];
+    return null;
+}
+// Blokkade na foute pogingen: per gebruikersnaam (veel mensen delen één IP-adres). Alle onbekende of lege namen delen één emmer ("*"),
+// zodat het algemene wachtwoord niet met steeds een andere naam te raden is.
+const LOCK_AFTER = 5, LOCK_SECS = 900;
+function lockKey($u) { return q("select 1 from users where username=?", [$u])->fetchColumn() ? mb_strtolower($u) : '*'; }
+function lockLeft($k) { $f = q("select until from loginfail where k=?", [$k])->fetch(PDO::FETCH_ASSOC); return $f ? max(0, (int)$f['until'] - time()) : 0; }
+function auditAs($user, $role, $action, $detail = '') { q("insert into audit(ts,user,role,action,detail) values(?,?,?,?,?)", [time(), $user, $role, $action, mb_substr($detail, 0, 300)]); }
+function whoAmI() { // [naam, rol, id] uit het sessie-cookie, of null
+    $c = explode('.', (string)($_COOKIE[SESS] ?? ''));
+    if (count($c) !== 4 || !ctype_digit($c[1]) || (int)$c[1] <= time()) return null;
+    [$kind, $exp, $nm, $sig] = $c; $name = b64d($nm); $row = null;
+    if (ctype_digit($kind)) { $row = q("select * from users where id=? and active=1", [(int)$kind])->fetch(PDO::FETCH_ASSOC); if (!$row) return null; $who = [$row['username'], $row['role'], (int)$row['id']]; }
+    elseif ($kind === 'a' && ADMIN_PASS !== '') $who = [$name, 'admin', 0];
+    elseif ($kind === 'p' && PICKUP_PASS !== '') $who = [$name, 'pickup', 0];
+    else return null;
+    if (!hash_equals(sessSig($kind, $exp, $nm, $row), $sig)) return null;
+    if ((int)$exp - time() < 21600) sessSet($kind, $who[0], $row); // verlengen als de helft voorbij is
+    return $who;
+}
+function login($roles) { // stopt met 401 (niet ingelogd) of 403 (geen rechten); alleen JSON, nooit een browser-prompt
+    global $ME;
+    $w = whoAmI();
+    if (!$w) out(['err' => 'Inloggen vereist'], 401);
+    $ME = $w;
+    if (!in_array($w[1], $roles, true)) out(['err' => 'Geen toegang met dit account (' . $w[0] . ').'], 403);
+}
+function pageGate($roles) { // beveiligde pagina: zonder (voldoende) sessie volgt de inlogpagina
+    global $ME;
+    $w = whoAmI();
+    if ($w && in_array($w[1], $roles, true)) { $ME = $w; return; }
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); readfile(__DIR__ . '/login.html'); exit;
+}
+function auth($roles = ['admin', 'staff', 'readonly']) { login($roles); }
+function authAdmin() { login(['admin']); }
+// Logboek: wie deed wat (alleen geslaagde wijzigingen), de laatste 5000 regels blijven bewaard
+function audit($action, $detail = '') {
+    global $ME; if (!$ME) return;
+    q("insert into audit(ts,user,role,action,detail) values(?,?,?,?,?)", [time(), $ME[0], $ME[1], $action, mb_substr($detail, 0, 300)]);
+    q("delete from audit where id <= (select max(id) from audit) - 5000");
+}
+function mollie($path, $body = null) {
+    $c = curl_init('https://api.mollie.com/v2/' . $path);
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 20,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . MOLLIE_KEY, 'Content-Type: application/json']]);
+    if ($body) { curl_setopt($c, CURLOPT_POST, 1); curl_setopt($c, CURLOPT_POSTFIELDS, json_encode($body)); }
+    return json_decode(curl_exec($c), true);
+}
+
+// Prijs op basis van aantallen: per groep wordt de goedkoopste combinatie van staffels + losse stuks gekozen.
+function price($s, $qty) {
+    $groups = []; $lines = []; $single = 0; $gd = [];
+    // Staffels van een groep gelden voor alle producten in die groep, ook als alleen een ander product is besteld
+    foreach ($s['products'] as $p) {
+        $g = $p['group'] ?: $p['id'];
+        foreach (($p['deals'] ?? []) as $d) if (!isset($gd[$g][(int)$d['qty']])) $gd[$g][(int)$d['qty']] = (int)$d['price'];
+    }
+    foreach ($s['products'] as $p) {
+        $n = (int)($qty[$p['id']] ?? 0);
+        if ($n < 1 || $n > 999) continue;
+        $lines[] = ['id' => $p['id'], 'name' => $p['name'], 'qty' => $n, 'price' => $p['price']];
+        $single += $n * $p['price'];
+        $g = $p['group'] ?: $p['id'];
+        for ($i = 0; $i < $n; $i++) $groups[$g]['pieces'][] = $p['price'];
+    }
+    $total = 0;
+    foreach ($groups as $gk => $g) {
+        $pc = $g['pieces']; rsort($pc); $n = count($pc); $D = [0 => 0];
+        for ($k = 1; $k <= $n; $k++) foreach (($gd[$gk] ?? []) as $dq => $dp)
+            if ($dq > 0 && $k >= $dq && isset($D[$k - $dq])) { $c = $D[$k - $dq] + $dp; if (!isset($D[$k]) || $c < $D[$k]) $D[$k] = $c; }
+        $best = null;
+        foreach ($D as $k => $c) { $c += array_sum(array_slice($pc, $k)); if ($best === null || $c < $best) $best = $c; }
+        $total += $best;
+    }
+    return ['lines' => $lines, 'total' => $total, 'discount' => $single - $total];
+}
+function vatOf($total, $rate) { return (int)round($total * $rate / (100 + $rate)); }
+function company() { return ['name' => COMPANY_NAME, 'kvk' => COMPANY_KVK, 'btw' => COMPANY_BTW]; }
+function view($r) {
+    $rate = ($r['vat'] === null || $r['vat'] === '') ? (int)VAT_RATE : (int)$r['vat'];
+    $t = (int)$r['total']; $v = vatOf($t, $rate);
+    return ['token' => $r['token'], 'id' => (int)$r['id'], 'name' => $r['name'], 'email' => $r['email'], 'date' => $r['date'], 'slot' => $r['slot'],
+        'lines' => json_decode($r['items'], true), 'discount' => (int)$r['discount'], 'adjust' => (int)($r['adjust'] ?? 0), 'total' => $t,
+        'note' => (string)($r['note'] ?? ''), 'perbag' => json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass, 'due' => dueOf($r), 'credit' => creditOf($r), 'vatRate' => $rate, 'vat' => $v, 'excl' => $t - $v, 'created' => (int)$r['created'], 'status' => $r['status'], 'biz' => json_decode((string)($r['biz'] ?? ''), true) ?: null];
+}
+// QR-code als PNG (zonder GD): matrix uit qrcode.php (MIT, Kazuhiko Arase), PNG zelf opgebouwd
+function qrPng($text) {
+    if (!is_file(__DIR__ . '/lib/qrcode.php')) throw new Exception('qrcode.php ontbreekt');
+    require_once __DIR__ . '/lib/qrcode.php';
+    $qr = QRCode::getMinimumQRCode($text, QR_ERROR_CORRECT_LEVEL_M);
+    $n = $qr->getModuleCount(); $scale = 6; $margin = 4;
+    $size = ($n + 2 * $margin) * $scale; $rb = intdiv($size + 7, 8); $raw = '';
+    for ($y = 0; $y < $size; $y++) {
+        $row = str_repeat("\xFF", $rb); $my = intdiv($y, $scale) - $margin;
+        if ($my >= 0 && $my < $n) {
+            for ($x = 0; $x < $size; $x++) {
+                $mx = intdiv($x, $scale) - $margin;
+                if ($mx >= 0 && $mx < $n && $qr->isDark($my, $mx)) $row[$x >> 3] = chr(ord($row[$x >> 3]) & ~(0x80 >> ($x & 7)));
+            }
+        }
+        $raw .= "\0" . $row;
+    }
+    $ch = function ($t, $d) { return pack('N', strlen($d)) . $t . $d . pack('N', crc32($t . $d)); };
+    return "\x89PNG\r\n\x1a\n" . $ch('IHDR', pack('NNCCCCC', $size, $size, 1, 0, 0, 0, 0)) . $ch('IDAT', gzcompress($raw, 9)) . $ch('IEND', '');
+}
+// HTML-blok + PNG voor in een e-mail (leeg als het maken mislukt; de mail gaat dan gewoon zonder QR)
+function qrCid($token, $cid) {
+    try { $png = qrPng(BASE_URL . '/?o=' . $token); } catch (Throwable $e) { return ['', null]; }
+    return [tpl('mail/qr-blok', ['cid' => $cid]), $png];
+}
+// Verstuurt een HTML-mail, optioneel met ingesloten afbeeldingen (cid => png-bytes)
+function sendMail($to, $subject, $html, $imgs = []) {
+    $h = "From: " . MAIL_FROM . "\r\nReply-To: " . MAIL_FROM . "\r\nMIME-Version: 1.0\r\n";
+    $subject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    if (!$imgs) return (bool)@mail($to, $subject, $html, $h . "Content-Type: text/html; charset=UTF-8\r\n");
+    $b = 'b' . bin2hex(random_bytes(8));
+    $body = "--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html));
+    foreach ($imgs as $cid => $png)
+        $body .= "--$b\r\nContent-Type: image/png; name=\"$cid.png\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nContent-Disposition: inline; filename=\"$cid.png\"\r\n\r\n" . chunk_split(base64_encode($png));
+    return (bool)@mail($to, $subject, $body . "--$b--\r\n", $h . "Content-Type: multipart/related; boundary=\"$b\"\r\n");
+}
+
+// ---- Sjablonen met {{plaatshouders}}: templates/mail/ = e-mails, templates/site/ = pagina's van de website (privacyverklaring, factuur, gesloten- en seizoenpagina) ----
+// Eerste regel van een mailsjabloon: "Onderwerp: ..." gevolgd door een lege regel en daarna de HTML.
+function tpl($name, $vars = []) {
+    $f = __DIR__ . '/templates/' . $name . '.html';
+    if (!is_file($f)) return '';
+    return preg_replace_callback('/\{\{(\w+)\}\}/', function ($m) use ($vars) { return (string)($vars[$m[1]] ?? ''); }, rtrim(file_get_contents($f), "\r\n"));
+}
+// Gezamenlijke afsluiting van de mails die niet uit een sjabloon komen (zelfde als in de sjablonen)
+function mailEnd() { return '<p>Met vriendelijke groet,<br>Team Arnolds fun &amp; foods</p>'; }
+function tplMail($name, $vars) { // geeft [onderwerp, html]
+    $t = tpl($name, $vars);
+    if (preg_match('/^Onderwerp:[ \t]*(.*?)\r?\n\r?\n?(.*)$/s', $t, $m)) return [trim($m[1]), $m[2]];
+    return ['', $t];
+}
+// Waarden voor sjabloon bon.html (alles wat HTML kan bevatten wordt hier al ge-escaped)
+function receiptVars($r, $v, $qrHtml, $paidNow) {
+    $regels = ''; $kort = '';
+    foreach ($v['lines'] as $l) $regels .= tpl('mail/bon-regel', ['aantal' => (int)$l['qty'], 'naam' => h($l['name']), 'bedrag' => eur($l['qty'] * $l['price'])]);
+    if ($v['discount']) $kort .= tpl('mail/bon-korting', ['omschrijving' => 'Staffelkorting', 'bedrag' => eur($v['discount'])]);
+    if ($v['adjust']) $kort .= tpl('mail/bon-korting', ['omschrijving' => 'Korting', 'bedrag' => eur($v['adjust'])]);
+    // Bewust geen bedrijfsadres op de bon: het afhaaladres (Nijmegen) is het enige adres dat de klant nodig heeft
+    $co = '<b>' . h(COMPANY_NAME) . '</b>' . ((COMPANY_KVK || COMPANY_BTW) ? '<br>' : '') . (COMPANY_KVK ? 'KvK ' . h(COMPANY_KVK) : '') . (COMPANY_KVK && COMPANY_BTW ? ' · ' : '') . (COMPANY_BTW ? 'BTW-nr ' . h(COMPANY_BTW) : '');
+    $link = h(BASE_URL . '/?o=' . $r['token']);
+    $dd = payDeadlineDate($r); $pp = payAtPick($r);
+    $when = !$pp && date('Y-m-d') <= $dd ? ' uiterlijk <b>' . nl($dd) . '</b>' : '';
+    $betaling = $r['status'] === 'paid' ? ((int)$v['total'] === 0 ? 'Er is niets te betalen.' : tpl('mail/betaling-betaald') . ($v['credit'] > 0 ? '<br>U krijgt nog <b>' . eur($v['credit']) . '</b> van ons terug (bij het afhalen).' : ''))
+        : tpl('mail/betaling-open', ['totaal' => eur($v['due']), 'uiterlijk' => $when, 'waar' => $pp ? 'bij het afhalen' : 'bij de kraam',
+            'letop' => $pp ? '' : '<br><b>Let op:</b> de bestelling moet' . $when . ' betaald zijn.', 'online' => MOLLIE_KEY !== '' ? tpl('mail/betaling-online', ['link' => $link]) : '']);
+    return ['onderwerp' => $paidNow ? 'Betaling ontvangen - bon' : 'Bevestiging en bon', 'nr' => $v['id'], 'naam' => h($r['name']),
+        'betaald_melding' => $paidNow ? tpl('mail/betaling-ontvangen') : '', 'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])),
+        'bedrijf' => $co, 'datum' => date('d-m-Y H:i', $v['created']), 'regels' => $regels, 'kortingen' => $kort, 'totaal' => eur($v['total']),
+        'btw_percentage' => $v['vatRate'], 'excl' => eur($v['excl']), 'btw' => eur($v['vat']), 'betaling' => $betaling, 'qr' => $qrHtml, 'link' => $link,
+        'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'factuur' => !empty($r['biz']) ? tpl('mail/bon-factuur', ['link' => h(BASE_URL . '/api/invoice/' . $r['token'])]) : ''];
+}
+function receipt($id, $force = false, $paidNow = false) { // verstuurt de bevestiging precies één keer (of opnieuw met $force); $paidNow = betalingsbevestiging
+    $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
+    if (!$r || !$r['email'] || !in_array($r['status'], ['paid', 'unpaid'])) return false;
+    if ($force) q("update orders set mailed=1 where id=?", [$id]);
+    elseif (q("update orders set mailed=1 where id=? and mailed=0", [$id])->rowCount() !== 1) return false;
+    $qr = qrCid($r['token'], 'qr');
+    [$subject, $html] = tplMail('mail/bon', receiptVars($r, view($r), $qr[0], $paidNow));
+    if ($html === '') return false; // sjabloon ontbreekt
+    return sendMail($r['email'], $subject, $html, $qr[1] ? ['qr' => $qr[1]] : []);
+}
+// Mailt alle actieve bestellingen van één e-mailadres (voor als iemand zijn bevestiging kwijt is)
+function lookupMail($email) {
+    $rows = q("select * from orders where lower(email)=? and status in ('paid','unpaid') and created>=? order by date,slot,id", [$email, (int)(getS()['seasonStart'] ?? 0)])->fetchAll(PDO::FETCH_ASSOC); // alleen het huidige seizoen
+    if (!$rows) return;
+    $list = ''; $imgs = [];
+    foreach ($rows as $r) {
+        $v = view($r); $it = [];
+        $cid = 'qr' . $v['id']; $qr = qrCid($r['token'], $cid); if ($qr[1]) $imgs[$cid] = $qr[1];
+        foreach ($v['lines'] as $l) $it[] = (int)$l['qty'] . '× ' . h($l['name']);
+        $list .= tpl('mail/bestelling-item', ['nr' => $v['id'], 'naam' => h($r['name']), 'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])),
+            'producten' => implode(', ', $it), 'totaal' => eur($v['total']),
+            'status' => ($r['status'] === 'paid' ? 'betaald' : 'nog te betalen') . (!empty($r['done']) ? ' (afgehaald)' : ''),
+            'qr' => $qr[0], 'link' => h(BASE_URL . '/?o=' . $r['token'])]);
+    }
+    [$subject, $html] = tplMail('mail/bestellingen', ['bestellingen' => $list]);
+    if ($html !== '') sendMail($email, $subject, $html, $imgs);
+}
+// Controleert en berekent een bestelling (online of handmatig). Handmatig mag: afwijkende datum/tijd, extra korting, geen e-mail.
+function parseOrder($b, $manual) {
+    $s = getS();
+    $name = trim(mb_substr((string)($b['name'] ?? ''), 0, 80)); $phone = trim(mb_substr((string)($b['phone'] ?? ''), 0, 30));
+    $email = trim((string)($b['email'] ?? '')); $date = $b['date'] ?? ''; $slot = normSlot($b['slot'] ?? ''); $custom = false;
+    $linked = !$manual && !empty($b['_link']); // door de server gezet na controle van een geldige eenmalige link
+    if (!$name || (!$phone && !$manual)) return ['err' => $manual ? 'Vul een naam in.' : 'Vul naam en telefoonnummer in.']; // telefoon is alleen bij handmatige bestellingen optioneel
+    if (($email || !$manual) && !filter_var($email, FILTER_VALIDATE_EMAIL)) return ['err' => 'Vul een geldig e-mailadres in.'];
+    if ($manual || $linked) {
+        $cd = trim((string)($b['custom_date'] ?? '')); $ct = trim(mb_substr((string)($b['custom_time'] ?? ''), 0, 30));
+        if ($cd !== '') {
+            if (($cd = normDate($cd)) === null) return ['err' => 'Ongeldige datum. Gebruik dag-maand-jaar, bijvoorbeeld 30-12-2026.'];
+            $date = $cd; $custom = true;
+        }
+        if ($ct !== '') { $slot = normTime($ct); if ($slot === null) return ['err' => 'Ongeldige tijd. Gebruik bijvoorbeeld 12:00.']; $custom = true; }
+    }
+    if (!$custom && (!in_array($date, $s['dates'], true) || !in_array($slot, $s['slots'], true))) return ['err' => 'Kies een afhaaldag en tijdblok.'];
+    if (!$date || !$slot) return ['err' => 'Vul datum en tijd in.'];
+    if (!$manual && (!$linked || !empty($b['_closing'])) && date('Y-m-d H:i') > closingAt($date, $slot)) return ['err' => 'Bestellen is gesloten.'];
+    // Zakelijke bestelling: bedrijfsgegevens voor de factuur
+    $biz = '';
+    if (!empty($b['biz']) && is_array($b['biz'])) {
+        $c = function ($k, $n) use ($b) { return trim(preg_replace('/\s+/u', ' ', mb_substr((string)($b['biz'][$k] ?? ''), 0, $n))); };
+        $bz = ['company' => $c('company', 80), 'attn' => $c('attn', 80), 'street' => $c('street', 80), 'zip' => $c('zip', 12), 'city' => $c('city', 60),
+            'kvk' => $c('kvk', 20), 'btw' => strtoupper(str_replace(' ', '', $c('btw', 20))), 'ref' => $c('ref', 60)];
+        if (preg_match('/^(\d{4})\s?([A-Za-z]{2})$/', $bz['zip'], $zm)) $bz['zip'] = $zm[1] . ' ' . strtoupper($zm[2]); // 6604la → 6604 LA
+        if ($bz['company'] === '' || $bz['street'] === '' || $bz['zip'] === '' || $bz['city'] === '') return ['err' => 'Zakelijke bestelling: vul bedrijfsnaam en adres (straat, postcode en plaats) in.'];
+        $biz = json_encode($bz, JSON_UNESCAPED_UNICODE);
+    }
+    $pr = price($s, $b['items'] ?? []);
+    if (!$pr['lines']) return ['err' => 'Kies minstens één product.'];
+    $adj = $manual ? max(0, min((int)($b['adjust'] ?? 0), $pr['total'])) : ($linked ? linkDiscAmt($b['_ldt'] ?? '', $b['_ldv'] ?? 0, $pr['total']) : 0);
+    // Opmerking en aantal per zakje: alleen via de verborgen pagina /opmerking (de pagina stuurt ext mee)
+    $note = ''; $pb = [];
+    if ($manual || !empty($b['ext'])) { // handmatig (beheer) altijd; klanten alleen via het uitklapveld/ de pagina /opmerking
+        $viaPage = ($b['ext'] ?? '') === 'page'; // de pagina /opmerking staat altijd open, ongeacht de instelling
+        if ($manual || $viaPage || ($s['allowNote'] ?? true)) $note = trim(preg_replace('/\s+/u', ' ', mb_substr((string)($b['note'] ?? ''), 0, 500)));
+        if ($manual || $viaPage || ($s['allowPerbag'] ?? true)) foreach ($pr['lines'] as $l) { $n = (int)(is_array($b['perbag'] ?? null) ? ($b['perbag'][$l['id']] ?? 0) : 0); if ($n >= 1 && $n <= $l['qty']) $pb[$l['id']] = $n; }
+    }
+    return ['note' => $note, 'perbag' => $pb ? json_encode($pb) : '', 'name' => $name, 'phone' => $phone, 'email' => $email, 'date' => $date, 'slot' => $slot, 'custom' => $custom, 'biz' => $biz, 'lines' => $pr['lines'],
+        'discount' => $pr['discount'], 'adjust' => $adj, 'total' => max(0, $pr['total'] - $adj)];
+}
+function create($b, $manual, $method, $status, $source) {
+    global $db;
+    $o = parseOrder($b, $manual);
+    if (isset($o['err'])) return $o;
+    if ((int)$o['total'] < 1 && $status === 'unpaid') $status = 'paid'; // niets te betalen (bijv. door korting): altijd als betaald vastleggen
+    $s = getS();
+    $ovr = !$manual && !empty($b['override']) && ($s['allowOverride'] ?? true); // klant via de verborgen pagina /voorrang: limieten worden genegeerd
+    $force = ($manual && !empty($b['force'])) || $ovr;
+    if ($ovr) $source = 'voorrang';
+    $lcaps = false; $lfix = false;
+    if (!$manual && !empty($b['_link'])) { $source = 'link'; $lcaps = !empty($b['_caps']); $lfix = !empty($b['_fixed']); if (!$lcaps) $force = true; } // link: limieten alleen als dat bij de link is aangevinkt
+    $capMsg = $lfix ? 'Dit tijdblok is vol. Neem contact met ons op.' : 'Dit tijdblok is vol, kies een ander blok.';
+    $db->exec('begin immediate'); // capaciteitscheck + insert in één stap
+    if ((!$o['custom'] || $lcaps) && !$force && used($o['date'], $o['slot']) >= capOf($s, $o['date'], $o['slot'])) {
+        $db->exec('rollback'); return ['err' => $capMsg];
+    }
+    if ((!$o['custom'] || $lcaps) && !$force) { // productlimiet per tijdblok (bijv. max. aantal bollen)
+        $gl = groupLimits($s); $now = usedPieces($o['date'], $o['slot']); $gm = groupMap($s); $mine = [];
+        foreach ($o['lines'] as $l) { $g = $gm[$l['id']] ?? $l['id']; $mine[$g] = ($mine[$g] ?? 0) + (int)$l['qty']; }
+        foreach ($mine as $g => $n) if (isset($gl[$g]) && ($now[$g] ?? 0) + $n > $gl[$g]) {
+            $db->exec('rollback');
+            return ['err' => !$manual ? ($lfix ? 'Dit tijdblok is niet beschikbaar voor deze bestelling. Neem contact met ons op.' : 'Dit tijdblok is niet beschikbaar voor deze bestelling. Kies een ander tijdblok.') : 'Voor dit tijdblok zijn nog maar ' . max(0, $gl[$g] - ($now[$g] ?? 0)) . ' stuks ' . groupLabel($s, $g) . ' beschikbaar. Kies een ander tijdblok of bestel minder.'];
+        }
+    }
+    if (!$force && ($se = stockError($s, $o['lines'], $manual)) !== null) { $db->exec('rollback'); return ['err' => $se]; }
+    $token = bin2hex(random_bytes(12));
+    q("insert into orders(name,phone,email,date,slot,items,total,discount,adjust,vat,method,status,source,token,created,note,perbag,biz,paid_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [$o['name'], $o['phone'], $o['email'], $o['date'], $o['slot'], json_encode($o['lines']), $o['total'], $o['discount'], $o['adjust'], (int)VAT_RATE, $method, $status, $source, $token, time(), $o['note'], $o['perbag'], $o['biz'], $status === 'paid' ? time() : null]);
+    $id = (int)$db->lastInsertId();
+    $db->exec('commit');
+    invEnsure($id); // zakelijk en direct bevestigd (contant, handmatig of link): meteen een factuurnummer
+    return ['id' => $id, 'token' => $token, 'total' => $o['total']];
+}
+// Bestelling corrigeren (admin): herberekent met de huidige prijzen; capaciteit wordt niet gecontroleerd
+function updateOrder($id, $b) {
+    global $ME;
+    $o = parseOrder($b, true);
+    if (isset($o['err'])) return $o;
+    $cur = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
+    $old = $cur['status']; $req = (string)($b['status'] ?? ''); $new = (int)$o['total'];
+    // Is er al geld ontvangen en wijkt het nieuwe totaal daarvan af? Dan moet de beheerder kiezen hoe het verschil wordt verrekend.
+    $got = $old === 'paid' ? (($cur['paid_amt'] ?? null) !== null ? (int)$cur['paid_amt'] : (int)$cur['total']) : (($old === 'unpaid' && ($cur['paid_amt'] ?? null) !== null) ? (int)$cur['paid_amt'] : null);
+    // Zakelijke bestelling met al uitgegeven factuur en een inhoudelijke wijziging: oude factuur crediteren en een nieuwe maken
+    $reinv = false;
+    if (!empty($cur['biz']) && !empty($cur['invno'])) {
+        $sig = function ($lines, $disc, $adj, $tot, $biz) { return json_encode([array_map(function ($l) { return [$l['id'] ?? '', (int)$l['qty'], (int)$l['price'], (string)$l['name']]; }, $lines ?: []), (int)$disc, (int)$adj, (int)$tot, $biz ?: null]); };
+        $reinv = $sig(json_decode((string)$cur['items'], true), $cur['discount'], $cur['adjust'], $cur['total'], json_decode((string)$cur['biz'], true)) !== $sig($o['lines'], $o['discount'], $o['adjust'], $o['total'], is_string($o['biz']) ? json_decode($o['biz'], true) : $o['biz']);
+        if ($reinv && empty($b['reinvoice'])) return ['need' => 'invoice', 'invno' => $cur['invno']];
+    }
+    $set = null; $diff = 0; $how = '';
+    if ($got !== null && $new !== (int)$cur['total'] && ($req === '' || $req === $old)) { // totaal gewijzigd en status niet bewust aangepast; bij een gelijk totaal blijft een openstaand verschil gewoon staan
+        $diff = $new - $got;
+        if ($diff === 0) $set = ['paid', null];
+        else {
+            $how = (string)($b['settle'] ?? '');
+            $isAdmin = ($ME[1] ?? '') === 'admin'; $mi = null;
+            if ($diff < 0 && $isAdmin) { $mi = mollieInfo($cur); if (isset($mi['err']) || $mi['max'] < -$diff) $mi = null; }
+            if ($how === '') return ['need' => 'settle', 'paid' => $got, 'total' => $new, 'diff' => $diff, 'mollie' => (bool)$mi];
+            if ($diff > 0 && $how === 'cash') $set = ['paid', null];
+            elseif ($diff > 0 && $how === 'open') $set = ['unpaid', $got];
+            elseif ($diff < 0 && $how === 'cash') $set = ['paid', null];
+            elseif ($diff < 0 && $how === 'mollie') {
+                if (!$mi) return ['err' => 'Terugbetalen via Mollie kan niet (alleen beheerder, en niet meer dan er nog terug kan). Kies een andere manier.'];
+                $rf = mollieRefundDo($cur, -$diff, 'wijziging bestelling'); if (isset($rf['err'])) return ['err' => $rf['err']];
+                $set = ['paid', null];
+            } else return ['err' => 'Kies hoe het verschil wordt verrekend.'];
+        }
+    }
+    if (!$set && $new < 1 && $req !== 'cancelled') $b['status'] = 'paid'; // niets te betalen: altijd betaald
+    q("update orders set name=?,phone=?,email=?,date=?,slot=?,items=?,total=?,discount=?,adjust=?,note=?,perbag=?,biz=? where id=?",
+        [$o['name'], $o['phone'], $o['email'], $o['date'], $o['slot'], json_encode($o['lines']), $o['total'], $o['discount'], $o['adjust'], $o['note'], $o['perbag'], $o['biz'], $id]);
+    if ($set) {
+        q("update orders set status=?, paid_amt=? where id=? and status!='cancelled'", [$set[0], $set[1], $id]);
+        if ($set[0] === 'unpaid') q("update orders set paypick=1 where id=?", [$id]);
+        elseif (isset($b['paypick'])) q("update orders set paypick=? where id=?", [(int)!!$b['paypick'], $id]);
+        $inv = $reinv ? reinvoice($cur, $o) : null;
+        if (!empty($b['mailchange']) && ($diff !== 0 || $reinv)) changeMail($id, $how, $diff, $got, $inv);
+        return ['ok' => true];
+    }
+    if (isset($b['paypick'])) q("update orders set paypick=? where id=?", [(int)!!$b['paypick'], $id]);
+    if (in_array($b['status'] ?? '', ['paid', 'unpaid'])) { q("update orders set status=?, paid_amt=case when status=? then paid_amt else null end where id=? and status!='cancelled'", [$b['status'], $b['status'], $id]); q("update orders set paid_at=? where id=? and status='paid' and paid_at is null", [time(), $id]); }
+    if (($b['status'] ?? '') === 'paid' && $old === 'unpaid') receipt($id, true, true); // betalingsbevestiging per mail
+    $inv = $reinv ? reinvoice($cur, $o) : null;
+    invEnsure($id); // bestelling is zakelijk geworden of hersteld: nog geen nummer? dan nu
+    if ($reinv && !empty($b['mailchange'])) changeMail($id, '', 0, 0, $inv);
+    return ['ok' => true];
+}
+// Oude factuur crediteren en (bij een zakelijke bestelling) direct een nieuwe factuur laten maken; geeft [creditnummer, nieuw nummer]
+function reinvoice($cur, $o) {
+    $cn = invoiceVoid($cur); $nn = '';
+    if ($o['biz']) { $f = q("select * from orders where id=?", [$cur['id']])->fetch(PDO::FETCH_ASSOC); if ($f) $nn = invoiceNo($f)[0]; }
+    return [$cn, $nn];
+}
+// Mail naar de klant na een wijziging van een al (deels) betaalde bestelling: wat er veranderd is en wat nog moet worden betaald of teruggegeven
+function changeMail($id, $how, $diff, $got, $inv = null) {
+    $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
+    if (!$r || !filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) return false;
+    $v = view($r); $a = eur(abs($diff)); $rows = '';
+    foreach ($v['lines'] as $l) $rows .= '<tr><td>' . (int)$l['qty'] . ' &times; ' . h($l['name']) . '</td><td style="text-align:right">' . eur($l['qty'] * $l['price']) . '</td></tr>';
+    if ($v['discount']) $rows .= '<tr><td>Staffelkorting</td><td style="text-align:right">&minus;' . eur($v['discount']) . '</td></tr>';
+    if ($v['adjust']) $rows .= '<tr><td>Korting</td><td style="text-align:right">&minus;' . eur($v['adjust']) . '</td></tr>';
+    $rows .= '<tr><td><b>Totaal</b></td><td style="text-align:right"><b>' . eur($v['total']) . '</b></td></tr>';
+    $pay = '';
+    if ($diff === 0) $pay = '';
+    elseif ($diff > 0) $pay = $how === 'cash' ? 'Het totaal is <b>' . $a . '</b> hoger geworden. Dit verschil heeft u contant betaald; uw bestelling is volledig betaald.' : 'Het totaal is <b>' . $a . '</b> hoger geworden. U betaalt het resterende bedrag van <b>' . $a . '</b> contant bij het afhalen' . (MOLLIE_KEY !== '' ? ', of direct online via de bestelpagina hieronder' : '') . '.';
+    else $pay = $how === 'cash' ? 'Het totaal is <b>' . $a . '</b> lager geworden. Dit verschil heeft u contant terug gekregen.' : ($how === 'mollie' ? 'Het totaal is <b>' . $a . '</b> lager geworden. Wij hebben dit bedrag teruggestort; het staat meestal binnen enkele werkdagen op de rekening waarmee u heeft betaald.' : 'Het totaal is <b>' . $a . '</b> lager geworden. U krijgt dit bedrag van ons terug bij het afhalen.');
+    $ib = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'];
+    $fac = ($inv && ($inv[0] || $inv[1])) ? '<p>Omdat uw bestelling is gewijzigd, hebben wij uw factuur vervangen:' . ($inv[0] ? '<br>&bull; <a href="' . h($ib . '?no=' . urlencode($inv[0])) . '">Creditfactuur ' . h($inv[0]) . '</a> (vervangt de eerdere factuur)' : '') . ($inv[1] ? '<br>&bull; <a href="' . h($ib) . '">Nieuwe factuur ' . h($inv[1]) . '</a>' : '') . '</p>' : '';
+    $html = '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling #' . (int)$r['id'] . ' is gewijzigd.</p><table cellpadding="4" cellspacing="0" style="border-collapse:collapse">' . $rows . '</table>' . ($pay !== '' ? '<p>' . $pay . '</p>' : '') . $fac
+        . '<p><b>Afhalen:</b> ' . nl($r['date']) . ', ' . h(fslot($r['slot'])) . '<br>' . h(PICKUP_LOCATION) . '</p><p><a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">Bekijk uw bestelling en QR-code</a></p>' . mailEnd();
+    return sendMail($r['email'], 'Uw bestelling #' . (int)$r['id'] . ' is gewijzigd', $html);
+}
+// Alle betaalde Mollie-betalingen van een bestelling: de eerste (pay_id) plus eventuele aanvullende betalingen voor een bijbetaling
+function molPays($r) {
+    $ids = []; if (($r['method'] ?? '') === 'mollie' && (string)($r['pay_id'] ?? '') !== '') $ids[] = $r['pay_id'];
+    foreach (json_decode((string)($r['pay_extra'] ?? ''), true) ?: [] as $x) if (!in_array($x, $ids, true)) $ids[] = $x;
+    return $ids;
+}
+// Wat kan er nog via Mollie worden terugbetaald (alle betalingen samen)? ['max','paid','refunded','status','per'] of ['err','code']
+function mollieInfo($r) {
+    $ids = molPays($r);
+    if (MOLLIE_KEY === '' || !$ids) return ['err' => 'Alleen online betaalde bestellingen (via Mollie) kunnen hier worden terugbetaald. Contante betalingen geeft u zelf terug.', 'code' => 400];
+    $c = function ($a) { return (int)round(((float)($a['value'] ?? 0)) * 100); };
+    $paid = 0; $gone = 0; $max = 0; $per = []; $st = '';
+    foreach ($ids as $id) {
+        $p = mollie('payments/' . $id);
+        if (empty($p['id'])) return ['err' => 'Geen verbinding met Mollie of betaling niet gevonden. Probeer het zo nog eens.', 'code' => 502];
+        $a = $c($p['amount'] ?? []); $g = $c($p['amountRefunded'] ?? []);
+        $left = isset($p['amountRemaining']) ? $c($p['amountRemaining']) : $a - $g;
+        $ok = (($p['status'] ?? '') === 'paid' || $g > 0); $rem = $ok ? max(0, $left) : 0;
+        $paid += $a; $gone += $g; $max += $rem; $per[] = [$id, $rem]; $st = $st ?: ($p['status'] ?? '');
+    }
+    return ['max' => $max, 'paid' => $paid, 'refunded' => $gone, 'status' => $st, 'per' => $per];
+}
+// Vraagt Mollie om een (deel)terugbetaling, verdeeld over de betalingen (nieuwste eerst), en legt die vast; ['ok','status'] of ['err']
+function mollieRefundDo($r, $amt, $why = '') {
+    global $ME;
+    $mi = mollieInfo($r); if (isset($mi['err'])) return ['err' => $mi['err']];
+    if ($mi['max'] < $amt) return ['err' => 'Via Mollie kan nog maximaal ' . eur($mi['max']) . ' worden terugbetaald.'];
+    $why = trim(mb_substr((string)$why, 0, 100)); $left = $amt; $done = 0; $status = '';
+    foreach (array_reverse($mi['per']) as [$id, $rem]) {
+        if ($left < 1) break; $x = min($rem, $left); if ($x < 1) continue;
+        $rf = mollie('payments/' . $id . '/refunds', ['amount' => ['currency' => 'EUR', 'value' => number_format($x / 100, 2, '.', '')],
+            'description' => 'Terugbetaling bestelling #' . $r['id'] . ($why !== '' ? ' - ' . $why : '')]);
+        if (empty($rf['id'])) return ['err' => 'Mollie weigerde de terugbetaling: ' . ((string)($rf['detail'] ?? 'onbekende fout')) . '. ' . ($done > 0 ? 'Let op: ' . eur($done) . ' is al wel teruggestort; controleer het in Mollie.' : 'Er is niets terugbetaald.')];
+        q("insert into refunds(order_id,rid,amount,status,ts,user,reason) values(?,?,?,?,?,?,?)", [$r['id'], $rf['id'], $x, (string)($rf['status'] ?? ''), time(), $ME[0] ?? '', $why]);
+        q("update orders set refunded=coalesce(refunded,0)+? where id=?", [$x, $r['id']]);
+        $left -= $x; $done += $x; $status = $rf['status'] ?? '';
+    }
+    return ['ok' => true, 'status' => $status];
+}
+// Maakt een Mollie-betaling voor het bedrag van de bestelling en geeft de betaalpagina terug (of null)
+function startPayment($r) {
+    $top = ($r['paid_amt'] ?? null) !== null; // bijbetaling na een wijziging: alleen het restbedrag, als aparte betaling
+    $amt = $top ? dueOf($r) : (int)$r['total'];
+    if ($amt < 1) return null;
+    $p = mollie('payments', [
+        'amount' => ['currency' => 'EUR', 'value' => number_format($amt / 100, 2, '.', '')],
+        'description' => 'Oliebollen bestelling #' . $r['id'] . ($top ? ' (restbedrag)' : ''),
+        'redirectUrl' => BASE_URL . '/?o=' . $r['token'], 'webhookUrl' => BASE_URL . '/api/webhook']);
+    if (empty($p['_links']['checkout']['href'])) return null;
+    q($top ? "update orders set top_id=? where id=?" : "update orders set pay_id=? where id=?", [$p['id'], $r['id']]);
+    return $p['_links']['checkout']['href'];
+}
+// Bijbetaling afgehandeld? Verwerkt een betaalde aanvullende betaling (top_id) en rekent het ontvangen bedrag mee.
+function syncTop($r) {
+    if ((string)($r['top_id'] ?? '') === '') return ['failed'];
+    $p = mollie('payments/' . $r['top_id']); $st = $p['status'] ?? '';
+    if ($st === 'paid') {
+        if (q("update orders set top_id=null where id=? and top_id=?", [$r['id'], $r['top_id']])->rowCount() !== 1) return ['paid']; // al verwerkt (webhook en klantpagina tegelijk)
+        $amt = (int)round(((float)($p['amount']['value'] ?? 0)) * 100);
+        $cur = q("select * from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC);
+        $ex = json_decode((string)($cur['pay_extra'] ?? ''), true) ?: []; $ex[] = $p['id'];
+        $base = ($cur['paid_amt'] ?? null) !== null ? (int)$cur['paid_amt'] : ($cur['status'] === 'paid' ? (int)$cur['total'] : 0);
+        $got = $base + $amt; $tot = (int)$cur['total'];
+        if ($cur['status'] === 'cancelled') q("update orders set pay_extra=?, paid_amt=? where id=?", [json_encode($ex), $got, $r['id']]); // geannuleerd maar toch betaald: vastleggen zodat het terug te betalen is
+        else q("update orders set pay_extra=?, status=?, paid_amt=?, paid_at=coalesce(paid_at,?) where id=?", [json_encode($ex), $got < $tot ? 'unpaid' : 'paid', $got === $tot ? null : $got, time(), $r['id']]);
+        if ($cur['status'] !== 'cancelled' && $got >= $tot) receipt((int)$r['id'], true, true); // betalingsbevestiging met bon
+        return ['paid'];
+    }
+    if ($st === 'pending') return ['checking'];
+    return ['failed', $p['_links']['checkout']['href'] ?? null];
+}
+// Vraagt de betaalstatus aan Mollie en werkt de bestelling bij. Geeft paid | failed | checking terug.
+function syncPay($r) {
+    if (($r['paid_amt'] ?? null) !== null || (string)($r['top_id'] ?? '') !== '') return syncTop($r); // bijbetaling: de eerste betaling is al verwerkt
+    $p = mollie('payments/' . $r['pay_id']); $st = $p['status'] ?? '';
+    if ($st === 'paid') { // ook voor handmatige bestellingen ('unpaid') die later via de betaallink zijn betaald; die krijgen opnieuw een bon, nu als betaald
+        if (q("update orders set status='paid', paid_amt=null, method='mollie', paid_at=? where id=? and status in ('pending','unpaid')", [(!empty($p['paidAt']) && strtotime($p['paidAt'])) ? strtotime($p['paidAt']) : time(), $r['id']])->rowCount() === 1) { invEnsure((int)$r['id']); receipt($r['id'], $r['status'] === 'unpaid', $r['status'] === 'unpaid'); }
+        return ['paid'];
+    }
+    if ($st === 'pending') return ['checking'];
+    if (in_array($st, ['failed', 'canceled', 'expired'])) { q("update orders set status='expired' where id=? and status='pending'", [$r['id']]); return ['failed']; }
+    return ['failed', $p['_links']['checkout']['href'] ?? null]; // 'open': klant heeft niet afgerond
+}
+
+// ---- Afhaaltool (/pickup): eigen wachtwoord (PICKUP_PASS); het beheerwachtwoord werkt hier ook, andersom niet ----
+function authPickup() { login(['admin', 'staff', 'pickup']); }
+function pickupState($r) { // bestelling + voortgang van de gescande overzakken (zonder telefoon/e-mail)
+    $rows = q("select bag,total from pickup_scans where order_id=? order by bag", [$r['id']])->fetchAll(PDO::FETCH_ASSOC);
+    $tot = array_values(array_unique(array_map(function ($x) { return (int)$x['total']; }, $rows)));
+    return ['order' => ['token' => $r['token'], 'id' => (int)$r['id'], 'name' => $r['name'], 'company' => (string)(json_decode((string)($r['biz'] ?? ''), true)['company'] ?? ''), 'date' => $r['date'], 'slot' => $r['slot'],
+            'lines' => array_map(function ($l) { return ['id' => $l['id'] ?? null, 'name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode($r['items'], true) ?: []),
+            'note' => (string)($r['note'] ?? ''), 'perbag' => json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass,
+            'total' => (int)$r['total'], 'due' => dueOf($r), 'credit' => creditOf($r), 'status' => $r['status'], 'paypick' => (int)payAtPick($r), 'done' => (int)$r['done'], 'done_at' => (int)($r['done_at'] ?? 0), 'packed_at' => (int)($r['packed_at'] ?? 0)],
+        'bags' => ['total' => $tot ? max($tot) : null, 'scanned' => array_map(function ($x) { return (int)$x['bag']; }, $rows), 'mismatch' => count($tot) > 1]];
+}
+function ndigits($t) { // telefoonnummer vergelijkbaar maken (+31 / 0031 → 0)
+    $d = preg_replace('/\D/', '', (string)$t);
+    if (strpos($d, '0031') === 0) return '0' . substr($d, 4);
+    if (strpos($d, '31') === 0 && strlen($d) > 9) return '0' . substr($d, 2);
+    return $d;
+}
+
+$path = trim($_GET['path'] ?? '', '/');
+$m = $_SERVER['REQUEST_METHOD'];
+$body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: alleen geslaagde wijzigingen door een ingelogde gebruiker
+    global $ME; if (!$ME || $m === 'GET' || http_response_code() >= 400 || strpos($path, 'admin/users') === 0 || $path === 'admin/link/preview' || $path === 'admin/log') return; // voorbeeld/lezen is geen wijziging
+    $b = is_array($body) ? $body : []; $id = 0; $t = '';
+    if (preg_match('#^admin/order/(\d+)#', $path, $x)) $id = (int)$x[1];
+    elseif (!empty($b['token']) && preg_match('/^[0-9a-f]{24}$/', (string)$b['token'])) $id = (int)q("select id from orders where token=?", [$b['token']])->fetchColumn();
+    elseif (!empty($b['id'])) $id = (int)$b['id'];
+    $n = $id ? '#' . $id : '';
+    if ($path === 'admin/order' && $m === 'POST') $a = ['Bestelling handmatig ingevoerd', (string)($b['name'] ?? '')];
+    elseif (preg_match('#^admin/order/\d+/resend$#', $path)) $a = ['Bevestiging opnieuw gemaild ' . $n, ''];
+    elseif (preg_match('#^admin/order/\d+/refund$#', $path)) $a = [(($b['how'] ?? '') === 'cash' ? 'Contant terugbetaald en geannuleerd ' : 'Terugbetaald via Mollie ') . $n, (string)($b['reason'] ?? '')];
+    elseif (preg_match('#^admin/order/\d+$#', $path) && $m === 'PUT') $a = ['Bestelling gewijzigd ' . $n, (string)($b['name'] ?? '') . (!empty($b['settle']) ? ' (verschil: ' . $b['settle'] . ')' : '')];
+    elseif (preg_match('#^admin/order/\d+/settle$#', $path)) $a = ['Tegoed verrekend ' . $n, (string)($b['how'] ?? '')];
+    elseif (preg_match('#^admin/order/\d+/maildoc$#', $path)) $a = ['Factuur gemaild ' . $n, (string)($b['no'] ?? '')];
+    elseif (preg_match('#^admin/order/\d+$#', $path) && $m === 'PATCH') $a = isset($b['done']) ? [$b['done'] ? 'Bestelling afgehaald ' . $n : 'Afhalen ongedaan gemaakt ' . $n, ''] : ['Betaalstatus gewijzigd ' . $n, (string)($b['status'] ?? '') . (!empty($b['reason']) ? ': ' . mb_substr((string)$b['reason'], 0, 100) : '')];
+    elseif ($path === 'admin/settings') $a = ['Instellingen gewijzigd', ''];
+    elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
+    elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
+    elseif (strpos($path, 'admin/link') === 0) $a = [$m === 'DELETE' ? 'Bestel-link verwijderd' : (strpos($path, '/mail') ? 'Bestel-link gemaild' : 'Bestel-link aangemaakt'), (string)($b['label'] ?? '')];
+    elseif ($path === 'pickup/paid') $a = ['Contant betaald gezet ' . $n, ''];
+    elseif ($path === 'pickup/done') $a = ['Afgehaald ' . $n, ''];
+    elseif ($path === 'pickup/reset') $a = ['Overzakken gereset ' . $n, ''];
+    elseif ($path === 'prep/pack') $a = [(!array_key_exists('packed', $b) || $b['packed']) ? 'Ingepakt ' . $n : 'Inpakken ongedaan ' . $n, ''];
+    else return;
+    audit($a[0], $a[1]);
+});
+
+// Optie 'forceBase' (beheer): bezoek via een ander adres (www, tweede domein) gaat door naar BASE_URL. ?nobase=1 slaat dit over (noodgreep).
+function forceBaseRedirect($page) {
+    if (!(getS()['forceBase'] ?? false) || isset($_GET['nobase']) || BASE_URL === '') return;
+    $bh = strtolower((string)parse_url(BASE_URL, PHP_URL_HOST)); $bp = parse_url(BASE_URL, PHP_URL_PORT);
+    $hh = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if ($bh === '' || $hh === '' || $hh === $bh . ($bp ? ':' . $bp : '') || $hh === $bh) return;
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache');
+    header('Location: ' . rtrim(BASE_URL, '/') . ($page !== '' ? '/' . $page : '/'), true, 302); exit;
+}
+if ($path === 'privacy' && $m === 'GET') { // privacyverklaring (openbaar)
+    header('Content-Type: text/html; charset=utf-8');
+    echo tpl('site/privacy', ['favicons' => tpl('site/favicons'), 'bedrijf' => h(COMPANY_NAME), 'kvk' => COMPANY_KVK ? ' (KvK ' . h(COMPANY_KVK) . ')' : '', 'mail' => h(PRIVACY_EMAIL), 'css' => h(BASE_URL . '/assets/css/index.css'), 'terug' => h(BASE_URL . '/'), 'datum' => '23 december 2026']); exit;
+}
+if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: staat het uit in het beheer, dan tijdelijk (302, niet te cachen) door naar het gewone formulier
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache');
+    if (!(getS()['allowOverride'] ?? true)) {
+        $base = preg_replace('#/voorrang/?$#', '/', strtok($_SERVER['REQUEST_URI'] ?? '/voorrang', '?'));
+        header('Location: ' . $base, true, 302); exit;
+    }
+    header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/index.html'); exit;
+}
+if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpagina's: alleen met het juiste wachtwoord
+    $n = substr($path, 6);
+    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); else out(['err' => 'Niet gevonden'], 404);
+    header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
+}
+if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/prep.html'); exit; }
+if ($path === 'pickup-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/pickup.html'); exit; }
+if ($path === 'login' && $m === 'POST') {
+    $u = trim((string)($body['username'] ?? '')); $k = lockKey($u); $left = lockLeft($k);
+    $wait = function ($sec) { return 'Te veel foute pogingen. Probeer het over ' . max(1, (int)ceil($sec / 60)) . ' minuut/minuten opnieuw, of vraag een beheerder de blokkade op te heffen.'; };
+    if ($left > 0) { usleep(300000); out(['err' => $wait($left), 'locked' => true], 429); }
+    $w = checkCreds($u, (string)($body['password'] ?? ''));
+    if (!$w) {
+        $f = q("select n,ts from loginfail where k=?", [$k])->fetch(PDO::FETCH_ASSOC);
+        $n = ($f && (int)$f['ts'] > time() - LOCK_SECS ? (int)$f['n'] : 0) + 1; $until = $n >= LOCK_AFTER ? time() + LOCK_SECS : 0;
+        q("insert or replace into loginfail(k,n,ts,until) values(?,?,?,?)", [$k, $n, time(), $until]);
+        if ($until) { auditAs($k === '*' ? '(onbekende naam)' : $k, '-', 'Inloggen geblokkeerd', $n . ' foute pogingen, ' . (LOCK_SECS / 60) . ' minuten'); out(['err' => $wait(LOCK_SECS), 'locked' => true], 429); }
+        usleep(500000); out(['err' => 'Onjuiste gebruikersnaam of wachtwoord.' . ($n >= 3 ? ' Nog ' . (LOCK_AFTER - $n) . ' poging(en) voordat de blokkade ingaat.' : '')], 401);
+    }
+    q("delete from loginfail where k=?", [$k]);
+    sessSet($w[3], $w[0], $w[4]); out(['ok' => true, 'name' => $w[0], 'role' => $w[1]]);
+}
+if ($path === 'logout') { sessClear(); out(['ok' => true]); }
+if ($path === 'me') { $w = whoAmI(); out($w ? ['name' => $w[0], 'role' => $w[1], 'roleName' => ROLES[$w[1]] ?? ''] : ['name' => null]); }
+if ($path === 'admin-page') { pageGate(['admin', 'staff', 'readonly']); header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/admin.html'); exit; }
+// ---- Factuur voor zakelijke bestellingen: eigen nummer (JJJJ-NNNN) zodra de factuur voor het eerst wordt opgevraagd ----
+// Volgend factuurnummer (JJJJ-NNNN); alleen aanroepen binnen een lopende transactie
+function invSeqNext() {
+    $y = date('Y'); $seq = json_decode((string)q("select v from settings where k='invseq'")->fetchColumn(), true) ?: [];
+    $seq[$y] = (int)($seq[$y] ?? max(0, (int)INVOICE_START - 1)) + 1;
+    q("insert or replace into settings values('invseq',?)", [json_encode($seq)]);
+    return INVOICE_PREFIX . $y . '-' . str_pad((string)$seq[$y], 4, '0', STR_PAD_LEFT);
+}
+function invoiceNo($r) {
+    global $db;
+    if (!empty($r['invno'])) return [$r['invno'], (int)$r['invdate']];
+    $db->exec('begin immediate');
+    $c = q("select invno,invdate from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC);
+    if (!empty($c['invno'])) { $db->exec('commit'); return [$c['invno'], (int)$c['invdate']]; }
+    $no = invSeqNext(); $now = time();
+    q("update orders set invno=?,invdate=? where id=?", [$no, $now, $r['id']]);
+    $db->exec('commit');
+    return [$no, $now];
+}
+// Zakelijke bestelling die bevestigd is (betaald of nog te betalen): direct een factuurnummer geven, zodat de nummering gelijk loopt met de bestellingen
+function invEnsure($id) {
+    $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
+    if ($r && !empty($r['biz']) && empty($r['invno']) && in_array($r['status'], ['paid', 'unpaid'], true)) invoiceNo($r);
+}
+// Momentopname van een factuur zoals die was (regels, bedragen, gegevens van de klant)
+function invSnap($r) {
+    $v = view($r);
+    return ['lines' => $v['lines'], 'discount' => $v['discount'], 'adjust' => $v['adjust'], 'total' => $v['total'], 'vatRate' => $v['vatRate'], 'vat' => $v['vat'], 'excl' => $v['excl'], 'biz' => $v['biz'], 'date' => $r['date'], 'slot' => $r['slot'], 'orderId' => (int)$r['id']];
+}
+// Een al uitgegeven factuur laten vervallen: de oude factuur wordt vastgelegd en er komt een creditfactuur (eigen nummer). Geeft het nummer van de creditfactuur of null.
+function invoiceVoid($r) {
+    global $db;
+    if (empty($r['invno']) || empty($r['biz'])) return null;
+    $db->exec('begin immediate');
+    $c = q("select invno,invdate from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC);
+    if (empty($c['invno'])) { $db->exec('commit'); return null; }
+    $snap = json_encode(invSnap($r)); $cn = invSeqNext(); $now = time();
+    q("insert into invdocs(order_id,no,kind,ref,ts,data) values(?,?,?,?,?,?)", [$r['id'], $c['invno'], 'invoice', '', (int)$c['invdate'], $snap]);
+    q("insert into invdocs(order_id,no,kind,ref,ts,data) values(?,?,?,?,?,?)", [$r['id'], $cn, 'credit', $c['invno'], $now, $snap]);
+    q("update orders set invno=null, invdate=null where id=?", [$r['id']]);
+    $db->exec('commit');
+    return $cn;
+}
+function voidInvoiceOf($id) { $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC); return $r ? invoiceVoid($r) : null; }
+function invoicePage($token) {
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+    header("Content-Security-Policy: default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'; object-src 'none'"); // alleen deze afdrukbare pagina gebruikt een inline stijl en de knop Afdrukken
+    $r = q("select * from orders where token=?", [(string)$token])->fetch(PDO::FETCH_ASSOC);
+    $msg = function ($t) { echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:16px Arial,sans-serif;max-width:560px;margin:40px auto;padding:0 16px"><p>' . $t . '</p>'; exit; };
+    $docs = $r ? q("select * from invdocs where order_id=? order by id", [$r['id']])->fetchAll(PDO::FETCH_ASSOC) : [];
+    if (!$r || (empty($r['biz']) && !$docs)) { http_response_code(404); $msg('Er is geen factuur bij deze bestelling.'); }
+    if (!in_array($r['status'], ['paid', 'unpaid', 'cancelled'], true)) $msg('De factuur is beschikbaar zodra de bestelling is bevestigd.');
+    // Welk document? Standaard de actuele factuur; met ?no=NUMMER een eerdere factuur of creditfactuur
+    $want = (string)($_GET['no'] ?? ''); $D = null;
+    if ($want !== '' && $want !== (string)$r['invno']) { foreach ($docs as $d) if ($d['no'] === $want) $D = $d; if (!$D) { http_response_code(404); $msg('Dit document is niet gevonden.'); } }
+    elseif (empty($r['invno']) && $r['status'] === 'cancelled') { foreach (array_reverse($docs) as $d) if ($d['kind'] === 'credit') { $D = $d; break; } if (!$D) $msg('Deze bestelling is geannuleerd; er is geen factuur.'); }
+    $v = view($r);
+    if ($D) { $S = json_decode($D['data'], true); $kind = $D['kind']; $no = $D['no']; $ts = (int)$D['ts']; $live = false; }
+    else { $S = invSnap($r); [$no, $ts] = invoiceNo($r); $kind = 'invoice'; $live = true; }
+    $cred = $kind === 'credit'; $z = $S['biz'] ?: ['company' => '', 'attn' => '', 'street' => '', 'zip' => '', 'city' => '', 'kvk' => '', 'btw' => '', 'ref' => ''];
+    $m = function ($c) use ($cred) { return ($cred ? '-' : '') . eur($c); };
+    $titel = $cred ? 'Creditfactuur' : 'Factuur';
+    $regels = '';
+    foreach ($S['lines'] as $l) $regels .= tpl('site/factuur-regel', ['aantal' => (int)$l['qty'], 'naam' => h($l['name']), 'prijs' => $m($l['price']), 'bedrag' => $m($l['qty'] * $l['price'])]);
+    $kort = ''; $teken = $cred ? '+' : '−';
+    if ($S['discount']) $kort .= tpl('site/factuur-korting', ['omschrijving' => 'Staffelkorting', 'bedrag' => eur($S['discount']), 'teken' => $teken]);
+    if ($S['adjust']) $kort .= tpl('site/factuur-korting', ['omschrijving' => 'Korting', 'bedrag' => eur($S['adjust']), 'teken' => $teken]);
+    $verk = '<b>' . h(COMPANY_NAME) . '</b>' . (COMPANY_ADDRESS !== '' ? '<br>' . implode('<br>', array_map('h', preg_split('/\s*(?:\R|,\s+)\s*/u', trim(COMPANY_ADDRESS), -1, PREG_SPLIT_NO_EMPTY))) : '') . (COMPANY_KVK ? '<br>KvK ' . h(COMPANY_KVK) : '') . (COMPANY_BTW ? '<br>BTW-nr ' . h(COMPANY_BTW) : '');
+    $koper = '<b>' . h($z['company']) . '</b>' . ($z['attn'] !== '' ? '<br>t.a.v. ' . h($z['attn']) : '') . '<br>' . h($z['street']) . '<br>' . h($z['zip']) . ' ' . h($z['city'])
+        . ($z['kvk'] !== '' ? '<br>KvK ' . h($z['kvk']) : '') . ($z['btw'] !== '' ? '<br>BTW-nr ' . h($z['btw']) : '');
+    $dd = payDeadlineDate($r); $pp = payAtPick($r); $sred = false;
+    if ($live) {
+        if ($r['status'] === 'cancelled') { $stat = 'Deze bestelling is geannuleerd. Deze factuur is vervallen.'; $sred = true; }
+        elseif ($r['status'] === 'paid') $stat = (int)$v['total'] === 0 ? 'Er is niets te betalen.' : 'Reeds voldaan. Dank u wel.';
+        else $stat = 'Te betalen: ' . eur($v['due']) . ' ' . ($pp ? 'bij het afhalen' : 'contant bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . '.';
+    } elseif ($cred) $stat = 'Creditfactuur bij factuur ' . $D['ref'] . '. Hiermee vervalt die factuur.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : '');
+    else { $cn = q("select no from invdocs where order_id=? and kind='credit' and ref=?", [$r['id'], $no])->fetchColumn(); $stat = 'Deze factuur is gecrediteerd met creditfactuur ' . $cn . '.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : ''); }
+    $statHtml = $live && $r['status'] === 'unpaid' ? str_replace(eur($v['due']), '<b>' . eur($v['due']) . '</b>', h($stat)) . (MOLLIE_KEY !== '' && dueOf($r) > 0 ? '. Online betalen kan via <a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">de bestelpagina</a>.' : '') : ($sred ? '<b style="color:#a8161b">' . h($stat) . '</b>' : (($live && $r['status'] === 'paid' && (int)$v['total'] !== 0) ? '<b>Reeds voldaan.</b> Dank u wel.' : h($stat)));
+    if ($live && $r['status'] === 'unpaid') $statHtml = '<b>' . h('Te betalen: ' . eur($v['due'])) . '</b> ' . h($pp ? 'bij het afhalen' : 'contant bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . (MOLLIE_KEY !== '' && dueOf($r) > 0 ? '. Online betalen kan via <a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">de bestelpagina</a>' : '') . '.';
+    // Overzicht van alle documenten bij deze bestelling (alleen op de webpagina)
+    $base = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token']; $nav = '';
+    if ($docs) {
+        $nav = '<p class="np" style="font-size:13px">Documenten bij deze bestelling: ';
+        $items = [];
+        foreach ($docs as $d) $items[] = '<a href="' . h($base . '?html=1&no=' . urlencode($d['no'])) . '">' . ($d['kind'] === 'credit' ? 'Creditfactuur ' : 'Factuur ') . h($d['no']) . '</a>';
+        if (!empty($r['invno'])) $items[] = '<a href="' . h($base . '?html=1') . '">Factuur ' . h($r['invno']) . ' (actueel)</a>';
+        $nav .= implode(' &middot; ', $items) . '</p>';
+    }
+    // Standaard een echte PDF; met ?html=1 (of als de PDF-bibliotheek ontbreekt/faalt) de afdrukbare webpagina
+    if (!isset($_GET['html']) && is_file(__DIR__ . '/lib/fpdf/fpdf.php') && is_file(__DIR__ . '/lib/factuur-pdf.php')) {
+        try {
+            require_once __DIR__ . '/lib/factuur-pdf.php';
+            $png = null; if ($live && $r['status'] !== 'cancelled') { try { $png = qrPng(BASE_URL . '/?o=' . $r['token']); } catch (Throwable $e) {} }
+            $adr = COMPANY_ADDRESS !== '' ? preg_split('/\s*(?:\R|,\s+)\s*/u', trim(COMPANY_ADDRESS), -1, PREG_SPLIT_NO_EMPTY) : [];
+            $buyer = array_values(array_filter([$z['company'], $z['attn'] !== '' ? 't.a.v. ' . $z['attn'] : '', $z['street'], trim($z['zip'] . ' ' . $z['city']), $z['kvk'] !== '' ? 'KvK ' . $z['kvk'] : '', $z['btw'] !== '' ? 'BTW-nr ' . $z['btw'] : ''], 'strlen'));
+            $seller = array_merge([COMPANY_NAME], $adr, COMPANY_KVK ? ['KvK ' . COMPANY_KVK] : [], COMPANY_BTW ? ['BTW-nr ' . COMPANY_BTW] : []);
+            $disc = []; if ($S['discount']) $disc[] = ['Staffelkorting', eur($S['discount'])]; if ($S['adjust']) $disc[] = ['Korting', eur($S['adjust'])];
+            $pdf = invoicePdf(['title' => $titel, 'discSign' => $cred ? '+' : '-', 'no' => $no, 'date' => date('d-m-Y', $ts), 'orderId' => $S['orderId'], 'pickup' => nl($S['date']) . ', ' . fslot($S['slot']), 'ref' => $z['ref'],
+                'buyer' => $buyer, 'seller' => $seller, 'lines' => array_map(function ($l) use ($m) { return [(int)$l['qty'], $l['name'], $m($l['price']), $m($l['qty'] * $l['price'])]; }, $S['lines']),
+                'disc' => $disc, 'excl' => $m($S['excl']), 'vatRate' => $S['vatRate'], 'vat' => $m($S['vat']), 'total' => $m($S['total']), 'status' => $stat, 'statusRed' => $sred,
+                'qr' => $png, 'logo' => pdfLogo(), 'payUrl' => ($live && $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0) ? BASE_URL . '/?o=' . $r['token'] : '']);
+            header("Content-Security-Policy: frame-ancestors 'self'"); header('Content-Type: application/pdf'); $fn = trim(preg_replace('/[^A-Za-z0-9]+/', '-', str_replace('&', ' en ', (string)@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', COMPANY_NAME))), '-'); // bijv. Arnolds-Fun-en-Foods
+            header('Content-Disposition: inline; filename="' . $titel . '-' . ($fn !== '' ? $fn . '-' : '') . preg_replace('/[^A-Za-z0-9._-]/', '', $no) . '.pdf"'); header('Content-Length: ' . strlen($pdf));
+            echo $pdf; exit;
+        } catch (Throwable $e) { header('Content-Type: text/html; charset=utf-8'); header_remove('Content-Length'); } // val terug op de webpagina
+    }
+    $qrBlok = ''; // QR-code voor het afhalen (dezelfde code als op de bon), ingesloten in de pagina
+    if ($live && $r['status'] !== 'cancelled') { try { $qrBlok = tpl('site/factuur-qr', ['qr' => 'data:image/png;base64,' . base64_encode(qrPng(BASE_URL . '/?o=' . $r['token'])), 'afhaaldag' => nl($r['date']), 'tijdblok' => h($r['slot']), 'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION)]); } catch (Throwable $e) {} }
+    $logo = '';
+    if (INVOICE_LOGO !== '') $logo = '<img src="' . h(INVOICE_LOGO) . '" alt="' . h(COMPANY_NAME) . '" style="max-height:80px;max-width:240px">';
+    else // logo: zet logo.png (of .jpg, .jpeg, .webp, .svg) in dezelfde map als api.php
+    foreach (['png', 'jpg', 'jpeg', 'webp', 'svg'] as $ext) if (is_file(__DIR__ . '/logo.' . $ext)) { $logo = '<img src="' . h(rtrim(BASE_URL, '/') . '/logo.' . $ext) . '?v=' . filemtime(__DIR__ . '/logo.' . $ext) . '" alt="' . h(COMPANY_NAME) . '" style="max-height:80px;max-width:240px">'; break; }
+    echo tpl('site/factuur', ['favicons' => tpl('site/favicons'), 'titel' => $titel, 'docs' => $nav, 'factuurnummer' => h($no), 'factuurdatum' => date('d-m-Y', $ts), 'bestelnr' => $S['orderId'], 'afhaaldag' => nl($S['date']), 'tijdblok' => h(fslot($S['slot'])),
+        'qr' => $qrBlok, 'logo' => $logo, 'verkoper' => $verk, 'koper' => $koper, 'referentie' => $z['ref'] !== '' ? 'Uw referentie: <b>' . h($z['ref']) . '</b><br>' : '',
+        'regels' => $regels, 'kortingen' => $kort, 'excl' => $m($S['excl']), 'btw_percentage' => $S['vatRate'], 'btw' => $m($S['vat']), 'totaal' => $m($S['total']), 'betaalstatus' => $statHtml]);
+    exit;
+}
+if (strpos($path, 'invoice/') === 0 && $m === 'GET') invoicePage(substr($path, 8));
+if ($path === 'check' && $m === 'GET') { // eenmalige code voor de controle bij contant bestellen
+    header('Cache-Control: no-store');
+    $a = 'v1.' . time() . '.' . bin2hex(random_bytes(6));
+    out(['t' => $a . '.' . substr(hash_hmac('sha256', $a, authSecret()), 0, 24), 'bits' => max(8, min(20, (int)ORDER_CHECK_BITS)), 'wait' => 5]);
+}
+if ($path === 'config') {
+    $s = getS(); $u = []; $lim = [];
+    foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
+    $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
+    out($s + ['maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>']) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
+}
+if ($path === 'quote' && $m === 'POST') {
+    $r = price(getS(), $body['items'] ?? []); $adj = 0;
+    if (!empty($body['link']) && ($lk = linkRow($body['link'])) && !linkOrder($lk['token'])) $adj = linkDiscAmt($lk['dtype'] ?? '', $lk['dval'] ?? 0, $r['total']);
+    out(['total' => max(0, $r['total'] - $adj), 'discount' => $r['discount'], 'adjust' => $adj]);
+}
+if ($path === 'availability' && $m === 'POST') {
+    // Welke tijdblokken zijn geblokkeerd door een productlimiet, gegeven wat de klant nu in zijn bestelling heeft. Geeft nooit aantallen terug.
+    $s = getS(); $gl = groupLimits($s); $gm = groupMap($s); $mine = []; $blocked = [];
+    foreach (price($s, $body['items'] ?? [])['lines'] as $l) { $g = $gm[$l['id']] ?? $l['id']; $mine[$g] = ($mine[$g] ?? 0) + (int)$l['qty']; }
+    if ($gl) foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) {
+        $now = usedPieces($d, $t);
+        foreach ($gl as $g => $mx) if (($now[$g] ?? 0) >= $mx || ($now[$g] ?? 0) + ($mine[$g] ?? 0) > $mx) { $blocked[$d][$t] = true; break; }
+    }
+    out(['blocked' => (object)$blocked]);
+}
+if (preg_match('#^link/([0-9a-f]{20})$#', $path, $x) && $m === 'GET') { // gegevens van een eenmalige link
+    $lk = linkRow($x[1]);
+    if (!$lk) out(['err' => 'Deze link is niet geldig.'], 404);
+    if (linkOrder($lk['token'])) out(['err' => 'Deze link is al gebruikt.'], 410);
+    out(['ok' => true, 'choose' => !empty($lk['choose']), 'caps' => !empty($lk['caps']), 'dates' => json_decode((string)($lk['cdates'] ?? ''), true) ?: [], 'slots' => json_decode((string)($lk['cslots'] ?? ''), true) ?: [], 'date' => $lk['date'], 'slot' => $lk['slot'], 'label' => $lk['label'], 'email' => (string)($lk['email'] ?? ''), 'disc' => linkDiscText($lk['dtype'] ?? '', $lk['dval'] ?? 0), 'message' => (string)($lk['message'] ?? ''), 'cashmode' => linkCash($lk), 'closing' => !empty($lk['closing']), 'closed' => !empty($lk['closing']) && date('Y-m-d H:i') > closingAt((string)$lk['date'], (string)$lk['slot']), 'payBy' => payDeadlineDate(['date' => $lk['date'], 'slot' => $lk['slot']])]);
+}
+if ($path === 'order' && $m === 'POST') {
+    if ((getS()['seasonStopped'] ?? false) && empty($body['link']) && (empty($body['override']) || !(getS()['allowOverride'] ?? true))) out(['err' => 'Het seizoen is afgelopen. Bestellen is niet meer mogelijk.'], 400);
+    if ($e = orderCheck($body)) out(['err' => $e, 'retry' => strpos($e, 'controle is niet gelukt') !== false], 400); // onzichtbare controle: elke bestelling die een klant plaatst
+    unset($body['website'], $body['proof']);
+    unset($body['_link'], $body['_ldt'], $body['_ldv'], $body['_caps'], $body['_fixed'], $body['_closing']); $lk = null;
+    if (!empty($body['link'])) { // eenmalige link: datum/tijd liggen vast, geen limieten, beide betaalopties
+        $lk = linkRow($body['link']);
+        if (!$lk || linkOrder($lk['token'])) out(['err' => 'Deze link is niet meer geldig of al gebruikt.'], 400);
+        $body['_link'] = 1; $body['_ldt'] = $lk['dtype'] ?? ''; $body['_ldv'] = (int)($lk['dval'] ?? 0); $body['_caps'] = !empty($lk['caps']) ? 1 : 0; $body['_closing'] = !empty($lk['closing']) ? 1 : 0; unset($body['custom_date'], $body['custom_time']);
+        if (!empty($lk['choose'])) { // klant kiest zelf uit de toegestane dagen en tijdblokken (uit de instellingen)
+            $ad = json_decode((string)($lk['cdates'] ?? ''), true) ?: getS()['dates']; $as = json_decode((string)($lk['cslots'] ?? ''), true) ?: getS()['slots'];
+            $body['slot'] = normSlot($body['slot'] ?? ''); if (!in_array($body['date'] ?? '', $ad, true) || !in_array($body['slot'], $as, true)) out(['err' => 'Kies een afhaaldag en tijdblok.'], 400);
+        } else { $body['_fixed'] = 1; $body['custom_date'] = $lk['date']; $body['custom_time'] = $lk['slot']; $body['date'] = $lk['date']; $body['slot'] = $lk['slot']; }
+    }
+    $claim = function ($id) use ($lk) { // dubbel versturen: alleen de eerste bestelling houdt de link
+        if (!$lk) return true;
+        q("update orders set link=? where id=?", [$lk['token'], $id]);
+        if ((int)(linkOrder($lk['token'])['id'] ?? 0) === (int)$id) return true;
+        q("update orders set status='cancelled' where id=?", [$id]); return false;
+    };
+    $free = false; // 100% korting via de link: niets te betalen, dus geen Mollie en geen contantkeuze nodig
+    if ($lk) { $p0 = price(getS(), $body['items'] ?? []); if ($p0['lines'] && $p0['total'] - linkDiscAmt($lk['dtype'] ?? '', $lk['dval'] ?? 0, $p0['total']) < 1) { $free = true; $body['pay'] = 'cash'; } }
+    // De klant kiest: online betalen (Mollie) of contant bij de kraam (status 'unpaid' = nog te betalen, uiterlijk voor de deadline)
+    if (($body['pay'] ?? '') === 'cash') {
+        if (!$lk && (empty($body['override']) || !(getS()['allowOverride'] ?? true)) && !(getS()['allowCash'] ?? true)) out(['err' => 'Contant betalen is bij een bestelling vooraf niet mogelijk. Kies online betalen.'], 400);
+        if ($lk && !$free && linkCash($lk) === 'off') out(['err' => 'Bij deze link is alleen online betalen mogelijk.'], 400);
+        $r = create($body, false, 'cash', 'unpaid', 'online');
+        if (isset($r['err'])) out($r, 400);
+        if (ORDER_BOT_CHECK) q("insert into lookups values(?,?)", ['c:' . ($_SERVER['REMOTE_ADDR'] ?? ''), time()]);
+        if (!$claim($r['id'])) out(['err' => 'Deze link is al gebruikt.'], 400);
+        if ($lk && !$free && linkCash($lk) === 'pickup') q("update orders set paypick=1 where id=?", [$r['id']]);
+        if ($lk && (int)$r['total'] < 1) { q("update orders set status='paid', paid_at=coalesce(paid_at,?) where id=?", [time(), $r['id']]); invEnsure((int)$r['id']); } // 100% korting: niets te betalen
+        receipt((int)$r['id']); // bevestiging met bon en betaaldeadline per mail
+        out(['ok' => true, 'token' => $r['token']]);
+    }
+    if (MOLLIE_KEY === '') out(['err' => 'Online bestellen is nu niet mogelijk. Kom gerust langs bij de kraam.'], 503);
+    $r = create($body, false, 'mollie', 'pending', 'online');
+    if (isset($r['err'])) out($r, 400);
+    if (ORDER_BOT_CHECK) q("insert into lookups values(?,?)", ['c:' . ($_SERVER['REMOTE_ADDR'] ?? ''), time()]);
+    if (!$claim($r['id'])) out(['err' => 'Deze link is al gebruikt.'], 400);
+    if ($lk && (int)$r['total'] < 1) { q("update orders set status='paid', paid_at=coalesce(paid_at,?) where id=?", [time(), $r['id']]); invEnsure((int)$r['id']); receipt((int)$r['id']); out(['ok' => true, 'token' => $r['token']]); } // 100% korting: niets te betalen
+    $p = mollie('payments', [
+        'amount' => ['currency' => 'EUR', 'value' => number_format($r['total'] / 100, 2, '.', '')],
+        'description' => 'Oliebollen bestelling #' . $r['id'],
+        'redirectUrl' => BASE_URL . '/?o=' . $r['token'], 'webhookUrl' => BASE_URL . '/api/webhook']);
+    if (empty($p['_links']['checkout']['href'])) {
+        q("update orders set status='expired' where id=?", [$r['id']]);
+        out(['err' => 'Online betalen lukt nu niet, kies contant of probeer later.'], 502);
+    }
+    q("update orders set pay_id=? where id=?", [$p['id'], $r['id']]);
+    out(['ok' => true, 'token' => $r['token'], 'checkoutUrl' => $p['_links']['checkout']['href']]);
+}
+if (preg_match('#^pay/([0-9a-f]{24})$#', $path, $x) && $m === 'POST') { // klant betaalt een nog openstaande bestelling alsnog online
+    if (MOLLIE_KEY === '') out(['err' => 'Online betalen is nu niet mogelijk.'], 503);
+    $r = q("select * from orders where token=?", [$x[1]])->fetch(PDO::FETCH_ASSOC);
+    if (!$r || $r['status'] !== 'unpaid' || dueOf($r) < 1) out(['err' => 'Deze bestelling kan niet online betaald worden.'], 400);
+    $url = startPayment($r);
+    $url ? out(['ok' => true, 'checkoutUrl' => $url]) : out(['err' => 'Online betalen lukt nu niet. Probeer het later opnieuw of betaal bij de kraam.'], 502);
+}
+if ($path === 'lookup' && $m === 'POST') {
+    // Antwoord is altijd hetzelfde, zodat niemand kan nagaan welke e-mailadressen een bestelling hebben. Max 3 mails per adres/uur.
+    $email = strtolower(trim((string)($body['email'] ?? '')));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) out(['err' => 'Vul een geldig e-mailadres in.'], 400);
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    q("delete from lookups where ts<?", [time() - 3600]);
+    $ne = (int)q("select count(*) from lookups where k=?", ['e:' . $email])->fetchColumn();
+    $ni = (int)q("select count(*) from lookups where k=?", ['i:' . $ip])->fetchColumn();
+    q("insert into lookups values(?,?)", ['e:' . $email, time()]);
+    q("insert into lookups values(?,?)", ['i:' . $ip, time()]);
+    if ($ne < 3 && $ni < 10) lookupMail($email);
+    out(['ok' => true]);
+}
+if ($path === 'webhook' && $m === 'POST') {
+    $row = preg_match('/^tr_\w+$/', $body['id'] ?? '') ? q("select * from orders where pay_id=? or top_id=?", [$body['id'], $body['id']])->fetch(PDO::FETCH_ASSOC) : null;
+    if ($row) syncPay($row);
+    http_response_code(200); exit;
+}
+// Bestelling opvragen kan alleen met de geheime code (24 willekeurige tekens) uit de link/QR
+if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
+    $r = q("select * from orders where token=?", [$x[1]])->fetch(PDO::FETCH_ASSOC);
+    if (!$r) out(['state' => 'unknown'], 404);
+    if (($r['pay_id'] || $r['top_id']) && in_array($r['status'], ['pending', 'unpaid'])) {
+        [$res, $retry] = syncPay($r) + [1 => null];
+        if ($res === 'paid') { $r['status'] = 'paid'; $r['paid_at'] = q('select paid_at from orders where id=?', [$r['id']])->fetchColumn(); }
+        elseif ($r['status'] === 'pending') out(['state' => $res, 'retryUrl' => $retry]); // bij 'unpaid' blijft de bestelling gewoon open staan
+    }
+    if ($r['status'] === 'paid' || $r['status'] === 'unpaid')
+        out(['state' => $r['status'], 'order' => view($r), 'company' => company(), 'deadline' => payDeadlineDate($r), 'payAtPickup' => payAtPick($r),
+            'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0,
+            'done' => !empty($r['done']), 'doneAt' => (int)($r['done_at'] ?? 0), 'paidAt' => (int)($r['paid_at'] ?? 0)]);
+    out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
+}
+
+if (strpos($path, 'prep/') === 0 && $m === 'POST') { // voorbereiden: overzicht per tijdblok en inpakken
+    authPickup();
+    if ($path === 'prep/data') {
+        $s = getS();
+        $rows = q("select id,name,date,slot,items,status,done,packed_at,note,perbag,paypick from orders where status in ('paid','unpaid') order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$r) {
+            $r['id'] = (int)$r['id']; $r['done'] = (int)$r['done']; $r['paypick'] = (int)payAtPick($r); $r['packed_at'] = (int)($r['packed_at'] ?? 0);
+            $r['items'] = array_map(function ($l) { return ['id' => $l['id'] ?? null, 'name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode($r['items'], true) ?: []);
+            $r['note'] = (string)($r['note'] ?? ''); $r['perbag'] = json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass;
+        }
+        out(['orders' => $rows, 'slots' => array_values($s['slots']), 'products' => array_map(function ($p) { return ['id' => $p['id'], 'name' => $p['name']]; }, $s['products'])]);
+    }
+    if ($path === 'prep/pack') { // ingepakt markeren: met token (QR) of id (knop); packed=false maakt ongedaan
+        $tok = (string)($body['token'] ?? '');
+        $r = preg_match('/^[0-9a-f]{24}$/', $tok) ? q("select id,name,status,packed_at from orders where token=?", [$tok])->fetch(PDO::FETCH_ASSOC)
+            : (isset($body['id']) ? q("select id,name,status,packed_at from orders where id=?", [(int)$body['id']])->fetch(PDO::FETCH_ASSOC) : false);
+        if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
+        if (in_array($r['status'], ['cancelled', 'expired'], true)) out(['err' => 'Deze bestelling is geannuleerd of verlopen.'], 400);
+        $was = (int)($r['packed_at'] ?? 0);
+        $on = !array_key_exists('packed', $body) || !empty($body['packed']);
+        if ($on && !$was) { $t = time(); q("update orders set packed_at=? where id=?", [$t, $r['id']]); }
+        elseif (!$on) { $t = 0; q("update orders set packed_at=null where id=?", [$r['id']]); }
+        else $t = $was;
+        out(['ok' => true, 'id' => (int)$r['id'], 'name' => $r['name'], 'packed_at' => $t, 'already' => $on && $was > 0, 'was' => $was]);
+    }
+    out(['err' => 'Niet gevonden'], 404);
+}
+if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
+    authPickup();
+    if ($path === 'pickup/search') { // zoeken op naam, telefoonnummer of bestelnummer (alleen betaalde, openstaande en wachtende bestellingen)
+        $qs = trim((string)($body['q'] ?? '')); $res = [];
+        if (mb_strlen($qs) >= 2) {
+            $dg = ndigits($qs); $words = array_filter(preg_split('/\s+/', mb_strtolower(ltrim($qs, '#'))));
+            $rows = q("select id,name,phone,date,slot,status,done,token,biz from orders where status in ('paid','unpaid','pending') order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $o) {
+                $hit = (preg_match('/^#?\d+$/', $qs) && (string)$o['id'] === ltrim($qs, '#')) || (strlen($dg) >= 3 && strpos(ndigits($o['phone']), $dg) !== false);
+                if (!$hit && $words) { $hit = true; $bc = (string)(json_decode((string)($o['biz'] ?? ''), true)['company'] ?? ''); foreach ($words as $w) if (mb_strpos(mb_strtolower($o['name'] . ' ' . $bc), $w) === false) $hit = false; }
+                if ($hit) $res[] = ['token' => $o['token'], 'id' => (int)$o['id'], 'name' => $o['name'], 'company' => (string)(json_decode((string)($o['biz'] ?? ''), true)['company'] ?? ''), 'date' => $o['date'], 'slot' => $o['slot'], 'status' => $o['status'], 'done' => (int)$o['done']];
+                if (count($res) >= 8) break;
+            }
+        }
+        out(['results' => $res]);
+    }
+    $tok = (string)($body['token'] ?? '');
+    $r = preg_match('/^[0-9a-f]{24}$/', $tok) ? q("select * from orders where token=?", [$tok])->fetch(PDO::FETCH_ASSOC) : false;
+    if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
+    $fresh = function () use ($r) { return q("select * from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC); };
+    if ($path === 'pickup/order') out(pickupState($r));
+    if ($path === 'pickup/scan') { // een overzak-label scannen: nummer en totaal staan in de QR-code
+        $bag = (int)($body['bag'] ?? 0); $tt = (int)($body['total'] ?? 0);
+        if ($bag < 1 || $tt < 1 || $bag > $tt || $tt > 50) out(['err' => 'Dit label heeft geen geldig zaknummer. Exporteer de CSV opnieuw.'], 400);
+        $already = (bool)q("select 1 from pickup_scans where order_id=? and bag=?", [$r['id'], $bag])->fetchColumn();
+        q("insert or replace into pickup_scans(order_id,bag,total,ts) values(?,?,?,?)", [$r['id'], $bag, $tt, time()]);
+        out(pickupState($r) + ['already' => $already, 'bag' => $bag]);
+    }
+    if ($path === 'pickup/reset') { q("delete from pickup_scans where order_id=?", [$r['id']]); out(pickupState($r)); }
+    if ($path === 'pickup/paid') { // contant ontvangen aan de kraam
+        if ($r['status'] !== 'unpaid') out(['err' => 'Alleen een bestelling die nog te betalen is kan hier op betaald worden.'], 400);
+        q("update orders set status='paid', paid_amt=null, paid_at=coalesce(paid_at,?) where id=?", [time(), $r['id']]); invEnsure((int)$r['id']);
+        receipt((int)$r['id'], true, true); // betalingsbevestiging met bon als er een e-mailadres is
+        out(pickupState($fresh()));
+    }
+    if ($path === 'pickup/done') {
+        if ($r['status'] !== 'paid') out(['err' => 'Deze bestelling is nog niet betaald.'], 400);
+        q("update orders set done=1, done_at=? where id=?", [time(), $r['id']]); // tijdstip van meegeven vastleggen
+        q("delete from pickup_scans where order_id=?", [$r['id']]); // teller schoonmaken, zodat oude scans nooit blijven hangen
+        out(pickupState($fresh()));
+    }
+    out(['err' => 'Niet gevonden'], 404);
+}
+if (strpos($path, 'admin/') === 0) {
+    $adminOnly = preg_match('#^admin/(season|settings|link|users|log)#', $path) && !($path === 'admin/links' && $m === 'GET');
+    if ($adminOnly) authAdmin(); elseif ($m === 'GET') auth(); else auth(['admin', 'staff']); // alleen lezen mag alleen GET
+    if ($path === 'admin/me') out(['name' => $ME[0], 'role' => $ME[1], 'roleName' => ROLES[$ME[1]]]);
+    if ($path === 'admin/log' && $m === 'GET') out(q("select ts,user,role,action,detail from audit order by id desc limit 300")->fetchAll(PDO::FETCH_ASSOC));
+    if ($path === 'admin/users' || strpos($path, 'admin/users/') === 0) {
+        $uid = (int)substr($path, 12);
+        if ($path === 'admin/users' && $m === 'GET') { $l = q("select id,username,role,active,created,last_login from users order by username")->fetchAll(PDO::FETCH_ASSOC); foreach ($l as &$u) { $u['id'] = (int)$u['id']; $u['active'] = (int)$u['active']; $u['created'] = (int)$u['created']; $u['last_login'] = (int)$u['last_login']; } $lk = q("select k,n,until from loginfail where until>? order by k", [time()])->fetchAll(PDO::FETCH_ASSOC); out(['users' => $l, 'roles' => ROLES, 'me' => $ME[0], 'locks' => $lk]); }
+        if ($path === 'admin/users/unlock' && $m === 'POST') { $kk = (string)($body['key'] ?? ''); q("delete from loginfail where k=?", [$kk]); audit('Blokkade opgeheven', $kk === '*' ? 'algemeen wachtwoord / onbekende namen' : $kk); out(['ok' => true]); }
+        $pwOk = function ($pw) { return mb_strlen((string)$pw) >= 10; };
+        if ($path === 'admin/users' && $m === 'POST') {
+            $un = trim((string)($body['username'] ?? '')); $rl = (string)($body['role'] ?? '');
+            if (!preg_match('/^[A-Za-z0-9._-]{2,30}$/', $un)) out(['err' => 'Gebruikersnaam: 2 tot 30 tekens (letters, cijfers, punt, streepje, underscore), zonder spaties of dubbele punt.'], 400);
+            if (!isset(ROLES[$rl])) out(['err' => 'Kies een rol.'], 400);
+            if (!$pwOk($body['password'] ?? '')) out(['err' => 'Het wachtwoord moet minstens 10 tekens hebben.'], 400);
+            if (q("select 1 from users where username=?", [$un])->fetchColumn()) out(['err' => 'Deze gebruikersnaam bestaat al.'], 400);
+            q("insert into users(username,hash,role,active,created) values(?,?,?,1,?)", [$un, password_hash((string)$body['password'], PASSWORD_BCRYPT, ['cost' => 10]), $rl, time()]);
+            audit('Gebruiker aangemaakt', $un . ' (' . ROLES[$rl] . ')'); out(['ok' => true]);
+        }
+        $u = $uid ? q("select * from users where id=?", [$uid])->fetch(PDO::FETCH_ASSOC) : false;
+        if (!$u) out(['err' => 'Gebruiker niet gevonden.'], 404);
+        $self = $u['username'] === $ME[0] && $ME[2] === $uid;
+        if ($m === 'DELETE') {
+            if ($self) out(['err' => 'U kunt uzelf niet verwijderen.'], 400);
+            q("delete from users where id=?", [$uid]); audit('Gebruiker verwijderd', $u['username']); out(['ok' => true]);
+        }
+        if ($m === 'PATCH') {
+            if (isset($body['role'])) { if (!isset(ROLES[$body['role']])) out(['err' => 'Onbekende rol.'], 400); if ($self && $body['role'] !== 'admin') out(['err' => 'U kunt uw eigen beheerrechten niet intrekken.'], 400); q("update users set role=? where id=?", [$body['role'], $uid]); audit('Rol gewijzigd', $u['username'] . ' → ' . ROLES[$body['role']]); }
+            if (isset($body['active'])) { if ($self && !$body['active']) out(['err' => 'U kunt uzelf niet uitschakelen.'], 400); q("update users set active=? where id=?", [(int)!!$body['active'], $uid]); audit($body['active'] ? 'Gebruiker ingeschakeld' : 'Gebruiker uitgeschakeld', $u['username']); }
+            if (isset($body['password'])) { if (!$pwOk($body['password'])) out(['err' => 'Het wachtwoord moet minstens 10 tekens hebben.'], 400); q("update users set hash=? where id=?", [password_hash((string)$body['password'], PASSWORD_BCRYPT, ['cost' => 10]), $uid]); q("delete from loginfail where k=?", [mb_strtolower($u['username'])]); audit('Wachtwoord gewijzigd', $u['username']); }
+            out(['ok' => true]);
+        }
+        out(['err' => 'Niet gevonden'], 404);
+    }
+    if ($path === 'admin/season/stop' && $m === 'POST') { // seizoen stoppen of weer openen (alleen de melding op het formulier; de rest blijft werken)
+        $s = getS(); $s['seasonStopped'] = !empty($body['stopped']); q("insert or replace into settings values('s2',?)", [json_encode($s)]); out(['ok' => true, 'stopped' => $s['seasonStopped']]);
+    }
+    if ($path === 'admin/season/new' && $m === 'POST') { // nieuw seizoen: openstaande bestellingen annuleren, ongebruikte links verwijderen, voorraadtelling opnieuw; betaalde bestellingen en alle gegevens blijven bewaard
+        if (($body['confirm'] ?? '') !== 'NIEUW SEIZOEN') out(['err' => 'Typ NIEUW SEIZOEN om te bevestigen.'], 400);
+        $db->exec('begin immediate');
+        $vid = q("select id from orders where status in ('unpaid','pending') and invno is not null")->fetchAll(PDO::FETCH_COLUMN);
+        $c = q("update orders set status='cancelled', cancel_reason='Nieuw seizoen gestart' where status in ('unpaid','pending')")->rowCount();
+        $l = q("delete from links where token not in (select link from orders where link is not null and status in ('paid','unpaid','pending'))")->rowCount();
+        $s = getS(); $s['seasonStart'] = time(); q("insert or replace into settings values('s2',?)", [json_encode($s)]);
+        $db->exec('commit');
+        foreach ($vid as $oid) voidInvoiceOf((int)$oid); // facturen van vervallen bestellingen crediteren
+        out(['ok' => true, 'seasonStart' => $s['seasonStart'], 'cancelled' => $c, 'links' => $l]);
+    }
+    if ($path === 'admin/usage') { // productlimieten en verbruik per tijdblok (alleen voor de beheerder)
+        $s = getS(); $pu = [];
+        foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) $pu[$d][$t] = usedPieces($d, $t);
+        out(['plimit' => groupLimits($s), 'pused' => $pu, 'sold' => stockUsed($s), 'products' => $s['products']]); // volledige producten (incl. limieten) alleen voor de beheerder
+    }
+    if ($path === 'admin/invoices' && $m === 'GET') { // alle facturen en creditfacturen, ook van vorige seizoenen en ook de vervallen of vervangen facturen
+        $out = [];
+        foreach (q("select * from orders where invno is not null and invno<>''")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            if (empty($r['biz'])) continue;
+            $z = json_decode((string)$r['biz'], true) ?: [];
+            $out[] = ['no' => $r['invno'], 'kind' => 'invoice', 'live' => true, 'ts' => (int)$r['invdate'], 'order' => (int)$r['id'], 'token' => $r['token'], 'company' => (string)($z['company'] ?? ''), 'name' => (string)$r['name'], 'amount' => (int)view($r)['total'], 'status' => $r['status']];
+        }
+        foreach (q("select d.*, o.token, o.name as oname, o.status as ostatus from invdocs d join orders o on o.id=d.order_id order by d.id")->fetchAll(PDO::FETCH_ASSOC) as $d) {
+            $S = json_decode((string)$d['data'], true) ?: []; $cr = $d['kind'] === 'credit';
+            $out[] = ['no' => $d['no'], 'kind' => $d['kind'], 'live' => false, 'ref' => (string)$d['ref'], 'ts' => (int)$d['ts'], 'order' => (int)$d['order_id'], 'token' => $d['token'], 'company' => (string)(($S['biz']['company'] ?? '')), 'name' => (string)$d['oname'], 'amount' => ($cr ? -1 : 1) * (int)($S['total'] ?? 0), 'status' => $d['ostatus']];
+        }
+        usort($out, function ($a, $b) { return [$b['ts'], $b['no']] <=> [$a['ts'], $a['no']]; });
+        out($out);
+    }
+    if ($path === 'admin/orders') {
+        foreach (q("select id from orders where biz is not null and biz<>'' and (invno is null or invno='') and status in ('paid','unpaid') order by id")->fetchAll(PDO::FETCH_COLUMN) as $i) invEnsure((int)$i); // bestaande zakelijke bestellingen zonder nummer krijgen er alsnog een
+        // Standaard alleen het huidige seizoen (scheelt data); ?hist=1 haalt ook vorige seizoenen op; ?token=... haalt één bestelling op, uit elk seizoen
+        $tk = strtolower((string)($_GET['token'] ?? ''));
+        if (preg_match('/^[0-9a-f]{24}$/', $tk)) $rows = q("select * from orders where token=?", [$tk])->fetchAll(PDO::FETCH_ASSOC);
+        elseif (!empty($_GET['hist'])) $rows = q("select * from orders order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC);
+        else $rows = q("select * from orders where created>=? order by date,slot,id", [(int)(getS()['seasonStart'] ?? 0)])->fetchAll(PDO::FETCH_ASSOC);
+        $dm = []; foreach (q("select order_id,no,kind,ref,ts,data from invdocs order by id")->fetchAll(PDO::FETCH_ASSOC) as $d) $dm[(int)$d['order_id']][] = ['no' => $d['no'], 'kind' => $d['kind'], 'ref' => (string)$d['ref'], 'ts' => (int)$d['ts'], 'amount' => ($d['kind'] === 'credit' ? -1 : 1) * (int)((json_decode((string)$d['data'], true) ?: [])['total'] ?? 0)];
+        foreach ($rows as &$r) {
+            $r['docs'] = $dm[(int)$r['id']] ?? [];
+            $r['items'] = json_decode($r['items'], true);
+            $r['note'] = (string)($r['note'] ?? ''); $r['perbag'] = json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass; $r['biz'] = json_decode((string)($r['biz'] ?? ''), true) ?: null;
+            foreach (['id', 'total', 'done', 'done_at', 'packed_at', 'discount', 'adjust', 'paid_at', 'paypick', 'refunded'] as $k) $r[$k] = (int)($r[$k] ?? 0);
+            $r['due'] = dueOf($r); $r['credit'] = creditOf($r); $r['mol'] = count(molPays($r)) > 0;
+        }
+        out($rows);
+    }
+    if ($path === 'admin/order' && $m === 'POST') {
+        $paid = ($body['status'] ?? '') === 'paid';
+        $r = create($body, true, 'cash', $paid ? 'paid' : 'unpaid', 'manual');
+        if (isset($r['err'])) out($r, 400);
+        if (!empty($body['paypick']) && !$paid) q("update orders set paypick=1 where id=? and status='unpaid'", [$r['id']]); // geen betaaldeadline: betalen bij het afhalen
+        receipt($r['id']);
+        out(['ok' => true, 'id' => $r['id']]);
+    }
+    if ($path === 'admin/links' && $m === 'GET') { // eenmalige links met status
+        $rows = q("select * from links order by created desc limit 100")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$r) { $o = linkOrder($r['token']); $r['order'] = $o ? ['id' => (int)$o['id'], 'name' => $o['name'], 'status' => $o['status']] : null; $r['created'] = (int)$r['created']; }
+        out($rows);
+    }
+    if ($path === 'admin/link/preview' && $m === 'POST') { // de mail met een markering op de plek van het bericht, zodat het beheer het kader kan tonen
+        $d = trim((string)($body['date'] ?? '')); $t = normSlot(mb_substr((string)($body['slot'] ?? ''), 0, 40));
+        if (($d = normDate($d)) === null) $d = date('Y-m-d');
+        if ($t === '') $t = '[tijdblok]'; elseif (($t = normTime($t)) === null) $t = '[tijd]';
+        if (!empty($body['choose'])) { $d = ''; $t = ''; }
+        [$subject, $html] = linkMailParts(['date' => $d, 'slot' => $t, 'message' => '@@BERICHT@@', 'token' => 'xxxxxxxxxxxxxxxxxxxx', 'dtype' => (string)($body['dtype'] ?? ''), 'dval' => (int)($body['dval'] ?? 0), 'cashmode' => (string)($body['cashmode'] ?? ''), 'choose' => !empty($body['choose'])]);
+        $parts = explode('<p>@@BERICHT@@</p>', $html, 2);
+        out(['subject' => $subject, 'before' => $parts[0], 'after' => $parts[1] ?? '']);
+    }
+    if ($path === 'admin/link' && $m === 'POST') { // nieuwe eenmalige link met vaste datum en tijd(blok)
+        $choose = !empty($body['choose']); $cd = []; $cs = []; $s0 = getS();
+        if ($choose) { // klant kiest zelf: toegestane dagen en tijdblokken (leeg = alles uit de instellingen)
+            $cd = array_values(array_intersect($s0['dates'], (array)($body['cdates'] ?? [])));
+            $want = array_map('normSlot', (array)($body['cslots'] ?? [])); $cs = array_values(array_filter($s0['slots'], function ($t) use ($want) { return in_array(normSlot($t), $want, true); })); // tolerant voor 10.30 / 10:30
+            if (!$cd || !$cs) out(['err' => 'Kies minstens één dag en één tijdblok.'], 400);
+            $d = ''; $t = '';
+        } else {
+        $d = trim((string)($body['date'] ?? '')); $t = normSlot(mb_substr((string)($body['slot'] ?? ''), 0, 40));
+        if (($d = normDate($d)) === null) out(['err' => 'Vul een geldige datum in (dag-maand-jaar).'], 400);
+        if ($t === '') out(['err' => 'Kies een tijdblok of vul een tijd in.'], 400);
+        if (($t = normTime($t)) === null) out(['err' => 'Ongeldige tijd. Gebruik bijvoorbeeld 12:00.'], 400);
+        }
+        $tok = bin2hex(random_bytes(10));
+        $em = trim((string)($body['email'] ?? ''));
+        if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['err' => 'Ongeldig e-mailadres.'], 400);
+        $cmode = in_array($body['cashmode'] ?? '', ['pickup', 'off', 'default', 'deadline'], true) ? $body['cashmode'] : 'default';
+        $dt = in_array($body['dtype'] ?? '', ['pct', 'eur'], true) ? $body['dtype'] : ''; $dv = max(0, (int)($body['dval'] ?? 0)); if ($dt === 'pct') $dv = min(100, $dv); if ($dv < 1) { $dt = ''; $dv = 0; }
+        q("insert into links(token,date,slot,label,message,created,dtype,dval,cashmode,choose,caps,cdates,cslots,closing) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$tok, $d, $t, trim(mb_substr((string)($body['label'] ?? ''), 0, 60)), trim(mb_substr((string)($body['message'] ?? ''), 0, 1000)), time(), $dt, $dv, $cmode, $choose ? 1 : 0, !empty($body['caps']) ? 1 : 0, $cd ? json_encode($cd) : null, $cs ? json_encode($cs) : null, ($body['closing'] ?? 1) ? 1 : 0]);
+        $sent = $em !== '' ? mailLink(linkRow($tok), $em) : null;
+        out(['ok' => true, 'token' => $tok, 'mailed' => $sent]);
+    }
+    if (preg_match('#^admin/link/([0-9a-f]{20})/mail$#', $path, $x) && $m === 'POST') { // (opnieuw) mailen
+        $lk = linkRow($x[1]); $em = trim((string)($body['email'] ?? ''));
+        if (!$lk) out(['err' => 'Link niet gevonden.'], 404);
+        if (!filter_var($em, FILTER_VALIDATE_EMAIL)) out(['err' => 'Ongeldig e-mailadres.'], 400);
+        if (isset($body['message'])) { q("update links set message=? where token=?", [trim(mb_substr((string)$body['message'], 0, 1000)), $x[1]]); $lk = linkRow($x[1]); }
+        out(mailLink($lk, $em) ? ['ok' => true] : ['err' => 'Versturen mislukt.'], 200);
+    }
+    if (preg_match('#^admin/link/([0-9a-f]{20})$#', $path, $x) && $m === 'DELETE') { q("delete from links where token=?", [$x[1]]); out(['ok' => true]); }
+    // Een factuur of creditfactuur (als link) aan de klant mailen
+    if (preg_match('#^admin/order/(\d+)/maildoc$#', $path, $x) && $m === 'POST') {
+        $r = q("select * from orders where id=?", [$x[1]])->fetch(PDO::FETCH_ASSOC);
+        if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
+        $no = (string)($body['no'] ?? ''); $kind = '';
+        if ($no !== '' && $no === (string)$r['invno']) $kind = 'invoice';
+        else { $d = q("select kind from invdocs where order_id=? and no=?", [$r['id'], $no])->fetchColumn(); if ($d) $kind = $d; }
+        if ($kind === '') out(['err' => 'Dit document hoort niet bij deze bestelling.'], 404);
+        $em = trim((string)($body['email'] ?? '')) ?: (string)$r['email'];
+        if (!filter_var($em, FILTER_VALIDATE_EMAIL)) out(['err' => 'Er is geen geldig e-mailadres bekend voor deze klant.'], 400);
+        $lnk = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'] . '?no=' . urlencode($no);
+        if ($kind === 'credit') { $ref = (string)q("select ref from invdocs where order_id=? and no=?", [$r['id'], $no])->fetchColumn();
+            $sub = 'Creditfactuur ' . $no . ' bij bestelling #' . (int)$r['id'];
+            $txt = '<p>Voor uw bestelling #' . (int)$r['id'] . ' is een creditfactuur opgemaakt. Hiermee vervalt factuur ' . h($ref) . '.</p><p><a href="' . h($lnk) . '">Creditfactuur ' . h($no) . '</a></p>'; }
+        else { $sub = 'Factuur ' . $no . ' bij bestelling #' . (int)$r['id'];
+            $txt = '<p>Hierbij de factuur voor uw bestelling #' . (int)$r['id'] . '.</p><p><a href="' . h($lnk) . '">Factuur ' . h($no) . '</a></p>'; }
+        $ok = sendMail($em, $sub, '<p>Beste ' . h($r['name']) . ',</p>' . $txt . '<p>Heeft u vragen? Neem gerust contact met ons op.</p>' . mailEnd());
+        out($ok ? ['ok' => true, 'to' => $em] : ['err' => 'Versturen mislukt.'], $ok ? 200 : 500);
+    }
+    // Terugbetalen via Mollie: GET geeft wat er nog terug kan, POST betaalt alles terug en annuleert de bestelling
+    if (preg_match('#^admin/order/(\d+)/refund$#', $path, $x)) {
+        $r = q("select * from orders where id=?", [$x[1]])->fetch(PDO::FETCH_ASSOC);
+        if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
+        if ($m === 'POST' && ($body['how'] ?? '') === 'cash') { // contant teruggegeven aan de kraam: alleen vastleggen en annuleren
+            if (($ME[1] ?? '') === 'readonly') out(['err' => 'Geen rechten.'], 403);
+            if ($r['status'] !== 'paid') out(['err' => 'Alleen een betaalde bestelling kan zo worden terugbetaald en geannuleerd.'], 400);
+            $amt = ($r['paid_amt'] ?? null) !== null ? (int)$r['paid_amt'] : (int)$r['total'];
+            q("insert into refunds(order_id,rid,amount,status,ts,user,reason) values(?,?,?,?,?,?,?)", [$r['id'], 'contant', $amt, 'contant teruggegeven', time(), $ME[0] ?? '', trim(mb_substr((string)($body['reason'] ?? ''), 0, 100))]);
+            q("update orders set status='cancelled', paid_amt=null, refunded=coalesce(refunded,0)+?, cancel_reason=? where id=?", [$amt, trim(mb_substr((string)($body['reason'] ?? ''), 0, 200)) ?: null, $r['id']]); $cn = voidInvoiceOf((int)$r['id']);
+            if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) sendMail($r['email'], 'Bestelling #' . (int)$r['id'] . ' geannuleerd', '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling #' . (int)$r['id'] . ' is geannuleerd. U heeft <b>' . eur($amt) . '</b> contant terug gekregen.</p><p>Heeft u vragen? Kom gerust langs bij de kraam.</p>' . mailEnd());
+            out(['ok' => true, 'status' => 'contant', 'cancelled' => true, 'credit' => $cn]);
+        }
+        $mi = mollieInfo($r);
+        if (isset($mi['err'])) out(['err' => $mi['err']], $mi['code'] ?? 400);
+        if ($m === 'GET') out($mi + ['name' => $r['name'], 'list' => q("select amount,status,ts,user,reason from refunds where order_id=? order by id", [$r['id']])->fetchAll(PDO::FETCH_ASSOC)]);
+        if ($m === 'POST') {
+            if (($ME[1] ?? '') !== 'admin') out(['err' => 'Terugbetalen mag alleen een beheerder.'], 403);
+            if ($mi['max'] < 1) out(['err' => 'Er kan niets meer worden terugbetaald voor deze betaling.'], 400);
+            $rf = mollieRefundDo($r, $mi['max'], (string)($body['reason'] ?? ''));
+            if (isset($rf['err'])) out(['err' => $rf['err']], 400);
+            q("update orders set status='cancelled', paid_amt=null, cancel_reason=? where id=?", [trim(mb_substr((string)($body['reason'] ?? ''), 0, 200)) ?: null, $r['id']]); $cn = voidInvoiceOf((int)$r['id']);
+            if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) {
+                sendMail($r['email'], 'Terugbetaling bestelling #' . (int)$r['id'], '<p>Beste ' . h($r['name']) . ',</p><p>Wij hebben <b>' . eur($mi['max']) . '</b> teruggestort voor uw bestelling #' . (int)$r['id'] . '. Het bedrag staat meestal binnen enkele werkdagen weer op de rekening waarmee u heeft betaald; dit hangt af van uw bank.</p><p>Uw bestelling is daarbij geannuleerd.</p><p>Heeft u vragen? Kom gerust langs bij de kraam.</p>' . mailEnd());
+            }
+            out(['ok' => true, 'status' => $rf['status'] ?? '', 'refunded' => $mi['refunded'] + $mi['max'], 'left' => 0, 'cancelled' => true, 'credit' => $cn]);
+        }
+    }
+    // Verrekenen van een tegoed (klant krijgt nog geld terug na een wijziging): contant of een deel via Mollie
+    if (preg_match('#^admin/order/(\d+)/settle$#', $path, $x) && $m === 'POST') {
+        $r = q("select * from orders where id=?", [$x[1]])->fetch(PDO::FETCH_ASSOC);
+        if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
+        $cr = creditOf($r); if ($cr < 1) out(['err' => 'Er staat niets meer terug te geven voor deze bestelling.'], 400);
+        if (($body['how'] ?? '') === 'mollie') {
+            if (($ME[1] ?? '') !== 'admin') out(['err' => 'Terugbetalen via Mollie mag alleen een beheerder.'], 403);
+            $mi = mollieInfo($r); if (isset($mi['err'])) out(['err' => $mi['err']], 400);
+            if ($mi['max'] < $cr) out(['err' => 'Via Mollie kan nog maximaal ' . eur($mi['max']) . ' worden terugbetaald; geef het bedrag contant terug.'], 400);
+            $rf = mollieRefundDo($r, $cr, 'verrekening wijziging'); if (isset($rf['err'])) out(['err' => $rf['err']], 400);
+        } elseif (($body['how'] ?? '') !== 'cash') out(['err' => 'Kies contant of Mollie.'], 400);
+        q("update orders set paid_amt=null where id=?", [$r['id']]);
+        out(['ok' => true]);
+    }
+    if (preg_match('#^admin/order/(\d+)/resend$#', $path, $x) && $m === 'POST') { // bevestiging opnieuw sturen (evt. naar gecorrigeerd adres)
+        $e = trim((string)($body['email'] ?? ''));
+        if (!filter_var($e, FILTER_VALIDATE_EMAIL)) out(['err' => 'Ongeldig e-mailadres.'], 400);
+        q("update orders set email=? where id=?", [$e, $x[1]]);
+        out(receipt((int)$x[1], true) ? ['ok' => true] : ['err' => 'Versturen mislukt (alleen betaalde of contante bestellingen).']);
+    }
+    if (preg_match('#^admin/order/(\d+)$#', $path, $x)) {
+        if ($m === 'PUT') { $r = updateOrder((int)$x[1], $body); out($r, isset($r['err']) ? 400 : (isset($r['need']) ? 409 : 200)); } // 409: eerst kiezen hoe een verschil wordt verrekend
+        if ($m === 'PATCH') {
+            $old = q("select status from orders where id=?", [$x[1]])->fetchColumn();
+            if (!empty($body['done']) && $old !== 'paid') out(['err' => 'Deze bestelling is nog niet betaald. Zet hem eerst op betaald.'], 400); // klaar zetten kan alleen als betaald
+            if (isset($body['done'])) { $dn = (int)!!$body['done']; q("update orders set done=?, done_at=? where id=?", [$dn, $dn ? time() : null, $x[1]]); }
+            $cn = null;
+            if (in_array($body['status'] ?? '', ['paid', 'unpaid', 'cancelled'])) {
+                q("update orders set status=?, paid_amt=null, paid_at=case when ?='paid' then coalesce(paid_at,?) else null end, cancel_reason=? where id=?", [$body['status'], $body['status'], time(), $body['status'] === 'cancelled' ? (trim(mb_substr((string)($body['reason'] ?? ''), 0, 200)) ?: null) : null, $x[1]]);
+                if ($body['status'] === 'cancelled') $cn = voidInvoiceOf((int)$x[1]); // al uitgegeven factuur: creditfactuur
+                else invEnsure((int)$x[1]); // hersteld of betaald gezet: zakelijk zonder nummer krijgt er nu een
+                // van 'nog te betalen' naar 'betaald': betalingsbevestiging met bon (alleen als er een e-mailadres is)
+                if ($body['status'] === 'paid' && in_array($old, ['unpaid', 'pending'])) receipt((int)$x[1], $old === 'unpaid', $old === 'unpaid');
+            }
+            out(['ok' => true, 'credit' => $cn]);
+        }
+    }
+    if ($path === 'admin/settings' && $m === 'PUT') {
+        $dts = []; foreach ((array)($body['dates'] ?? []) as $x) { $n = normDate($x); if ($n === null) out(['err' => 'Ongeldige afhaaldag: ' . $x . '. Gebruik dag-maand-jaar, bijvoorbeeld 30-12-2026.'], 400); $dts[$n] = $n; }
+        $body['dates'] = array_values($dts);
+        $sl = []; foreach ((array)($body['slots'] ?? []) as $x) { $x = normSlot($x); if ($x !== '') $sl[$x] = $x; }
+        $body['slots'] = array_values($sl);
+        if (!$body['dates'] || !$body['slots']) out(['err' => 'Vul minstens één afhaaldag en één tijdblok in.'], 400);
+        if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
+        elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
+        else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
+        $body['seasonStopped'] = isset($body['seasonStopped']) ? (bool)$body['seasonStopped'] : (bool)(getS()['seasonStopped'] ?? false); // blijft behouden
+        $body['seasonStart'] = isset($body['seasonStart']) ? (int)$body['seasonStart'] : (int)(getS()['seasonStart'] ?? 0); // blijft behouden
+        q("insert or replace into settings values('s2',?)", [json_encode($body)]);
+        out(['ok' => true]);
+    }
+}
+out(['err' => 'Niet gevonden'], 404);

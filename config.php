@@ -1,0 +1,24 @@
+<?php
+// Pas deze drie regels aan
+const MOLLIE_KEY = '';                              // test_xxx of live_xxx; leeg = alleen contant
+const ADMIN_PASS = 'kies-een-sterk-wachtwoord';     // wachtwoord voor /admin (gebruikersnaam mag leeg)
+const BASE_URL   = 'https://www.jouwdomein.nl/bestellen'; // adres van deze map, zonder slash aan het eind
+const PICKUP_PASS = 'kies-een-ander-wachtwoord';  // wachtwoord voor /pickup (personeel aan de kraam, mag alleen afhalen)
+const PICKUP_LOCATION = 'Praxis Nijmegen, Van Rosenburgweg 108'; // afhaaladres zoals klanten het zien (bestelpagina, bon, mail, factuur)
+// const PRIVACY_EMAIL = 'info@jouwdomein.nl'; // optioneel: adres voor privacyvragen (standaard het adres uit MAIL_FROM)
+const MAPS_URL   = 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'; // link naar de afhaallocatie (op de bestelpagina, bon en mail)
+const MAIL_FROM   = 'Arnolds fun & foods <bestel@jouwdomein.nl>'; // afzender bevestigingsmails (adres op je eigen domein)
+
+// Bedrijfsgegevens voor op de bon (BTW). Vul KvK en BTW-nummer in; controleer het BTW-percentage met je boekhouder.
+const COMPANY_NAME    = 'Arnolds Fun & Foods';
+const COMPANY_KVK     = '';   // KvK-nummer
+const COMPANY_BTW     = '';   // BTW-identificatienummer (NL…B01)
+const INVOICE_PREFIX  = 'OB-';  // voorvoegsel factuurnummer, bijv. OB-2026-0001 (voorkomt dubbele nummers met uw boekhoudpakket)
+const INVOICE_START   = 1;      // nummer van de eerste factuur van elk jaar (alleen nuttig als u wilt doortellen)
+const INVOICE_LOGO    = '';   // internetadres van uw logo voor op de factuur (of leeg laten en logo.png in de map zetten)
+const COMPANY_ADDRESS = '';   // adres van uw bedrijf; staat alleen op de factuur voor zakelijke klanten (niet op de bon)
+const VAT_RATE        = 9;    // BTW-percentage op oliebollen e.d. (laag tarief)
+// Onzichtbare controle tegen automatisch geplaatste bestellingen (bij elke bestelling die een klant zelf plaatst; niet bij bestellingen die u in het beheer invoert)
+// const ORDER_BOT_CHECK  = true;  // false = uit
+// const ORDER_CHECK_BITS = 16;    // moeilijkheid van de onzichtbare rekenopdracht (16 = ongeveer een halve seconde, maximaal 20)
+// const ORDER_IP_MAX     = 6;     // maximaal zoveel bestellingen per uur vanaf hetzelfde IP-adres

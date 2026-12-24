@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fbf5e6;color:#2a1a10}
+header{background:#a8161b;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header b{font-size:19px}
+a.nav{color:#fff;text-decoration:none;border:2px solid #fff;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px;white-space:nowrap}
+main{max-width:640px;margin:0 auto;padding:12px}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;background:#a8161b;color:#fff;font-weight:700;cursor:pointer}
+button.sec{background:#fff;color:#a8161b;border:2px solid #a8161b}
+button.gold{background:#d9a62b;color:#2a1a10}
+button.big{width:100%;padding:18px;font-size:20px;margin-top:10px}
+button:disabled{opacity:.45}
+.cam{position:relative;background:#000;border-radius:12px;overflow:hidden}
+.cam video{width:100%;max-height:44vh;object-fit:cover;display:block}
+.cam .hint{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;padding:6px 10px;font-size:15px;text-align:center}
+.card{background:#fff;border:2px solid #e3d3a8;border-radius:12px;padding:12px;margin-top:12px}
+.ban{border-radius:12px;padding:14px;margin-top:12px;font-weight:700;font-size:19px;color:#fff}
+.ban small{display:block;font-weight:400;font-size:16px;margin-top:4px}
+.red{background:#c0141c}.orange{background:#e07b10}.green{background:#2a8a3a}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{min-width:52px;text-align:center;padding:8px 10px;border-radius:10px;border:2px solid #bbb;color:#888;font-weight:700}
+.chip.on{background:#2a8a3a;border-color:#2a8a3a;color:#fff}
+ul{margin:6px 0;padding-left:20px}
+input{font:inherit;padding:11px;border:2px solid #ccb98a;border-radius:10px;width:100%}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.res{display:block;width:100%;text-align:left;background:#fff;color:#2a1a10;border:2px solid #e3d3a8;margin-top:8px;font-weight:400}
+.muted{color:#6b5a48;font-size:15px}
+#msg .ban{margin-top:0}
+
+.foot{text-align:center;margin:28px 0 12px}
+button.out{background:none;border:0;color:#777;text-decoration:underline;font-weight:400;font-size:14px;padding:8px 12px}

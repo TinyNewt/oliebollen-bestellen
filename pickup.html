@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Afhalen - Arnolds fun & foods</title>
+<link rel="icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-150x150.png" sizes="32x32">
+<link rel="icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-300x300.png" sizes="192x192">
+<link rel="apple-touch-icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-300x300.png">
+
+<link rel="stylesheet" href="assets/css/pickup.css">
+<link rel="stylesheet" href="assets/css/dlg.css">
+<script src="assets/js/ui.js"></script>
+</head>
+<body>
+<header><b>Afhalen</b><a class="nav" href="prep">Voorbereiden &rarr;</a><button class="sec" id="reset" data-style="padding:6px 12px">Volgende klant</button></header>
+<main>
+  <div id="msg" aria-live="polite" data-style="margin:0 0 8px"></div>
+  <div class="card" data-style="margin-top:0">
+    <b>Zoeken</b> <span class="muted">(naam, telefoon of bestelnummer)</span>
+    <input id="q" placeholder="Begin met typen…" autocomplete="off" data-style="margin-top:8px">
+    <div id="results"></div>
+  </div>
+  <div data-style="height:12px"></div>
+  <div id="camerr" class="ban red" hidden></div>
+  <div id="cambox" hidden><button class="sec big" data-onclick="camOff(true);stopCam()" data-style="margin:0 0 8px">⏹ Stop camera</button><div class="cam"><video id="v" playsinline muted></video><div class="hint" id="hint">Scan de bon van de klant</div></div></div>
+  <button class="sec big" id="camstart" data-style="margin-top:0">Camera starten</button>
+  <button class="sec" id="viabag" data-style="margin-top:8px;width:100%">Klant heeft geen QR-code? Scan een zak van de bestelling</button>
+  <div id="order"></div>
+<p class="foot"><button type="button" class="out" data-onclick="logout()">Uitloggen</button></p>
+</main>
+<script src="api/asset/pickup.js"></script>
+</body>
+</html>

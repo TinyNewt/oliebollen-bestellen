@@ -1,0 +1,19 @@
+.dlgback{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px;z-index:10000}
+.dlgback[hidden]{display:none}
+body.dlg-open{overflow:hidden}
+.dlgbox{background:#fff;color:#2a1a10;border-radius:12px;max-width:460px;width:100%;padding:18px 18px 16px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-height:92vh;overflow:auto;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:left}
+.dlgbox h3{margin:0 0 8px;font-size:19px;line-height:1.25;font-weight:700}
+.dlgbox .dlgb{margin-bottom:12px}
+.dlgbox .dlgb:empty{margin:0}
+.dlgbox .dlgb p{margin:6px 0}
+.dlgbox .dlgi{display:block;width:100%;box-sizing:border-box;padding:11px;font:inherit;font-size:16px;margin:0 0 12px;border:1px solid #888;border-radius:8px;background:#fff;color:inherit}
+.dlgbox .dlgi[hidden]{display:none}
+.dlgbox .dlgbtns{display:flex;flex-direction:column;gap:8px}
+.dlgbox .dlgbtns button{display:block;width:100%;margin:0;min-height:48px;padding:12px 14px;font:inherit;font-size:16px;border-radius:10px;border:1px solid #888;background:#f3f3f3;color:#2a1a10;cursor:pointer;text-align:left;box-shadow:none}
+.dlgbox .dlgbtns button.pri{background:#a8161b;border-color:#a8161b;color:#fff;font-weight:700}
+.dlgbox .dlgbtns button.dlgx{background:#fff;border-color:#ccc;color:#444;text-align:center}
+.dlgbox .dlgbtns button:focus-visible,.dlgbox .dlgi:focus-visible{outline:3px solid #e8a317;outline-offset:2px}
+.dlgbox .dlgb a.dlgl{display:block;position:relative;margin:6px 0;padding:10px 90px 10px 12px;border:1px solid #bbb;border-radius:10px;background:#f6f6f6;color:#2a1a10;text-decoration:none;line-height:1.3}
+.dlgbox .dlgb a.dlgl small{display:block;color:#666;font-size:13px}
+.dlgbox .dlgb a.dlgl span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-weight:700}
+.dlgbox .dlgb a.dlgl:focus-visible{outline:3px solid #e8a317;outline-offset:2px}

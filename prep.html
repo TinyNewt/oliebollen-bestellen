@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Voorbereiden - Arnolds fun & foods</title>
+<link rel="icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-150x150.png" sizes="32x32">
+<link rel="icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-300x300.png" sizes="192x192">
+<link rel="apple-touch-icon" href="https://arnoldsfunenfoods.nl/wp-content/uploads/2025/11/seal-300x300.png">
+
+<link rel="stylesheet" href="assets/css/prep.css">
+<script src="assets/js/ui.js"></script>
+</head>
+<body>
+<header><b>Voorbereiden</b><span class="noprint" id="upd" data-style="font-size:14px"></span><a class="nav noprint" href="pickup">Afhalen &rarr;</a></header>
+<main>
+  <div class="bar noprint">
+    <button class="tab on" id="t1" data-onclick="tab(1)">Overzicht</button><button class="tab" id="t2" data-onclick="tab(2)">Inpakken</button>
+    <select id="day" data-onchange="render()"></select>
+    <button class="sec" data-onclick="reload()">Verversen</button>
+    <button id="prt" data-onclick="print()">Afdrukken (A4)</button>
+  </div>
+  <div id="ov"></div>
+  <div id="pk" hidden>
+    <div id="msg"></div>
+    <div id="camerr" class="ban red" hidden></div>
+    <div id="cambox" hidden><button data-onclick="camUserOff()" data-style="width:100%;padding:14px;margin-bottom:8px">⏹ Stop camera</button><div class="cam"><video id="v" playsinline muted></video></div></div>
+    <button class="sec" id="camstart" data-onclick="camUserOn()" data-style="width:100%;padding:14px">Camera starten (scan label of bon)</button>
+    <div class="card" id="prog"></div>
+    <label class="muted" data-style="display:block;margin-top:10px"><input type="checkbox" id="hide" data-onchange="render()"> Verberg ingepakte bestellingen</label>
+    <div id="list"></div>
+  </div>
+<p class="foot noprint"><button type="button" class="out" data-onclick="logout()">Uitloggen</button></p>
+</main>
+<script src="api/asset/prep.js"></script>
+</body>
+</html>

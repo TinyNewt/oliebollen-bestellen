@@ -1,0 +1,23 @@
+Onderwerp: {{onderwerp}} oliebollen bestelling #{{nr}}
+
+<div style="font:15px Arial,sans-serif;max-width:560px">
+<h2 style="color:#a8161b">Bedankt voor uw bestelling, {{naam}}!</h2>
+{{betaald_melding}}
+<p>Hieronder vindt u uw bon, op naam van <b>{{naam}}</b>. Laat bij het afhalen de QR-code zien.</p>
+<p><b>Afhalen: {{afhaaldag}}, {{tijdblok}}</b><br>Afhaaladres: <b><a href="{{kaartlink}}" target="_blank" rel="noopener" style="color:inherit">{{afhaaladres}}</a></b></p>
+<div style="border:1px solid #ccc;padding:10px">
+<p style="margin:0 0 8px">{{bedrijf}}</p>
+<p style="margin:0 0 8px"><b>Bon #{{nr}}</b> · {{datum}}<br>Besteld door: <b>{{naam}}</b></p>
+<table width="100%" cellspacing="0">
+{{regels}}
+{{kortingen}}
+<tr><td style="padding:4px 6px;border-top:2px solid #333" colspan="2"><b>Totaal incl. BTW</b></td><td style="padding:4px 6px;border-top:2px solid #333" align="right"><b>{{totaal}}</b></td></tr>
+<tr><td style="padding:3px 6px" colspan="2"><small>waarvan BTW {{btw_percentage}}% over {{excl}}</small></td><td style="padding:3px 6px" align="right"><small>{{btw}}</small></td></tr>
+</table>
+<p style="margin:8px 0 0">{{betaling}}</p>
+</div>
+{{qr}}
+<p><a href="{{link}}">Bekijk uw bestelling online</a></p>
+{{factuur}}
+<p>Met vriendelijke groet,<br>Team Arnolds fun &amp; foods</p>
+</div>

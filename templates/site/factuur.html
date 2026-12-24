@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+{{favicons}}
+<title>{{titel}} {{factuurnummer}}</title>
+<style>
+body{font:15px/1.45 Arial,sans-serif;color:#222;margin:0;background:#f3f3f3}
+.pg{max-width:780px;margin:20px auto;background:#fff;padding:36px 40px;box-shadow:0 1px 6px #0002}
+h1{margin:0 0 4px;color:#a8161b;font-size:28px}
+.top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin:18px 0}
+table.r{width:100%;border-collapse:collapse;margin-top:18px}
+table.r th{text-align:left;border-bottom:2px solid #333;padding:5px 6px;font-size:13px}
+.np button{font:700 15px Arial;padding:9px 16px;cursor:pointer;margin-bottom:6px}
+@media print{body{background:#fff}.pg{box-shadow:none;margin:0;padding:0}.np{display:none}}
+</style></head><body><div class="pg">
+<div class="np"><button onclick="print()">Afdrukken</button></div>
+{{docs}}
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px"><h1>{{titel}}</h1><div>{{logo}}</div></div>
+<div>Nummer: <b>{{factuurnummer}}</b><br>Datum: <b>{{factuurdatum}}</b><br>Bestelling: #{{bestelnr}} · afhalen {{afhaaldag}}, {{tijdblok}}<br>{{referentie}}</div>
+<div class="top"><div><small style="color:#777">Factuur aan</small><br>{{koper}}</div><div><small style="color:#777">Van</small><br>{{verkoper}}</div></div>
+<table class="r"><tr><th style="text-align:right">Aantal</th><th>Omschrijving</th><th style="text-align:right">Prijs per stuk</th><th style="text-align:right">Bedrag</th></tr>
+{{regels}}
+{{kortingen}}
+<tr><td colspan="3" style="padding:6px;text-align:right"><small>Totaal excl. BTW</small></td><td style="padding:6px" align="right"><small>{{excl}}</small></td></tr>
+<tr><td colspan="3" style="padding:2px 6px;text-align:right"><small>BTW {{btw_percentage}}%</small></td><td style="padding:2px 6px" align="right"><small>{{btw}}</small></td></tr>
+<tr><td colspan="3" style="padding:6px;text-align:right;border-top:2px solid #333"><b>Totaal incl. BTW</b></td><td style="padding:6px;border-top:2px solid #333" align="right"><b>{{totaal}}</b></td></tr>
+</table>
+<p style="font-size:12px;color:#777;margin:4px 0">Prijzen en bedragen in de tabel zijn inclusief BTW.</p>
+<p style="margin-top:20px">{{betaalstatus}}</p>
+{{qr}}
+</div></body></html>
