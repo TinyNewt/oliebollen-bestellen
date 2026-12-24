@@ -107,8 +107,17 @@
 <tr><td><a href="voorrang" target="_blank"><b>/voorrang</b></a></td><td>bestelformulier waarop de limieten (tijdblok vol, productlimiet) worden genegeerd en contant betalen altijd kan; alleen voor klanten die u de link geeft. <b>Werkt alleen als &lsquo;Link /voorrang actief&rsquo; aanstaat in de instellingen</b>, anders stuurt de link door naar het gewone formulier</td><td class="pu" data-p="voorrang"></td></tr>
 <tr><td><a href="prep" target="_blank"><b>/prep</b></a></td><td>voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="prep"></td></tr>
 <tr><td><a href="pickup" target="_blank"><b>/pickup</b></a></td><td>afhalen: bon en overzakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="pickup"></td></tr>
+<tr><td><a href="kraam" target="_blank"><b>/kraam</b></a></td><td>bestellingen aan de kraam invoeren (wachtnummer K1, K2 ...), op klaar zetten, meegeven en de bon nog een keer printen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="kraam"></td></tr>
+<tr><td><a href="kiosk" target="_blank"><b>/kiosk</b></a></td><td>kijkscherm voor het personeel (tablet in de kraam): online bestellingen en kraambestellingen per tijdblok, zonder aanraking. Op een tablet met de sleutel in de link (<code>KIOSK_KEY</code> in config.php); ingelogde medewerkers openen het ook zonder sleutel</td><td class="pu" data-p="kiosk?key=UW_KIOSK_KEY"></td></tr>
+<tr><td><a href="klantscherm" target="_blank"><b>/klantscherm</b></a></td><td>scherm voor de klanten bij de kraam: nummers die worden gemaakt en nummers die klaar zijn, met wisselende meldingen (koffie, weetjes, nieuwjaar). Sleutel in de link (<code>KLANT_KEY</code> in config.php, liever niet dezelfde als de kiosk)</td><td class="pu" data-p="klantscherm?key=UW_KLANT_KEY"></td></tr>
+<tr><td><a href="api/privacy" target="_blank"><b>/api/privacy</b></a></td><td>privacyverklaring (de link onderaan het bestelformulier)</td><td class="pu" data-p="api/privacy"></td></tr>
 <tr><td><b>/admin</b> (deze pagina)</td><td>beheer, alleen met het beheerwachtwoord</td><td class="pu" data-p="admin"></td></tr>
 </tbody></table>
+<p data-style="margin:12px 0 4px"><b>Programma's die met de site praten</b> <small>(met <code>PRINT_KEY</code> uit config.php, minimaal 16 tekens; dezelfde sleutel voor allemaal)</small></p>
+<table data-style="width:100%;border-collapse:collapse">
+<tr><td><b>Windows labelprinter</b></td><td>programma voor de Brother QL-570 op een Windows-pc: labels per overzak (op volgorde van afhalen, ook zoeken op nummer, naam of telefoon) en automatisch de bonnen en stickers voor kraambestellingen. Haalt alles op via <code>api/labels</code> en <code>api/bon/next</code></td></tr>
+<tr><td><b>Pi bonprinter</b></td><td>Raspberry Pi met een Brother QL-570: drukt de bonnen en stickers voor kraambestellingen af. <b>Zet de automatische kraambonnen maar op een plek aan (Pi of Windows-programma), anders komen ze dubbel.</b></td></tr>
+</table>
 
 </details>
 <fieldset class="np" id="setbox" hidden><legend>Instellingen &amp; prijzen</legend>
