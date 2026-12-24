@@ -1,0 +1,17 @@
+[Unit]
+Description=Bonnenprinter oliebollenkraam
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bonprinter
+Group=bonprinter
+SupplementaryGroups=plugdev
+EnvironmentFile=/etc/bonprinter.env
+StateDirectory=bonprinter
+ExecStart=/opt/bonprinter/venv/bin/python /opt/bonprinter/bonprinter.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
