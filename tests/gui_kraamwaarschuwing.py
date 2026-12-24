@@ -1,4 +1,4 @@
-"""Test: te late bestellingen krijgen geen label, en de waarschuwing bij kraambonnen. xvfb-run python tests/gui_telaat.py URL SLEUTEL"""
+"""Test: de waarschuwing bij kraambonnen, en dat een voorbestelling nooit als kraambon wordt afgedrukt. xvfb-run python tests/gui_telaat.py URL SLEUTEL"""
 import os
 import sys
 import time
@@ -45,44 +45,24 @@ v.kraam_var.set(False)
 v.kraam_toggle()
 assert v.poller is None and v.kraam_tekst.get() == "Uit"
 
-# vandaag: te laat markeren, geen label
-vandaag = time.strftime("%Y-%m-%d")
-i = next(k for k, d in enumerate(v.dagen) if d["date"] == vandaag)
-v.dag.current(i)
-v.laad_dag()
-assert wacht(lambda: not v.bezig and {"#20", "#22", "#23"} <= {v.lijst.item(r)["values"][2] for r in v.lijst.get_children()})
-rijen = {v.lijst.item(r)["values"][2]: v.lijst.item(r)["values"][5] for r in v.lijst.get_children()}
-print("status:", rijen)
-assert "TE LAAT" in rijen["#20"] and "TE LAAT" not in rijen["#23"] and "TE LAAT" not in rijen["#22"]
+# kraambonnen: alleen K-nummers worden afgedrukt, ook als er een te late voorbestelling (#20) in de wachtrij van het klantscherm staat
 if os.path.exists(uit):
     os.remove(uit)
 meldingen.clear()
-v.druk_alles()
-assert wacht(lambda: not v.bezig and any(m[0] == "info" for m in meldingen))
-vraag = [m for m in meldingen if m[0] == "vraag"][0][2]
-print("alles afdrukken:", vraag.replace("\n", " "))
-assert "overgeslagen" in vraag and "#20" not in vraag
-# alleen de te late selecteren: niets afdrukken
-meldingen.clear()
-if os.path.exists(uit):
-    os.remove(uit)
-v.lijst.selection_set("20")
-v.druk_selectie()
+v.kraam_var.set(True)
+v.kraam_toggle()
+assert wacht(lambda: os.path.exists(uit) and os.path.getsize(uit) > 0, 20)
+time.sleep(1.5)
 v.root.update()
-assert any(m[0] == "info" and "te laat" in m[2] for m in meldingen), meldingen
-assert not os.path.exists(uit), "niets naar de printer"
-print("selectie te laat:", meldingen[-1][2][:70])
-# zoeken vindt hem wel, afdrukken blijft geblokkeerd
-meldingen.clear()
-v.nr.delete(0, "end")
-v.nr.insert(0, "laat")
-v.zoek()
-assert wacht(lambda: not v.bezig and v.zoekmodus and "20" in v.lijst.get_children())
-v.lijst.selection_set("20")
-v.druk_selectie()
-v.root.update()
-assert not os.path.exists(uit)
-assert any(m[0] == "info" and "te laat" in m[2] for m in meldingen)
-# gisteren
-print("GUI-TELAAT-TEST OK")
+tekst = v.kraam_tekst.get()
+print("kraam:", tekst)
+assert "#20" not in tekst and "#2" not in tekst.replace("K12", "")
+import json
+import urllib.request
+req = urllib.request.Request(url + "/api/bon/next", headers={"X-Print-Key": sleutel})
+jobs = json.loads(urllib.request.urlopen(req).read().decode())["jobs"]
+assert jobs == [], "wachtrij leeg: alles is verwerkt"
+v.kraam_var.set(False)
+v.kraam_toggle()
+print("GUI-KRAAMWAARSCHUWING-TEST OK")
 v.root.destroy()

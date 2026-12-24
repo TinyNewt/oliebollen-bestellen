@@ -33,7 +33,7 @@ class Basis(unittest.TestCase):
         self.assertEqual(a.size[1], b.size[1])  # zelfde inhoud, dus even lang; alleen het zaknummer verschilt
 
     def test_volgorde_blijft_die_van_de_server(self):
-        data = {"orders": [{"id": 9, "overdue": 0, "labels": [{"n": 1}, {"n": 2}]}, {"id": 2, "overdue": 0, "labels": [{"n": 1}]}]}
+        data = {"orders": [{"id": 9, "labels": [{"n": 1}, {"n": 2}]}, {"id": 2, "labels": [{"n": 1}]}]}
         self.assertEqual([(o["id"], lb["n"]) for o, lb in label_core.paren(data)], [(9, 1), (9, 2), (2, 1)])
         self.assertEqual([o["id"] for o, _ in label_core.paren(data, {2})], [2])
 
@@ -82,34 +82,8 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TeLaat(unittest.TestCase):
-    """Bestellingen die te laat zijn (blok begonnen, niet ingepakt) krijgen nooit een label: die klanten hebben hun bon al."""
-
-    def data(self):
-        lb = [{"n": 1, "of": 1, "items": [{"name": "Oliebol", "qty": 12}], "qr": "x"}]
-        return {"now": 1798111000, "tzoff": 3600, "orders": [
-            {"id": 1, "date": "2026-12-24", "slot": "10:00 - 10:30", "name": "te laat", "labels": lb, "overdue": 1},
-            {"id": 2, "date": "2026-12-24", "slot": "23:00 - 23:30", "name": "komt nog", "labels": lb, "overdue": 0},
-            {"id": 3, "date": "2026-12-23", "slot": "10:00 - 10:30", "name": "gisteren", "labels": lb, "overdue": 1}]}
-
-    def test_te_late_bestellingen_worden_overgeslagen(self):
-        d = self.data()
-        self.assertEqual([o["id"] for o, _ in label_core.paren(d)], [2])
-        self.assertEqual([o["id"] for o in label_core.te_laat_bestellingen(d)], [1, 3])
-        self.assertEqual(label_core.paren(d, {1, 3}), [])  # ook bij een expliciete keuze
-        self.assertEqual([o["id"] for o, _ in label_core.paren(d, {1}, ook_te_laat=True)], [1])  # alleen voor een voorbeeld op het scherm
-
-    def test_oude_site_zonder_vlag_wordt_zelf_uitgerekend(self):
-        d = self.data()
-        for o in d["orders"]:
-            del o["overdue"]
-        # 1798111000 + 3600 = 24 dec 2026, 12:36 (Amsterdam)
-        self.assertEqual([o["id"] for o, _ in label_core.paren(d)], [2])
-        d["orders"][1]["slot"] = "oeps"  # blok niet te lezen: begin 00:00, dus te laat
-        self.assertEqual(label_core.paren(d), [])
-
-    def test_geen_vlag_en_geen_tijd_dan_niet_afdrukken(self):
-        self.assertTrue(label_core.is_te_laat({"id": 9, "date": "2026-12-24", "slot": "23:00"}, {}))
+class KraamAlleenK(unittest.TestCase):
+    """De kraambonnen drukken alleen bestellingen aan de kraam (K-nummers) af, nooit een voorbestelling."""
 
     def test_kraam_alleen_k_nummers(self):
         import kraam_bon

@@ -12,7 +12,6 @@ Een label is zo lang als nodig is (een lange opmerking of veel regels geven een 
 - **Een bestelling zoeken** op bestelnummer (`17` of `#17`), naam, bedrijfsnaam of (een deel van het) telefoonnummer, over alle dagen heen. Ook bestellingen die al meegegeven zijn worden gevonden, handig voor een herdruk. Klik het resultaat aan en druk af (of dubbelklik). Een leeg zoekveld en *Zoeken* brengt u terug bij de dagen.
 - Altijd in de **volgorde van afhalen**: tijdblok, dan bestelnummer, dan zaknummer.
 - Per overzak een label, met `1/3`, `2/3` enzovoort. Op **elk label staat de hele bestelling** (alle zakken bij elkaar), niet alleen wat in die zak zit. Het zaknummer geeft aan welke zak het is. De indeling in overzakken is dezelfde als in de CSV-export van de beheerpagina.
-- **Te late bestellingen krijgen nooit een label.** Te laat betekent hetzelfde als op het kijk- en klantscherm: het afhaalblok is begonnen (of de dag is voorbij) en de bestelling is niet ingepakt. Die klanten hebben hun bon of nummer al van huis meegenomen. In de lijst staan ze rood met "TE LAAT, geen label". Ze worden overgeslagen bij *Alle labels van deze dag*, bij een selectie en bij zoeken. Een voorbeeld op het scherm kan wel. Bij twijfel (bijvoorbeeld een oude `api.php` die het niet meldt) geldt: niet afdrukken. De kraambonnen (K1, K2 ...) zijn een aparte wachtrij en bevatten nooit een voorbestelling.
 - Bestellingen die aan de kraam nog afgerekend moeten worden, krijgen een zwarte balk **NOG AFREKENEN**.
 - Bestellingen die al meegegeven zijn staan niet in de dagenlijst, maar zijn wel te vinden met zoeken.
 
@@ -32,6 +31,7 @@ Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma o
 - Bij Instellingen kiest u *Bon en sticker*, *Alleen bon* of *Alleen sticker*, en het aantal bonnen. De voettekst onderaan de bon past u aan bij *Teksten aanpassen*.
 - Met **Testbon** drukt u een voorbeeldbon af.
 - **Zet dit alleen op een plek aan: op de Pi of in dit programma.** Doen ze het allebei, dan komt elke bon dubbel. Daarom waarschuwt het programma: de regel onderin is **rood** en de titel zegt "KRAAMBONNEN STAAN AAN" zolang het aan staat, bij het starten vraagt het programma of het echt aan moet blijven, en bij afsluiten waarschuwt het dat er dan geen bonnen meer komen.
+- De kraambonnen zijn een aparte wachtrij: ze bevatten alleen bestellingen die aan de kraam zijn ingevoerd (K1, K2 ...), **nooit een voorbestelling**, ook niet als die op het klantscherm als "te laat" in de wachtrij staat. Voor de zekerheid slaat het programma alles zonder K-nummer over.
 - Een bon die al ouder is dan 15 minuten (printer of pc was uit) wordt overgeslagen. Gaat het afdrukken mis (papier op, klep open), dan staat dat onderin en probeert het programma het opnieuw. De melding komt ook op `/kraam` te staan.
 - Dezelfde sleutel (`PRINT_KEY`) als voor de labels. De bonnen en de labels gebruiken dezelfde printer, ze wachten op elkaar.
 
