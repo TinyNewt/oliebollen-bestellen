@@ -6,3 +6,6 @@ data/*
 # Lokale kopie van de eigen configuratie
 config.local.php
 .DS_Store
+
+# Eigen configuratie met sleutels en wachtwoorden (kopieer config.example.php naar config.php)
+config.php
