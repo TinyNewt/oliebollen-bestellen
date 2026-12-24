@@ -333,7 +333,7 @@ function walkStatAdd($r) {
 function walkStatTime($r, $col, $v) { q("update walkin_stat set $col=? where wid=? and created=?", [$v, (int)$r['id'], (int)$r['created']]); } // $col komt alleen uit deze code
 // Producten die alleen aan de kraam verkocht worden (niet online te bestellen): eigen lijst in de instellingen, alleen naam en prijs. Voor het kraamscherm komen ze achter de online producten.
 function walkProducts() { $v = json_decode((string)q("select v from settings where k='walkprods'")->fetchColumn(), true); return is_array($v) ? $v : []; }
-function getSW() { $s = getS(); foreach (walkProducts() as $w) $s['products'][] = ['id' => $w['id'], 'name' => $w['name'], 'price' => (int)$w['price'], 'group' => '', 'deals' => $w['deals'] ?? []]; return $s; }
+function getSW() { $s = getS(); foreach (walkProducts() as $w) $s['products'][] = ['id' => $w['id'], 'name' => $w['name'], 'price' => (int)$w['price'], 'group' => '', 'deals' => $w['deals'] ?? [], 'bagcap' => (int)($w['bagcap'] ?? 0), 'walk' => 1]; return $s; }
 function walkStatDel($r) { q("delete from walkin_stat where wid=? and created=?", [(int)$r['id'], (int)$r['created']]); }
 function price($s, $qty) {
     $groups = []; $lines = []; $single = 0; $gd = [];
@@ -1275,7 +1275,8 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
         foreach ($s['products'] as $p) { $g = $p['group'] ?: $p['id']; foreach (($p['deals'] ?? []) as $d) if (!isset($gd[$g][(int)$d['qty']])) $gd[$g][(int)$d['qty']] = (int)$d['price']; }
         $prods = array_map(function ($p) use ($gd) { // snelknoppen: aantallen uit de staffels (bijv. 6 en 12), anders de zakgrootte
             $qs = array_values(array_unique(array_filter(array_map(function ($d) { return (int)($d['qty'] ?? 0); }, (array)($p['deals'] ?? [])), function ($x) { return $x > 1; })));
-            if (!$qs && (int)($p['bagcap'] ?? 0) > 1) $qs = [(int)$p['bagcap']];
+            if ((!$qs || !empty($p['walk'])) && (int)($p['bagcap'] ?? 0) > 1) $qs[] = (int)$p['bagcap']; // kraamproducten: staffel en zak samen
+            $qs = array_values(array_unique($qs));
             sort($qs); $g = $p['group'] ?: $p['id']; return ['id' => $p['id'], 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3), 'price' => (int)$p['price'], 'g' => (string)$g, 'deals' => (object)($gd[$g] ?? [])]; }, $s['products']);
         out(['now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
     }
@@ -1426,8 +1427,9 @@ if (strpos($path, 'admin/') === 0) {
             $k = mb_strtolower($n); if (isset($names[$k])) out(['err' => 'De naam "' . $n . '" bestaat al (online of aan de kraam). Kies een andere naam.'], 400); $names[$k] = true;
             $dl = []; foreach ((array)($x['deals'] ?? []) as $d) { $dq = (int)($d['qty'] ?? 0); $dp = $d['price'] ?? null; if ($dq < 2 || $dq > 999 || !is_numeric($dp) || $dp < 0 || $dp > 999999) out(['err' => 'Ongeldige staffel bij ' . $n . '. Gebruik bijvoorbeeld 6=7,00 12=12,50.'], 400); $dl[$dq] = ['qty' => $dq, 'price' => (int)round($dp)]; }
             krsort($dl); $dl = array_values($dl);
+            $bc = (int)($x['bagcap'] ?? 0); if ($bc < 0 || $bc > 999) out(['err' => 'Ongeldig aantal per zak bij ' . $n . '.'], 400);
             $id = (string)($x['id'] ?? ''); if (!isset($old[$id])) $id = 'kr_' . (++$seq);
-            $list[] = ['id' => $id, 'name' => $n, 'price' => (int)round($pr), 'deals' => $dl];
+            $list[] = ['id' => $id, 'name' => $n, 'price' => (int)round($pr), 'deals' => $dl, 'bagcap' => $bc];
         }
         if (count($list) > 40) out(['err' => 'Maximaal 40 producten aan de kraam.'], 400);
         q("insert or replace into settings values('walkprods',?)", [json_encode($list)]); q("insert or replace into settings values('walkprods_seq',?)", [(string)$seq]);
