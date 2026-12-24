@@ -40,10 +40,9 @@ Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, conf
 - **Meldingen over het hele scherm:** af en toe verdwijnt het scherm een paar seconden achter een melding, bijvoorbeeld met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam". U kunt zoveel meldingen maken als u wilt; ze komen om de beurt. Heeft u er geen, dan komt er nooit een melding. Verandert er iets in de nummers, dan verdwijnt een melding meteen, zodat u de animatie ziet.
 - **Animatie:** zodra een bestelling klaar is, vliegt het nummer van "Wordt gebakken" naar "Klaar" (en kleurt onderweg groen). Is de bestelling afgehaald of meegegeven, dan ploft het nummer uiteen als vuurwerk. Als de animatie om wat voor reden ook niet kan, werkt het scherm gewoon door zonder.
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
-- **Melding voor online bestellingen:** een keer per minuut verdwijnt het hele scherm tien seconden achter een melding met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam".
 - Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = online bestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
 
-<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"></p>
+<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"> <img src="klantscherm-koffie.png" alt="De melding voor koffie en warme chocolademelk" width="520"></p>
 
 ### Teksten aanpassen (templates)
 
@@ -54,6 +53,7 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 | `klantscherm-onderaan.html` | De teksten onderaan, een per regel. Regels die met `#` beginnen of leeg zijn tellen niet mee. |
 | `klantscherm-rechts.html` | De tekst rechts als er niets klaar is (twee standen: `leeg` en `wachten`). |
 | `klantscherm-melding-1-afhalen.html` | Een melding over het hele scherm. Meer meldingen? Kopieer het bestand naar `klantscherm-melding-2-iets.html` (de naam moet beginnen met `klantscherm-melding-` en op `.html` eindigen; de volgorde is die van de bestandsnamen). Verwijder alle meldingbestanden en er komt nooit een melding. |
+| `klantscherm-melding-2-koffie.html` | Melding over koffie en warme chocolademelk op de tafel buiten, met mokjes, stoom en sneeuw. Niet nodig? Verwijder het bestand. |
 
 Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (zonder meldingbestanden komt er geen melding).
 
