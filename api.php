@@ -1177,7 +1177,7 @@ function packOrderBags($items, $perbag, $products, $overbag) {
     return $overs;
 }
 // Labels per overzak voor het Windows-programma (oliebollen-labelprinter). Zelfde sleutel als de bonnenprinter (PRINT_KEY, header X-Print-Key).
-// ?date=JJJJ-MM-DD: de bestellingen van die dag; ?id=N: een bestelling. Zonder parameters: de eerstvolgende dag met bestellingen.
+// ?date=JJJJ-MM-DD: de bestellingen van die dag; ?id=N: een bestelling; ?q=tekst: zoeken (nummer, naam, bedrijf, telefoon). Zonder parameters: de eerstvolgende dag met bestellingen.
 if ($path === 'labels' && $m === 'GET') {
     header('Cache-Control: no-store');
     $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? '');
@@ -1192,7 +1192,19 @@ if ($path === 'labels' && $m === 'GET') {
     }
     ksort($dates);
     if (isset($_GET['id'])) $rows = q("select $cols from orders where id=? and status in ('paid','unpaid') and date<>''", [(int)$_GET['id']])->fetchAll(PDO::FETCH_ASSOC);
-    else {
+    elseif (isset($_GET['q'])) { // zoeken over alle dagen, ook al meegegeven: bestelnummer (17 of #17), naam, bedrijf, e-mail of telefoonnummer
+        $qq = mb_strtolower(trim(ltrim(trim((string)$_GET['q']), '#'))); $dg = preg_replace('/\D/', '', $qq); $rows = [];
+        if ($qq !== '') foreach (q("select $cols,phone from orders where status in ('paid','unpaid') and date<>'' order by date,id")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            if (!$okRow($r)) continue;
+            $biz = json_decode((string)($r['biz'] ?? ''), true) ?: [];
+            $hit = ($dg !== '' && $dg === $qq && (int)$r['id'] === (int)$dg)
+                || mb_stripos((string)$r['name'], $qq) !== false || mb_stripos((string)($biz['company'] ?? ''), $qq) !== false
+                || (strlen($dg) >= 4 && strpos(preg_replace('/\D/', '', (string)$r['phone']), $dg) !== false);
+            if ($hit) $rows[] = $r;
+        }
+        usort($rows, function ($a, $b) { return strcmp($a['date'], $b['date']) ?: strcmp(sortSlot($a['slot']), sortSlot($b['slot'])) ?: $a['id'] <=> $b['id']; });
+        $rows = array_slice($rows, 0, 40);
+    } else {
         $want = (string)($_GET['date'] ?? '');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $want)) { $want = ''; foreach ($dates as $d => $_) if ($d >= date('Y-m-d')) { $want = $d; break; } if ($want === '' && $dates) $want = array_key_first($dates); }
         $rows = $want === '' ? [] : array_values(array_filter(q("select $cols from orders where date=? and status in ('paid','unpaid') and done=0 order by slot,id", [$want])->fetchAll(PDO::FETCH_ASSOC), $okRow));

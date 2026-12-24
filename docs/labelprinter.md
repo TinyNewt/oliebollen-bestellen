@@ -19,6 +19,7 @@ Het logo op het label komt van `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png`/`log
 |---|---|
 | `date=JJJJ-MM-DD` | de afhaaldag; standaard de eerste dag vanaf vandaag |
 | `id=N` | alleen deze bestelling (ook als die al meegegeven is) |
+| `q=tekst` | zoeken over alle dagen, ook al meegegeven: bestelnummer (`17` of `#17`), naam, bedrijfsnaam of telefoonnummer (vanaf 4 cijfers). Maximaal 40 resultaten |
 
 Het antwoord bevat de lijst met dagen (met aantal bestellingen en labels) en de bestellingen van de gekozen dag, **op volgorde van afhalen**: tijdblok, dan bestelnummer. Per bestelling staan de overzakken (`labels`) met de producten, het zaknummer (`n` van `of`) en de QR-tekst. Dezelfde QR als in de CSV-export (`?o=<token>&b=1&z=<zak>&n=<aantal>`).
 
