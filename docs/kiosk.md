@@ -93,7 +93,7 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 | `klantscherm-melding-12-weetjes-donut.html` | Weetjes. De oliekoek als opa van de donut. |
 | `klantscherm-melding-13-weetjes-cijfers.html` | Weetjes. Drie kaarten met grote getallen. |
 | `klantscherm-telaat-online.html` | Excuses voor online bestellingen die te laat zijn, met koffie en chocolademelk buiten. Komt alleen bij vertraging (zie hierboven), niet in de gewone rij. |
-| `klantscherm-telaat-kraam.html` | Verwachte wachttijd aan de kraam (`{{wacht}}` = minuten), met excuses. Komt alleen bij vertraging. |
+| `klantscherm-telaat-kraam.html` | Verwachte wachttijd aan de kraam (`{{wacht}}` = minuten), met excuses. Komt alleen bij vertraging. Zegt ook dat online bestellingen voorgaan. |
 
 **Nummering:** 1 tot en met 5 zijn de gewone meldingen, 6 tot en met 13 de weetjes. Het scherm toont ze op volgorde van nummer (10 komt dus na 9). Een andere volgorde? Verander het nummer in de bestandsnaam.
 
