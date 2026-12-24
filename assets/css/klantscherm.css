@@ -188,7 +188,7 @@ svg{display:block}
 .mu1{color:#e0503c}.mu2{color:#2f9e8f}.mu3{color:#4a7fe0}
 .wbo{-webkit-animation:hop .8s ease-in-out infinite alternate;animation:hop .8s ease-in-out infinite alternate}.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}
 .wfl{-webkit-animation:wflik .5s ease-in-out infinite alternate;animation:wflik .5s ease-in-out infinite alternate}.wsc{-webkit-animation:wtilt 3s ease-in-out infinite;animation:wtilt 3s ease-in-out infinite}.whr{-webkit-animation:whart 1s ease-in-out infinite;animation:whart 1s ease-in-out infinite}
-.wrk{-webkit-animation:wrock 5s ease-in-out infinite alternate;animation:wrock 5s ease-in-out infinite alternate}.wpn{-webkit-animation:whart 1.6s ease-in-out infinite;animation:whart 1.6s ease-in-out infinite}.wpn.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wpn.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}.wro{-webkit-animation:wturn 6s ease-in-out infinite;animation:wturn 6s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
+.wrk{-webkit-animation:wrock 5s ease-in-out infinite alternate;animation:wrock 5s ease-in-out infinite alternate}.wpn{-webkit-animation:whart 1.6s ease-in-out infinite;animation:whart 1.6s ease-in-out infinite}.wpn.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wpn.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}.wro{-webkit-animation:wturn 7.4s ease-in-out infinite;animation:wturn 7.4s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
 .wbb{-webkit-animation:wbel 1.8s linear infinite;animation:wbel 1.8s linear infinite}.wbb.wd2{-webkit-animation-delay:.6s;animation-delay:.6s}.wbb.wd3{-webkit-animation-delay:1.2s;animation-delay:1.2s}
 .wli{-webkit-animation:bln 2.4s ease-in-out infinite alternate;animation:bln 2.4s ease-in-out infinite alternate}
 @-webkit-keyframes wpop{0%{opacity:0;-webkit-transform:translateY(4vh) scale(.9)}100%{opacity:1;-webkit-transform:translateY(0) scale(1)}}
@@ -203,11 +203,14 @@ svg{display:block}
 @keyframes whart{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
 @-webkit-keyframes wrock{0%{-webkit-transform:rotate(-7deg)}100%{-webkit-transform:rotate(7deg)}}
 @keyframes wrock{0%{transform:rotate(-7deg)}100%{transform:rotate(7deg)}}
-.wli2{-webkit-animation:wuit 6s ease-in-out infinite;animation:wuit 6s ease-in-out infinite}
-@-webkit-keyframes wturn{0%,32%{-webkit-transform:rotate(0deg)}48%,100%{-webkit-transform:rotate(180deg)}}
-@keyframes wturn{0%,32%{transform:rotate(0deg)}48%,100%{transform:rotate(180deg)}}
-@-webkit-keyframes wuit{0%{opacity:0;-webkit-transform:translateY(0)}8%{opacity:1}84%{opacity:1;-webkit-transform:translateY(0)}100%{opacity:0;-webkit-transform:translateY(-70px)}}
-@keyframes wuit{0%{opacity:0;transform:translateY(0)}8%{opacity:1}84%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-70px)}}
+/* de bol: komt erin, draait om (26-39%), de lichte kant die nu onder zit bruint (42-78%), en hij gaat eruit (86-100%) */
+.wli2{-webkit-animation:wuit 7.4s ease-in-out infinite;animation:wuit 7.4s ease-in-out infinite}.wbru{opacity:0;-webkit-animation:wbruin 7.4s linear infinite;animation:wbruin 7.4s linear infinite}
+@-webkit-keyframes wturn{0%,26%{-webkit-transform:rotate(0deg)}39%,100%{-webkit-transform:rotate(180deg)}}
+@keyframes wturn{0%,26%{transform:rotate(0deg)}39%,100%{transform:rotate(180deg)}}
+@-webkit-keyframes wbruin{0%,42%{opacity:0}78%,100%{opacity:1}}
+@keyframes wbruin{0%,42%{opacity:0}78%,100%{opacity:1}}
+@-webkit-keyframes wuit{0%{opacity:0;-webkit-transform:translateY(0)}6.5%{opacity:1}86%{opacity:1;-webkit-transform:translateY(0)}100%{opacity:0;-webkit-transform:translateY(-70px)}}
+@keyframes wuit{0%{opacity:0;transform:translateY(0)}6.5%{opacity:1}86%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-70px)}}
 @-webkit-keyframes wspin{0%{-webkit-transform:rotate(0deg)}100%{-webkit-transform:rotate(360deg)}}
 @keyframes wspin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
 @-webkit-keyframes wbel{0%{opacity:0;-webkit-transform:translateY(0)}20%{opacity:.9}100%{opacity:0;-webkit-transform:translateY(-96px)}}
