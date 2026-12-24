@@ -24,7 +24,7 @@ Een label is zo lang als nodig is (een lange opmerking of veel regels geven een 
 
 ## Bonnen van de kraam (in plaats van de Raspberry Pi)
 
-Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma ook de **bonnen voor bestellingen aan de kraam** afdrukken, precies zoals de [bonprinter](../bonprinter/README.md) (Raspberry Pi) dat doet: een bon voor de klant (wachtnummer, producten, "BETAALD" of "NOG AFREKENEN") en een sticker voor op de bestelling.
+Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma ook de **bonnen voor bestellingen aan de kraam** afdrukken, precies zoals de [bonprinter](../linux-bonprinter/README.md) (Raspberry Pi) dat doet: een bon voor de klant (wachtnummer, producten, "BETAALD" of "NOG AFREKENEN") en een sticker voor op de bestelling.
 
 - Zet onderin het venster een vinkje bij **Automatisch afdrukken**. Het programma kijkt dan elke paar seconden of er een nieuwe bestelling is op `/kraam` en print die. Ook *Bon nog een keer* op `/kraam` werkt.
 - **Laat het programma open** (en de pc aan) zolang de kraam open is. Het vinkje blijft bewaard en gaat bij de volgende start vanzelf weer aan.
@@ -104,7 +104,7 @@ De layout, de bestelkoppeling, de volgorde en de printopdracht (rasterdata voor 
 
 Het pictogram van het programma is hetzelfde als het icoon van de website (`ICON_URL` in `config.php`). Het wordt bij het bouwen automatisch opgehaald (`tools/maak_icoon.py`). Lukt dat niet, dan staat er een waarschuwing in het bouwlogboek en krijgt u een vervangend icoon.
 
-De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/labelprinter.yml` in de hoofdmap van de repo) bij elke wijziging in de map `labelprinter/` op `main`, en komt dan bij *Releases* als "Labelprinter (Windows), nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
+De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/labelprinter.yml` in de hoofdmap van de repo) bij elke wijziging in de map `windows-labelprinter/` op `main`, en komt dan bij *Releases* als "Labelprinter (Windows), nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
 
 Zelf draaien (Windows of Linux, Python 3.10 of nieuwer):
 
