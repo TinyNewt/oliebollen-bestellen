@@ -65,6 +65,26 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 
 Er is geen build-stap. Controleer syntaxis met `php -l api.php` en `node --check` op de scripts in `assets/js/` en `private/js/`. Wijzigingen aan het databaseschema gaan als `ALTER TABLE` in de lijst in `api.php`. Gegevensmigraties horen in een apart eenmalig script met een back-up vooraf.
 
-## Licenties
+## Licentie
 
-Zie de licentiebestanden in `lib/fpdf/` en `assets/js/qr-scanner-LICENSE.txt` voor de meegeleverde onderdelen.
+Copyright (C) 2026 TinyNewt
+
+Dit programma is vrije software onder de **GNU Affero General Public License, versie 3** (AGPL-3.0-only); zie [LICENSE](LICENSE). In het kort:
+
+- U mag het gebruiken, aanpassen en delen, ook voor commerciele doeleinden.
+- De copyrightvermelding en de licentie moeten behouden blijven, en wijzigingen moeten als zodanig herkenbaar zijn.
+- Biedt u een aangepaste versie als online dienst aan (zoals een eigen bestelsite), dan moet u de broncode van die aangepaste versie beschikbaar stellen aan de gebruikers van die dienst, onder dezelfde licentie.
+
+### Merk en logo
+
+De licentie geldt voor de broncode. Niet meegeleverd onder deze licentie, en dus niet vrij te gebruiken:
+
+- de naam, het merk en het logo van **Arnolds Fun & Foods**
+- de favicons en afbeeldingen die vanaf `arnoldsfunenfoods.nl` worden geladen
+- de teksten, producten, prijzen en contactgegevens van die onderneming
+
+Gebruikt u de code voor een eigen kraam, vervang dan het logo en de favicons (zie `index.html`, `admin.html`, `pickup.html`, `prep.html`, `login.html` en `templates/site/favicons.html`), de bedrijfsnaam en alle gegevens in `config.php`, en de afbeeldingsbron in de beveiligingsheaders (`.htaccess`, `api.php`, nginx-config).
+
+### Onderdelen van derden
+
+Deze behouden hun eigen licentie: [FPDF](http://www.fpdf.org/) (`lib/fpdf/license.txt`), de QR-code- en scannerbibliotheken in `assets/js/` (`qr-scanner-LICENSE.txt` en de licentiekoppen in de bestanden zelf).
