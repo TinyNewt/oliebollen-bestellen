@@ -24,8 +24,8 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .pr2{padding:6px 0 10px;border-bottom:1px solid #dde6ef;overflow:hidden}
 .pr2 .pn{font-weight:700;font-size:18px;margin-bottom:6px}
 .pr2 .st{float:left;white-space:nowrap}
-.pr2 .st .v{display:inline-block;min-width:44px;text-align:center;font-size:26px;font-weight:800;vertical-align:middle}
-.pr2 .st .v.z{color:#9aa9b8}
+.pr2 .st .v{display:inline-block;min-width:44px;margin:0;padding:0 4px;text-align:center;font-size:26px;font-weight:800;vertical-align:middle;background:#eef3f8;color:#2a1a10;border:2px solid #c3d5e6}
+.pr2 .st .v.z{color:#8a99a8}
 .pr2 .st button{margin-right:6px;vertical-align:middle}
 .pr2 .st button+.v+button{margin-left:6px}
 .pr2 button{min-width:52px;min-height:52px;font-size:22px;padding:6px 10px}
@@ -77,6 +77,15 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .dlgbox button.mb{display:block;width:100%;min-height:54px;margin-top:8px;font-size:18px}
 .dlgbox button.pri{background:#a8161b}
 .dlgbox button.dlgx{background:#fff;border:2px solid #ccc;color:#444}
+.dlgbox.kpbox{max-width:340px}
+.kpn{text-align:center;color:#6b5a48;font-size:14px;margin-top:-4px}
+.kpd{font-size:56px;font-weight:800;text-align:center;line-height:1.1;border:2px solid #c3d5e6;border-radius:10px;padding:6px;margin:6px 0 10px;background:#f7fafd}
+.kpd.z{color:#9aa9b8}
+.kpg{font-size:0}
+.kpg button.kp{display:inline-block;width:32%;margin:0 2% 8px 0;min-height:66px;font-size:30px;background:#fff;color:#2a1a10;border:2px solid #b7c9db}
+.kpg button.kp:nth-child(3n){margin-right:0}
+.kpg button.kp.bk{background:#eef3f8;color:#a8161b}
+.kpg button.kp.ok{background:#2a8a3a;border-color:#2a8a3a;color:#fff}
 .okbox{background:#2a8a3a;color:#fff;text-align:center;max-width:460px}
 .okbox .t{font-size:18px}
 .okbox .n{font-size:88px;font-weight:800;line-height:1.05;margin:4px 0}
@@ -165,7 +174,7 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
  #prods.d3 .st{float:none;display:block;white-space:nowrap}
  #prods.d3 .st button{min-width:44px;min-height:46px;font-size:24px;padding:2px 6px;margin-right:3px}
  #prods.d3 .st button+.v+button{margin-left:3px}
- #prods.d3 .st .v{min-width:32px;font-size:25px}
+ #prods.d3 .st .v{min-width:40px;font-size:25px}
  #prods.d3 .qk{float:none;display:block;margin-top:4px}
  #prods.d3 .qk button{min-width:44px;min-height:38px;font-size:16px;margin:0 4px 0 0;padding:2px 6px}
  #prods.d3 .pr2{margin-bottom:4px}

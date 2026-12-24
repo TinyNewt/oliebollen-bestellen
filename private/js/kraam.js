@@ -54,7 +54,7 @@
     $('prods').innerHTML = D.products.map(function (p) {
       var q = cart[p.id] || 0;
       return '<div class="pr2"><div class="pn">' + esc(p.name).replace(/\//g, '/<wbr>') + '</div>' +
-        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><span class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '">' + q + '</span><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer">+</button></div>' +
+        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><button type="button" class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '" data-onclick="num(\'' + p.id + '\')" aria-label="aantal invullen">' + q + '</button><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer">+</button></div>' +
         '<div class="qk">' + (p.quick || []).map(function (n) { return '<button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',' + n + ')">+' + n + '</button>'; }).join('') + '</div></div>';
     }).join('');
     upd(); fitProds();
@@ -74,6 +74,23 @@
     for (var k in cart) if (cart.hasOwnProperty(k) && cart[k] > 0) any = true;
     $('save').disabled = !any;
     setCls($('p0'), 'on', !paid); setCls($('p1'), 'on', !!paid);
+  }
+  // Aantal invullen met een nummertoetsenbord (zoals een pinautomaat: 1 linksboven, onderaan wissen, 0 en OK)
+  var kpId = '', kpVal = '';
+  function kpDraw() { var e = $('kpd'); if (!e) return; e.innerHTML = kpVal === '' ? '0' : kpVal; e.className = 'kpd' + (kpVal === '' ? ' z' : ''); }
+  function num(id) {
+    var name = id, i, keys = [1, 2, 3, 4, 5, 6, 7, 8, 9], h = '';
+    for (i = 0; i < D.products.length; i++) if (D.products[i].id === id) name = D.products[i].name;
+    kpId = id; kpVal = '';
+    for (i = 0; i < keys.length; i++) h += '<button type="button" class="kp" data-onclick="kd(' + keys[i] + ')">' + keys[i] + '</button>';
+    h += '<button type="button" class="kp bk" data-onclick="kback()" aria-label="wissen">\u232b</button><button type="button" class="kp" data-onclick="kd(0)">0</button><button type="button" class="kp ok" data-onclick="kok()">OK</button>';
+    modal('<h3>' + esc(name) + '</h3><div class="kpn">' + (cart[id] ? 'nu ' + cart[id] : 'nog niets') + '</div><div class="kpd z" id="kpd">0</div><div class="kpg">' + h + '</div><button type="button" class="mb dlgx" data-onclick="closeModal()">Annuleren</button>', 'kpbox');
+  }
+  function kd(d) { if (kpVal.length >= 3) return; kpVal = kpVal === '0' ? String(d) : kpVal + d; kpDraw(); }
+  function kback() { kpVal = kpVal.slice(0, -1); kpDraw(); }
+  function kok() {
+    if (kpVal !== '') { var n = parseInt(kpVal, 10) || 0; if (n) cart[kpId] = n; else delete cart[kpId]; upd(); }
+    closeModal();
   }
   function chg(id, n) { cart[id] = Math.max(0, Math.min(999, (cart[id] || 0) + n)); if (!cart[id]) delete cart[id]; upd(); }
   function setPaid(v) { paid = v ? 1 : 0; upd(); }
@@ -98,7 +115,7 @@
       '<button type="button" class="bd p' + o.paid + '" data-onclick="togglePaid(' + o.id + ',' + (o.paid ? 0 : 1) + ')">' + (o.paid ? 'Betaald' : 'Nog afrekenen') + '</button></div>' +
       '<div class="inf"><div class="it">' + itemsTxt(o.items) + '</div>' +
       '<div class="mt ' + (!rd && mins(o.created) >= 10 ? 'late' : '') + '">' + (rd ? 'Klaar sinds ' + hm(o.ready_at) + ' (' + mins(o.ready_at) + ' min)' : 'Besteld ' + hm(o.created) + ' \u00b7 wacht ' + mins(o.created) + ' min') + '</div></div>' +
-      '<div class="bt">' + (D.print ? '<button type="button" class="sec" data-onclick="bon(' + o.id + ',' + o.nr + ')">Bon</button>' : '') +
+      '<div class="bt">' +
       (rd ? '<button type="button" class="go" data-onclick="act(\'done\',' + o.id + ')">Meegegeven</button><button type="button" class="sec" data-onclick="act(\'back\',' + o.id + ')">Terug</button>'
         : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec del" data-onclick="rm(' + o.id + ',' + o.nr + ')" aria-label="Verwijderen"><span class="tx">Verwijderen</span><span class="x">\u2715</span></button>') + '</div></div>';
   }
@@ -127,7 +144,7 @@
     else if (!fixedMode()) { box.className = ''; box.innerHTML = cards.join(''); pages = 1; page = 0; drawPager(); }
     else {
       // Op de tablet scrolt de lijst niet: alles wat niet past komt op een volgende pagina. Eerst alles neerzetten om te meten, dan alleen de huidige pagina tonen.
-      k = box.clientWidth; box.className = k < 520 ? 'narrow' : k < 700 ? 'tiny' : ''; // smal: Verwijderen wordt een kruisje; heel smal (staande tablet): knoppen onder de inhoud
+      k = box.clientWidth; box.className = k < 520 ? 'narrow' : k < 560 ? 'tiny' : ''; // smal: Verwijderen wordt een kruisje; heel smal (staande tablet): knoppen onder de inhoud
       box.innerHTML = cards.join(''); kids = box.children; H = box.clientHeight; top = kids[0].offsetTop;
       for (i = 0; i < kids.length; i++) {
         bottom = kids[i].offsetTop + kids[i].offsetHeight;
@@ -180,10 +197,6 @@
       if (!pend) load();
     });
   }
-  function bon(id, nr) {
-    if (busy) return; busy = true;
-    api('print', { id: id }, function (err) { busy = false; if (err) say(err); else say('Bon van K' + nr + ' wordt opnieuw geprint.', true); });
-  }
   function togglePaid(id, v) {
     var o = null; for (var k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
     if (!o) return; var was = o.paid; o.paid = v; drawList(); pend++;
@@ -192,7 +205,7 @@
   function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, bon: bon, logout: logout };
+  var F = { num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;
