@@ -812,7 +812,9 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     usort($po, function ($a, $b) { return [$a[0], $a[1]] <=> [$b[0], $b[1]]; });
     usort($ready, function ($a, $b) { return $a[0] <=> $b[0]; });
     $out = array_merge(array_map(function ($x) { return $x[2]; }, $open), array_map(function ($x) { return $x[2]; }, $po));
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
+    $onder = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('site/klantscherm-onderaan'))), function ($l) { return $l !== '' && $l[0] !== '#'; })); // teksten zijn aanpasbaar in templates/site/klantscherm-*.html
+    $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('site/klantscherm-rechts'), 'voorbestelling' => tpl('site/klantscherm-voorbestelling')];
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
 }
 if ($path === 'kiosk-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kiosk.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kiosk/data
 if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIOSK_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.

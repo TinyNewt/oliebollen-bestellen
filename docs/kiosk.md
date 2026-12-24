@@ -33,11 +33,25 @@ Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraa
 
 Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, confetti en oliebollen. Het laat alleen **nummers** zien, geen namen en geen producten:
 
-- **Wordt gebakken:** de bestellingen die nog gemaakt of ingepakt worden. Aan de kraam bestelde nummers staan als **K7**, voorbestellingen als **#21**. Voorbestellingen staan hier normaal niet op: ze verschijnen pas als ze **te laat** zijn, dus als het afhaalblok al is begonnen en de bestelling nog niet is ingepakt.
+- **Wordt gebakken:** de bestellingen die nog gemaakt worden. Aan de kraam bestelde nummers staan als **K7**, voorbestellingen als **#21**. Voorbestellingen staan hier normaal niet op: ze verschijnen pas als ze **te laat** zijn, dus als het afhaalblok al is begonnen en de bestelling nog niet is ingepakt.
 - **Klaar! Kom ze halen:** kraambestellingen die op **Klaar** staan, in het groen. Een voorbestelling die te laat was en daarna alsnog is ingepakt, komt hier ook te staan, zodat de wachtende klant het ziet. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
+- **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
+- **Melding voor voorbestellingen:** een keer per minuut verdwijnt het hele scherm tien seconden achter een melding met een pijl: "Voorbestelling afhalen? Dat kan aan de linkerkant van de kraam".
 - Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = voorbestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
 
-![Het klantscherm met testgegevens](klantscherm.png)
+<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor voorbestellingen" width="520"></p>
+
+### Teksten aanpassen (templates)
+
+De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een tekstverwerker en uploadt ze. Het scherm neemt een wijziging binnen een paar seconden over, zonder opnieuw laden.
+
+| Bestand | Wat |
+|---|---|
+| `klantscherm-onderaan.html` | De teksten onderaan, een per regel. Regels die met `#` beginnen of leeg zijn tellen niet mee. |
+| `klantscherm-rechts.html` | De tekst rechts als er niets klaar is (twee standen: `leeg` en `wachten`). |
+| `klantscherm-voorbestelling.html` | De melding over het hele scherm. Met `data-elke="60"` en `data-duur="10"` stelt u in om de hoeveel seconden en hoe lang. Met `data-elke="0"` staat de melding uit. De pijl (`&larr;`) kunt u vervangen door `&rarr;` of weghalen. |
+
+Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (alleen de melding komt dan niet).
 
 **Instellen:** zet in `config.php` een eigen sleutel van minimaal 16 tekens (`const KLANT_KEY = '...';`) en open op het scherm `https://uw-site.nl/klantscherm?key=...`. Een `KIOSK_KEY` werkt hier ook, maar dan geeft de link van het klantscherm ook toegang tot het personeelsscherm. Gebruik dus liever een aparte sleutel. De pagina werkt op dezelfde manier als het kijkscherm: zonder aanraking, voor oude tablets, en ze vernieuwt zichzelf elke 5 seconden.
 

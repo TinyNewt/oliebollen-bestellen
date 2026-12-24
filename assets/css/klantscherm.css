@@ -42,6 +42,7 @@ svg{display:block}
 .pm{font-size:2.6vh;font-weight:700;color:#ffd77a}
 .sb{font-size:2.3vh;color:#cfd3f5;margin:.2vh 0 1vh}
 .chips{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;overflow:hidden;position:relative;font-size:60px;line-height:1.1;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:flex-start;align-content:flex-start}
+.chips.c{-webkit-align-content:center;align-content:center}
 .ch{display:block;margin:0 .22em .22em 0;padding:.04em .3em .08em;border-radius:.3em;font-weight:800;background:#f4c04e;color:#3a2200;box-shadow:0 .06em 0 rgba(0,0,0,.35)}
 .ch.k{background:#46d0d3;color:#05282a}
 .rdy .ch{background:#5fe08a;color:#052a14}
@@ -53,6 +54,21 @@ svg{display:block}
 .emp{width:100%;text-align:center;margin:auto;padding:0 1vw}
 .emp .e1{font-size:5.4vh;font-weight:800;color:#ffd77a}.emp .e2{font-size:3vh;color:#cfd3f5;margin-top:1vh}
 .rdy .emp .e1{color:#7dffa8}
+/* rechts als er niets klaar is: vrolijke tekst met een grote, zachtjes wiegende oliebol */
+.rw{width:100%;margin:auto;text-align:center}
+.rw .ob.big{width:26vh;height:26vh;margin:0 auto 1.4vh;-webkit-animation:fl 3.2s ease-in-out infinite;animation:fl 3.2s ease-in-out infinite}
+.rw .e1{font-size:6vh;font-weight:800;color:#7dffa8}.rw .e2{font-size:3.4vh;color:#e4e7ff;margin-top:1vh}
+/* melding over het hele scherm (templates/site/klantscherm-voorbestelling.html) */
+.vbw{position:fixed;left:0;top:0;right:0;bottom:0;z-index:50;opacity:0;-webkit-transition:opacity .8s;transition:opacity .8s;background:#0a0e2b;background:-webkit-linear-gradient(top,#0d1240 0%,#2c1a62 100%);background:linear-gradient(to bottom,#0d1240 0%,#2c1a62 100%)}
+.vbw.on{opacity:1}
+.vb{position:absolute;left:0;top:0;right:0;bottom:0;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;padding:0 5vw}
+.vba{font-size:46vh;line-height:1;font-weight:800;color:#ffd24d;text-shadow:0 0 3vh rgba(255,200,60,.6);margin-right:4vw;-webkit-animation:nudge 1.1s ease-in-out infinite;animation:nudge 1.1s ease-in-out infinite}
+.vbt{max-width:62vw}
+.vb1{font-size:9vh;font-weight:800;color:#ffd77a;line-height:1.1}
+.vb2{font-size:6.4vh;font-weight:700;color:#fff;margin-top:2vh;line-height:1.2}
+.vb3{font-size:3.4vh;color:#cfd3f5;margin-top:2.4vh}
+@-webkit-keyframes nudge{0%,100%{-webkit-transform:translateX(0)}50%{-webkit-transform:translateX(-3vw)}}
+@keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(-3vw)}}
 /* voet */
 .foot{-webkit-flex:0 0 auto;flex:0 0 auto;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:1.2vh 2.4vw 1.6vh;min-height:8vh}
 .tick{-webkit-flex:1 1 auto;flex:1 1 auto;text-align:center;font-size:3.4vh;font-weight:700;color:#ffe9a8;padding:0 14vh}
@@ -66,4 +82,5 @@ svg{display:block}
   .pn.busy{margin:0 0 1.4vh;-webkit-flex:4 1 0;flex:4 1 0}.pn.rdy{-webkit-flex:6 1 0;flex:6 1 0}
   .ttl{font-size:4.6vh}.brand{font-size:2.2vh}.ob.bs{width:5vh;height:5vh}.clock{font-size:3vh}
   .tick{font-size:2.6vh}.lg{display:none}
+  .rw .ob.big{width:16vh;height:16vh}.vb{display:block;text-align:center;padding-top:18vh}.vba{font-size:22vh;margin:0}.vbt{max-width:none}.vb1{font-size:6.4vh}.vb2{font-size:4.6vh}
 }
