@@ -1196,7 +1196,7 @@ function packOrderBags($items, $perbag, $products, $overbag) {
     $flush();
     return $overs;
 }
-// Labels per overzak voor het Windows-programma (map windows-labelprinter/). Zelfde sleutel als de bonnenprinter (PRINT_KEY, header X-Print-Key).
+// Labels per overzak voor het Windows-programma (map windows-bonprinter/). Zelfde sleutel als de bonnenprinter (PRINT_KEY, header X-Print-Key).
 // ?date=JJJJ-MM-DD: de bestellingen van die dag; ?id=N: een bestelling; ?q=tekst: zoeken (nummer, naam, bedrijf, telefoon). Zonder parameters: de eerstvolgende dag met bestellingen.
 if ($path === 'labels' && $m === 'GET') {
     header('Cache-Control: no-store');

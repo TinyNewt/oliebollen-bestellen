@@ -1,7 +1,7 @@
 # Labels per overzak afdrukken (Windows)
 
 Voor de voorbestellingen komt er een label op elke overzak. Dat kan via de CSV-export (P-touch Editor, mail merge), of met het aparte Windows-programma
-[labelprinter](../windows-labelprinter/README.md) (map `windows-labelprinter/` in deze repo). Dat programma haalt de labels op via deze site en print ze op de Brother QL-570, met afsnijden na elk label.
+[windows-bonprinter](../windows-bonprinter/README.md) (map `windows-bonprinter/` in deze repo). Dat programma haalt de labels op via deze site en print ze op de Brother QL-570, met afsnijden na elk label.
 
 ## Instellen op de site
 

@@ -104,7 +104,7 @@ De layout, de bestelkoppeling, de volgorde en de printopdracht (rasterdata voor 
 
 Het pictogram van het programma is hetzelfde als het icoon van de website (`ICON_URL` in `config.php`). Het wordt bij het bouwen automatisch opgehaald (`tools/maak_icoon.py`). Lukt dat niet, dan staat er een waarschuwing in het bouwlogboek en krijgt u een vervangend icoon.
 
-De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/labelprinter.yml` in de hoofdmap van de repo) bij elke wijziging in de map `windows-labelprinter/` op `main`, en komt dan bij *Releases* als "Labelprinter (Windows), nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
+De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/labelprinter.yml` in de hoofdmap van de repo) bij elke wijziging in de map `windows-bonprinter/` op `main`, en komt dan bij *Releases* als "Labelprinter (Windows), nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
 
 Zelf draaien (Windows of Linux, Python 3.10 of nieuwer):
 

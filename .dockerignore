@@ -7,5 +7,5 @@ data/*
 !data/.htaccess
 *.sqlite
 linux-bonprinter
-windows-labelprinter
+windows-bonprinter
 .github
