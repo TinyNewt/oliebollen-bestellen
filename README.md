@@ -19,6 +19,7 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - `/prep`: overzicht voor het inpakken en bakken
 - `/kraam`: bestellingen van klanten aan de kraam (zonder online bestelling) invoeren, klaarzetten en meegeven, met eigen K-nummers; ze verschijnen op het kijkscherm
 - Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, zie [docs/bonprinter.md](docs/bonprinter.md) en de aparte repo [oliebollen-bonprinter](https://github.com/TinyNewt/oliebollen-bonprinter)
+- Labels per overzak (optioneel): Windows-programma dat de labels van voorbestellingen op de Brother QL-570 afdrukt, op volgorde van afhalen, zie [docs/labelprinter.md](docs/labelprinter.md) en de aparte repo [oliebollen-labelprinter](https://github.com/TinyNewt/oliebollen-labelprinter)
 - `/klantscherm`: vrolijk oud-en-nieuw-scherm voor klanten aan de kraam met alleen nummers (wordt gebakken en klaar)
 - `/kiosk`: kijkscherm voor een tablet in de kraam: wat er nog ingepakt moet worden, zonder aanraking (met een eigen sleutel in de link)
 

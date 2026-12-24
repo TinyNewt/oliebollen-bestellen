@@ -1125,6 +1125,90 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
         $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'jobs' => $jobs]);
 }
+function sortSlot($t) { return preg_match('/(\d{1,2})[:.](\d{2})/', (string)$t, $m) ? sprintf('%02d:%02d', $m[1], $m[2]) : (string)$t; }
+// Overzakken van een bestelling: dezelfde indeling als packOrder() in private/js/admin.js (CSV-export). Geeft per overzak een lijst [naam => aantal].
+function bagOfProduct($p) {
+    if (array_key_exists('bag', $p)) return [(string)$p['bag'], (int)($p['bagcap'] ?? 0)];
+    $n = mb_strtolower((string)($p['name'] ?? ''));
+    if (preg_match('/oliebol|krentenbol|rozijnenbol|krenten/', $n)) return ['bollen', 12];
+    if (preg_match('/appelbeignet/', $n)) return ['appel', 5];
+    if (preg_match('/wafel/', $n)) return ['wafel', 5];
+    return ['', 0];
+}
+function packOrderBags($items, $perbag, $products, $overbag) {
+    $byId = []; foreach ($products as $p) $byId[(string)($p['id'] ?? '')] = $p;
+    $groups = [];
+    foreach ($items as $i) {
+        $id = (string)($i['id'] ?? '');
+        $p = $byId[$id] ?? ['id' => $id, 'name' => $i['name']];
+        [$bag0, $cap0] = bagOfProduct($p);
+        $pbn = (int)(is_array($perbag) ? ($perbag[$id] ?? 0) : 0);
+        $bag = $pbn > 0 ? '' : $bag0; $cap = $pbn > 0 ? ($cap0 > 0 ? min($pbn, $cap0) : $pbn) : $cap0;
+        $key = $bag !== '' ? 'b:' . $bag : 'p:' . $id;
+        if ($pbn > 0) {
+            if (!isset($groups[$key])) $groups[$key] = ['cap' => $cap, 'w' => $cap0 > 0 ? min(1, $cap / $cap0) : 1, 'items' => []];
+            $groups[$key]['items'][] = ['name' => (string)$i['name'], 'qty' => (int)$i['qty']];
+            continue;
+        }
+        if (!isset($groups[$key])) $groups[$key] = ['cap' => INF, 'w' => 1, 'items' => []];
+        if ($bag !== '' && $cap > 0 && $groups[$key]['cap'] === INF) $groups[$key]['cap'] = $cap;
+        $groups[$key]['items'][] = ['name' => (string)$i['name'], 'qty' => (int)$i['qty']];
+    }
+    $bags = [];
+    foreach ($groups as $g) {
+        $cur = []; $room = $g['cap'];
+        foreach ($g['items'] as $it) {
+            $left = $it['qty'];
+            while ($left > 0) {
+                if ($room == 0) { $bags[] = ['it' => $cur, 'w' => $g['w']]; $cur = []; $room = $g['cap']; }
+                $take = min($left, $room); $cur[] = ['name' => $it['name'], 'qty' => $take]; $left -= $take; $room -= $take;
+            }
+        }
+        if ($cur) $bags[] = ['it' => $cur, 'w' => $g['w']];
+    }
+    $per = max(1, (float)$overbag ?: 3); $overs = []; $m = []; $load = 0;
+    $flush = function () use (&$m, &$load, &$overs) { if ($m) { $o = []; foreach ($m as $k => $q) $o[] = ['name' => (string)$k, 'qty' => $q]; $overs[] = $o; } $m = []; $load = 0; };
+    foreach ($bags as $b) {
+        if ($load > 0 && $load + $b['w'] > $per + 1e-9) $flush();
+        foreach ($b['it'] as $x) { $k = (string)$x['name']; $m[$k] = ($m[$k] ?? 0) + $x['qty']; }
+        $load += $b['w'];
+    }
+    $flush();
+    return $overs;
+}
+// Labels per overzak voor het Windows-programma (oliebollen-labelprinter). Zelfde sleutel als de bonnenprinter (PRINT_KEY, header X-Print-Key).
+// ?date=JJJJ-MM-DD: de bestellingen van die dag; ?id=N: een bestelling. Zonder parameters: de eerstvolgende dag met bestellingen.
+if ($path === 'labels' && $m === 'GET') {
+    header('Cache-Control: no-store');
+    $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? '');
+    if (!printOn() || !hash_equals(PRINT_KEY, $given)) { usleep(400000); out(['err' => printOn() ? 'Geen toegang: controleer de sleutel.' : 'Zet PRINT_KEY (minimaal 16 tekens) in config.php.'], 403); }
+    $s = getS();
+    $cols = 'id,name,date,slot,items,status,done,note,perbag,biz,token,paypick';
+    $okRow = function ($r) { return ($r['date'] ?? '') !== '' && ($r['status'] === 'paid' || ($r['status'] === 'unpaid' && payAtPick($r))); };
+    $dates = [];
+    foreach (q("select $cols from orders where status in ('paid','unpaid') and done=0 and date<>'' order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC) as $r) if ($okRow($r)) {
+        $n = count(packOrderBags(json_decode((string)$r['items'], true) ?: [], json_decode((string)($r['perbag'] ?? ''), true) ?: [], $s['products'], $s['overbag'] ?? 3));
+        $dates[$r['date']] = ['date' => $r['date'], 'orders' => ($dates[$r['date']]['orders'] ?? 0) + 1, 'labels' => ($dates[$r['date']]['labels'] ?? 0) + $n];
+    }
+    ksort($dates);
+    if (isset($_GET['id'])) $rows = q("select $cols from orders where id=? and status in ('paid','unpaid') and date<>''", [(int)$_GET['id']])->fetchAll(PDO::FETCH_ASSOC);
+    else {
+        $want = (string)($_GET['date'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $want)) { $want = ''; foreach ($dates as $d => $_) if ($d >= date('Y-m-d')) { $want = $d; break; } if ($want === '' && $dates) $want = array_key_first($dates); }
+        $rows = $want === '' ? [] : array_values(array_filter(q("select $cols from orders where date=? and status in ('paid','unpaid') and done=0 order by slot,id", [$want])->fetchAll(PDO::FETCH_ASSOC), $okRow));
+        usort($rows, function ($a, $b) { return strcmp(sortSlot($a['slot']), sortSlot($b['slot'])) ?: $a['id'] <=> $b['id']; });
+    }
+    $orders = [];
+    foreach ($rows as $r) {
+        $items = json_decode((string)$r['items'], true) ?: []; $pb = json_decode((string)($r['perbag'] ?? ''), true) ?: []; $biz = json_decode((string)($r['biz'] ?? ''), true) ?: null;
+        $ov = packOrderBags($items, $pb, $s['products'], $s['overbag'] ?? 3); $n = count($ov); $labels = [];
+        foreach ($ov as $k => $it) $labels[] = ['n' => $k + 1, 'of' => $n, 'items' => $it, 'qr' => rtrim(BASE_URL, '/') . '/?o=' . $r['token'] . '&b=1&z=' . ($k + 1) . '&n=' . $n];
+        $wishes = []; foreach ($items as $i) if (!empty($pb[$i['id'] ?? ''])) $wishes[] = $i['name'] . ': ' . (int)$pb[$i['id']] . ' per zakje';
+        $orders[] = ['id' => (int)$r['id'], 'name' => ($biz && !empty($biz['company'])) ? $biz['company'] : (string)$r['name'], 'date' => $r['date'], 'slot' => (string)$r['slot'], 'paid' => $r['status'] === 'paid' ? 1 : 0, 'done' => (int)$r['done'],
+            'note' => trim((string)($r['note'] ?? '')), 'wishes' => $wishes, 'labels' => $labels];
+    }
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'dates' => array_values($dates), 'date' => $want ?? '', 'orders' => $orders]);
+}
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van online bestellingen, voorraad en administratie.
     authPickup();
     $today = date('Y-m-d');
