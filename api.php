@@ -1204,7 +1204,7 @@ if (strpos($path, 'admin/') === 0) {
     }
     if ($path === 'admin/links' && $m === 'GET') { // eenmalige links met status
         $rows = q("select * from links order by created desc limit 100")->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($rows as &$r) { $o = linkOrder($r['token']); $r['order'] = $o ? ['id' => (int)$o['id'], 'name' => $o['name'], 'status' => $o['status']] : null; $r['created'] = (int)$r['created']; }
+        foreach ($rows as &$r) { $o = linkOrder($r['token']); $r['order'] = $o ? ['id' => (int)$o['id'], 'name' => $o['name'], 'status' => $o['status']] : null; $r['created'] = (int)$r['created']; $r['closed'] = !empty($r['closing']) && date('Y-m-d H:i') > closingAt((string)$r['date'], (string)$r['slot']); }
         out($rows);
     }
     if ($path === 'admin/link/preview' && $m === 'POST') { // de mail met een markering op de plek van het bericht, zodat het beheer het kader kan tonen
@@ -1229,6 +1229,8 @@ if (strpos($path, 'admin/') === 0) {
         if ($t === '') out(['err' => 'Kies een tijdblok of vul een tijd in.'], 400);
         if (($t = normTime($t)) === null) out(['err' => 'Ongeldige tijd. Gebruik bijvoorbeeld 12:00.'], 400);
         }
+        if (!empty($body['closing']) && date('Y-m-d H:i') > closingAt($d, $t)) // een link die meteen gesloten is, heeft geen zin
+            out(['err' => $d === '' ? 'De sluitingstijd uit de instellingen is al verstreken, de link zou meteen gesloten zijn. Pas eerst de sluitingstijd aan, of zet "sluitingstijd geldt" uit.' : 'Afhalen op ' . nl($d) . ' ' . substr($d, 0, 4) . ' kan niet meer: de sluitingstijd daarvoor (de dag ervoor om 23:59) is al verstreken, de link zou meteen gesloten zijn. Controleer de datum en het jaar, of zet "sluitingstijd geldt" uit.'], 400);
         $tok = bin2hex(random_bytes(10));
         $em = trim((string)($body['email'] ?? ''));
         if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['err' => 'Ongeldig e-mailadres.'], 400);

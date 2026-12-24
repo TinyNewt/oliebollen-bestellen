@@ -34,7 +34,8 @@ async function init(){
     $('app').innerHTML='<div class="card" data-style="text-align:center">'+UI.ns(cfg.stopHtml)+'</div>';
     if(URLW)window.RD=setInterval(()=>{n--;if($('cd'))$('cd').textContent=n;if(n<=0){clearInterval(window.RD);location.href=URLW}},1000);
     return}
-  if(LINK?LINK.closed:cfg.closed)return $('app').innerHTML=UI.ns(cfg.closedHtml)||'<p class="err"><b>Online bestellen is gesloten.</b></p>';
+  if(LINK&&LINK.closed)return $('app').innerHTML='<div class="card" data-style="text-align:center"><p class="err"><b>Deze link is niet meer geldig.</b></p><p>'+(LINK.date?'Bestellen voor afhalen op '+esc(day(LINK.date))+' '+esc(String(LINK.date).slice(0,4))+' is niet meer mogelijk.':'Bestellen via deze link is niet meer mogelijk.')+' Neem gerust contact met ons op, of kom langs bij de kraam.</p></div>';
+  if(!LINK&&cfg.closed)return $('app').innerHTML=UI.ns(cfg.closedHtml)||'<p class="err"><b>Online bestellen is gesloten.</b></p>';
   const deals=p=>{const g=p.group||p.id,d={};cfg.products.filter(x=>(x.group||x.id)===g).forEach(x=>(x.deals||[]).forEach(e=>d[e.qty]=d[e.qty]||e.price));
     return Object.entries(d).sort((a,b)=>b[0]-a[0]).map(([q,c])=>q+' voor '+eur(c)).join(' · ')};
   const notes=Object.values(cfg.products.reduce((m,p)=>{if(p.group)(m[p.group]=m[p.group]||[]).push(p);return m},{}))
