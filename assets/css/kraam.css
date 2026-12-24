@@ -102,6 +102,38 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
  header{padding:8px 10px}header b{font-size:17px}
  .card{padding:9px}
 }
+/* telefoon (rechtop): gewoon scrollen, producten in twee kolommen, totaal en opslaan blijven onderin beeld */
+@media (max-width:739px){
+ header{flex-wrap:wrap}
+ header #upd{font-size:12px;margin:0 6px;-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;line-height:1.2}
+ a.nav{padding:5px 9px;font-size:14px}
+ .pwb{order:9;flex:none;width:100%;margin:6px 0 0;text-align:center}
+ .nt{font-size:15px}
+ .sv{position:-webkit-sticky;position:sticky;bottom:0;z-index:10;background:#fff;margin:6px -9px -9px;padding:2px 9px 9px;border-top:2px solid #c3d5e6;border-radius:0 0 10px 10px}
+ .tt{height:30px;margin-top:2px}
+ .tt b{font-size:24px}
+ .pay{margin-top:2px}
+ .pay .pb{padding:7px 8px}
+ .act{margin-top:6px}
+ .act .big{padding:10px;font-size:20px}
+ .lh{flex-wrap:wrap}
+ .lh .cs{display:none}
+ .lh .sec3{margin:12px 0 6px}
+ .lhr{margin:6px 0}
+ #prods.d1 .pr2{display:inline-block;vertical-align:top;width:49%;margin:0 2% 8px 0;padding:6px 8px 8px;border:1px solid #cfdbe7;border-radius:10px;background:#f7fafd;overflow:visible}
+ #prods.d1 .pr2:nth-child(2n){margin-right:0}
+ #prods.d1 .pn{font-size:17px;margin-bottom:4px;line-height:1.15}
+ #prods.d1 .st{float:none;display:-webkit-box;display:-webkit-flex;display:flex}
+ #prods.d1 .st button{-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;min-width:0;min-height:48px;font-size:24px;padding:4px 2px}
+ #prods.d1 .st .v{min-width:0;font-size:26px}
+ #prods.d1 .qk{float:none;display:block;margin-top:6px;text-align:left}
+ #prods.d1 .qk button{min-width:50px;min-height:42px;font-size:17px;margin:0 6px 0 0;padding:4px 8px}
+ #prods.d1 .st button:last-child{margin-right:0}
+ #prods.d1 .pr2{padding:5px 7px 6px;margin-bottom:6px}
+ #prods.d1 .st button{min-height:44px}
+ #prods.d1 .qk{margin-top:4px}
+ #prods.d1 .qk button{min-height:38px;min-width:46px;margin-right:5px}
+}
 /* tablet (liggend en staand): een vast scherm zonder scrollen. Links een nieuwe bestelling invoeren, rechts wat loopt, in pagina's als het niet past. */
 @media (min-width:740px){
  html,body{height:100%;overflow:hidden;overscroll-behavior:none}

@@ -71,7 +71,7 @@
   function fitProds() {
     var p = $('prods'), g = document.querySelector('.kgrid'), steps = ['', 'd1', 'd2', 'd3'], i;
     if (!p) return; p.className = ''; eqProds(p); if (g) g.className = 'kgrid';
-    if (!fixedMode()) return;
+    if (!fixedMode()) { p.className = 'd1'; eqProds(p); return; } // telefoon: twee kolommen, de pagina scrolt gewoon
     i = 0;
     while (p.scrollHeight > p.clientHeight + 1 && i + 1 < steps.length) {
       i++; p.className = steps[i]; if (g) g.className = 'kgrid' + (steps[i] === 'd3' ? ' w' : ''); // laatste stap: drie kolommen, het formulier wordt breder

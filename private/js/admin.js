@@ -463,17 +463,28 @@ async function wkLoad(){
   $('wksum').textContent='('+j.today+' vandaag)';cfg.wkAll=j.all;wkStats()}
 let WKS=null;
 async function wkStats(){
-  const j=await api('api/admin/walkin/stats');if(!j||j.err)return;WKS=j;$('wkt').checked=j.track;
+  const dsel=$('wkday'),dv=dsel.value;const j=await api('api/admin/walkin/stats'+(dv?'?day='+encodeURIComponent(dv):''));if(!j||j.err)return;WKS=j;$('wkt').checked=j.track;
+  dsel.innerHTML='<option value="">Alle dagen samen</option>'+j.days.map(d=>`<option value="${esc(d.day)}">${esc(dayY(d.day))}</option>`).join('');dsel.value=j.days.some(d=>d.day===dv)?dv:'';
   const pl=a=>a.map(p=>`${p.qty}× ${esc(p.name)}`).join(', ');
   $('wkst').innerHTML=j.days.length?`<table class="tbl" data-style="border-collapse:collapse;width:100%"><tr><th data-style="text-align:left">Dag</th><th data-style="text-align:right">Bestellingen</th><th data-style="text-align:right">Bedrag</th><th data-style="text-align:left;padding-left:12px">Verkocht</th></tr>`+
     j.days.map(d=>`<tr><td>${esc(dayY(d.day))}</td><td data-style="text-align:right">${d.orders}</td><td data-style="text-align:right">${eur(d.total)}</td><td data-style="padding-left:12px">${pl(d.products)}</td></tr>`).join('')+
     `<tr data-style="font-weight:700;border-top:2px solid #999"><td>Totaal</td><td data-style="text-align:right">${j.sum.orders}</td><td data-style="text-align:right">${eur(j.sum.total)}</td><td data-style="padding-left:12px">${pl(j.sum.products)}</td></tr></table>`:'<small>Nog geen kraamverkoop vastgelegd.</small>';
-  $('wkcsv').disabled=!j.days.length;$('wkx').disabled=!j.days.length}
+  $('wkcsv').disabled=!j.days.length;$('wkcsvh').disabled=!j.hours.length;$('wkx').disabled=!j.days.length;
+  const mi=Math.max(1,...j.hours.map(h=>Math.max(h.in,h.out))),top=Math.max(0,...j.hours.map(h=>h.in)),hh=h=>String(h).padStart(2,'0')+':00 - '+String((h+1)%24).padStart(2,'0')+':00';
+  $('wkhr').innerHTML=j.hours.length?`<table data-style="border-collapse:collapse;width:100%"><tr><th data-style="text-align:left">Uur</th><th data-style="text-align:left;width:34%">Ingevoerd</th><th data-style="text-align:left;width:26%">Meegegeven</th><th data-style="text-align:right">Gem. tijd</th></tr>`+
+    j.hours.map(h=>`<tr data-style="border-top:1px solid #e3e3e3${h.in===top&&top?';font-weight:700':''}"><td>${hh(h.h)}</td><td><span data-style="display:inline-block;vertical-align:middle;height:12px;border-radius:3px;background:#1f5f8b;width:${Math.round(h.in/mi*60)}%"></span> ${h.in} <small data-style="color:#666">(${h.pcs} stuks)</small></td><td><span data-style="display:inline-block;vertical-align:middle;height:12px;border-radius:3px;background:#2a8a3a;width:${Math.round(h.out/mi*60)}%"></span> ${h.out}</td><td data-style="text-align:right">${h.wait==null?'-':String(h.wait).replace('.',',')+' min'}</td></tr>`).join('')+`</table>`:'<small>Nog geen tijden vastgelegd.</small>'}
 async function wkTrack(){const on=$('wkt').checked;const j=await api('api/admin/walkin/track','POST',{on:on});if(j&&j.err)UI.alert(j.err);await wkStats()}
 async function wkStatReset(){
   if(!await UI.confirm('De hele kraamstatistiek wissen?\n\nDit kan niet ongedaan worden gemaakt. Handig om testbestellingen weg te halen voor het seizoen begint.',{ok:'Ja, wissen',title:'Statistiek wissen'}))return;
   const j=await api('api/admin/walkin/stats-reset','POST',{});if(j.err)return UI.alert(j.err);
   $('wksm').textContent='Statistiek gewist ✔';await wkStats()}
+function wkCsvH(){
+  if(!WKS||!WKS.hours.length)return;
+  const q=v=>{v=String(v==null?'':v);return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const lines=WKS.hours.map(h=>[WKS.day||'alle dagen',String(h.h).padStart(2,'0')+':00',h.in,h.pcs,h.out,h.wait==null?'':String(h.wait).replace('.',',')]);
+  const csv='\ufeff'+[['Dag','Uur','Bestellingen ingevoerd','Stuks ingevoerd','Bestellingen meegegeven','Gem. minuten tot meegegeven'],...lines].map(r=>r.map(q).join(';')).join('\r\n')+'\r\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kraamverkoop-per-uur.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function wkCsv(){
   if(!WKS||!WKS.days.length)return;
   const q=v=>{v=String(v==null?'':v);return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -609,7 +620,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({wkReset,wkTrack,wkStatReset,wkCsv,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

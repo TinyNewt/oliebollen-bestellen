@@ -9,7 +9,7 @@
 <title>Kraam - {{bedrijf}}</title>
 <!--ICONS-->
 
-<link rel="stylesheet" href="assets/css/kraam.css?v=18">
+<link rel="stylesheet" href="assets/css/kraam.css?v=21">
 </head>
 <body>
 <header><b>Kraam</b><span id="upd"></span><button type="button" class="pwb" id="pw" data-onclick="printInfo()" hidden></button><span class="hs"><a class="nav" href="prep">Voorbereiden &rarr;</a><button type="button" class="out lo" data-onclick="logout()">Uitloggen</button></span></header>
@@ -19,11 +19,13 @@
   <div class="card nw">
     <div class="nt"><b>Nieuwe bestelling aan de kraam</b> <span class="muted">(geen online bestelling)</span></div>
     <div id="prods"></div>
+    <div class="sv">
     <div class="tt" id="tt">Totaal <b id="ttv">€ 0,00</b></div>
     <div class="pay">
       <button type="button" class="pb on" id="p0" data-onclick="setPaid(0)">Nog afrekenen</button><button type="button" class="pb" id="p1" data-onclick="setPaid(1)">Betaald</button>
     </div>
     <div class="act"><button type="button" class="big" id="save" data-onclick="save()">Opslaan</button><button type="button" class="sec" data-onclick="clearCart()">Wissen</button></div>
+    </div>
   </div>
   </div>
   <div class="kright">
@@ -34,7 +36,7 @@
 <p class="foot"><button type="button" class="out" data-onclick="logout()">Uitloggen</button></p>
 </main>
 <div id="toast" class="toast" aria-live="polite" hidden></div>
-<script src="api/asset/kraam.js?v=11"></script>
-<script src="assets/js/vol.js?v=2"></script>
+<script src="api/asset/kraam.js?v=12"></script>
+<script src="assets/js/vol.js?v=3"></script>
 </body>
 </html>

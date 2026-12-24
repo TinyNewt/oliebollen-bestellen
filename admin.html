@@ -171,7 +171,11 @@
  <p><small>Wat er aan de kraam is verkocht (<code>/kraam</code>): per dag en per product, zonder K-nummers. Handig omdat de Zettle alleen een bedrag kent. De statistiek blijft bewaard als u de K-nummers hieronder wist. Een verwijderde kraambestelling telt niet mee. Het bedrag is berekend met de prijslijst op het moment van invoeren.</small></p>
  <label data-style="font-weight:400"><input type="checkbox" id="wkt" data-onchange="wkTrack()"> kraambestellingen bijhouden voor de statistiek</label>
  <div id="wkst" data-style="margin-top:8px"></div>
- <div data-style="margin-top:8px"><button type="button" id="wkcsv" data-onclick="wkCsv()" data-style="padding:6px 10px">Download CSV</button> <button type="button" id="wkx" data-onclick="wkStatReset()" data-style="padding:6px 10px">Statistiek wissen</button> <span id="wksm"></span></div>
+ <h4 data-style="margin:14px 0 4px">Drukste uren</h4>
+ <p><small>Per uur (heel uur): hoeveel bestellingen er zijn <b>ingevoerd</b> en hoeveel er zijn <b>meegegeven</b>, plus de gemiddelde tijd tussen invoeren en meegeven van de bestellingen uit dat uur. Het drukste uur is vet.</small></p>
+ <label data-style="font-weight:400">Dag: <select id="wkday" data-onchange="wkStats()"><option value="">Alle dagen samen</option></select></label>
+ <div id="wkhr" data-style="margin-top:6px"></div>
+ <div data-style="margin-top:8px"><button type="button" id="wkcsv" data-onclick="wkCsv()" data-style="padding:6px 10px">Download CSV per dag</button> <button type="button" id="wkcsvh" data-onclick="wkCsvH()" data-style="padding:6px 10px">Download CSV per uur</button> <button type="button" id="wkx" data-onclick="wkStatReset()" data-style="padding:6px 10px">Statistiek wissen</button> <span id="wksm"></span></div>
  <h4 data-style="margin:18px 0 4px">K-nummers resetten</h4>
  <p><small>De bestellingen die aan de kraam worden ingevoerd (<b>K-nummers</b>, op <code>/kraam</code>). Handig na het testen of bij een nieuwe dag. De nummering begint daarna weer bij <b>K1</b>. De statistiek, online bestellingen en de administratie veranderen niet. Zijn er klanten die nog een K-nummer in hun hand hebben, wis dan niets.</small></p>
  <div><b id="wkn">…</b> kraambestellingen vandaag (<b id="wkact">…</b> nog open of klaar). Het volgende nummer wordt nu <b id="wknext">…</b>.</div>
