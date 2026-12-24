@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""Oliebollen labelprinter voor Windows: print de labels per overzak van de online bestellingen op de Brother QL-570.
+
+Zonder opties opent het venster. Voor de opdrachtregel:
+  labelprinter.exe --lijst-printers
+  labelprinter.exe --testlabel
+  labelprinter.exe --voorbeeld voorbeeld.png
+  labelprinter.exe --dag 2026-12-31            alle labels van die dag (op volgorde van afhalen)
+  labelprinter.exe --bestelling 17             alle labels van een bestelling
+  ... --naar-map labels                         opslaan als PNG in plaats van printen
+
+Copyright (C) Arnolds Fun & Foods. Licentie: AGPL-3.0.
+"""
+import argparse
+import os
+import queue
+import sys
+import threading
+
+import label_api
+import label_config
+import label_core
+import label_render
+import label_send
+
+VERSIE = "1.0"
+
+
+def cli(a):
+    c = label_config.laad()
+    url, sleutel = a.url or c["url"], a.sleutel or c["sleutel"]
+    printer = a.printer or label_send.kies_printer(c["printer"])
+    if a.logo or a.logo_weg:
+        try:
+            label_config.zet_logo("" if a.logo_weg else a.logo)
+        except Exception as e:
+            print("Fout: dat is geen bruikbare afbeelding (%s)." % e)
+            return 1
+        print("eigen logo verwijderd" if a.logo_weg else "eigen logo opgeslagen: " + label_config.lokaal_logo())
+        return 0
+    if a.lijst_printers:
+        for n in label_send.lijst_printers():
+            print(n)
+        return 0
+    if a.voorbeeld:
+        label_core.testlabel()[0].save(a.voorbeeld)
+        print("voorbeeld opgeslagen:", a.voorbeeld)
+        return 0
+    if a.testlabel:
+        ims = label_core.testlabel()
+        if a.naar_map:
+            print(label_core.bewaar_png(ims, [(label_render.voorbeeld_order(), label_render.voorbeeld_label())], a.naar_map)[0])
+        else:
+            label_core.print_lijst(printer, ims)
+            print("testlabel afgedrukt op", printer)
+        return 0
+    try:
+        if a.bestelling:
+            data = label_api.haal(url, sleutel, id=a.bestelling)
+        elif a.dag:
+            data = label_api.haal(url, sleutel, date=a.dag)
+        else:
+            print("Geef --dag JJJJ-MM-DD of --bestelling NUMMER op, of start het programma zonder opties.")
+            return 2
+    except label_api.ApiFout as e:
+        print("Fout:", e)
+        return 1
+    lijst = label_core.paren(data)
+    if not lijst:
+        print("Geen labels gevonden.")
+        return 1
+    melding = label_core.zoek_logo(data)[1]
+    if melding:
+        print("Let op:", melding)
+    ims = label_core.afbeeldingen(data, lijst)
+    if a.naar_map:
+        pad = label_core.bewaar_png(ims, lijst, a.naar_map)
+        print("%d labels opgeslagen in %s" % (len(pad), a.naar_map))
+        return 0
+    if not printer:
+        print("Geen printer gevonden. Geef er een op met --printer 'Brother QL-570'.")
+        return 1
+    label_core.print_lijst(printer, ims, lambda k, n: print("label %d van %d" % (k, n)))
+    print("klaar: %d labels afgedrukt op %s" % (len(ims), printer))
+    return 0
+
+
+class Venster:
+    def __init__(self):
+        import tkinter as tk
+        from tkinter import messagebox, ttk
+        self.tk, self.ttk, self.mb = tk, ttk, messagebox
+        self.root = tk.Tk()
+        self.root.title("Oliebollen labelprinter %s" % VERSIE)
+        self.root.geometry("760x600")
+        self.q = queue.Queue()
+        self.cfg = label_config.laad()
+        self.data = None
+        self.dagen = []
+        self.bezig = False
+        self.bouw()
+        self.root.after(100, self.poll)
+        if not self.cfg["url"] or not self.cfg["sleutel"]:
+            self.root.after(300, self.instellingen)
+        else:
+            self.ververs()
+
+    # --- opbouw ---
+    def bouw(self):
+        tk, ttk = self.tk, self.ttk
+        top = ttk.Frame(self.root, padding=8)
+        top.pack(fill="x")
+        ttk.Label(top, text="Dag:").pack(side="left")
+        self.dag = ttk.Combobox(top, state="readonly", width=42)
+        self.dag.pack(side="left", padx=6)
+        self.dag.bind("<<ComboboxSelected>>", lambda e: self.laad_dag())
+        ttk.Button(top, text="Verversen", command=self.ververs).pack(side="left")
+        ttk.Button(top, text="Instellingen", command=self.instellingen).pack(side="right")
+
+        mid = ttk.Frame(self.root, padding=(8, 0))
+        mid.pack(fill="both", expand=True)
+        kol = ("tijd", "nr", "naam", "zakken", "betaald")
+        self.lijst = ttk.Treeview(mid, columns=kol, show="headings", selectmode="extended")
+        for k, t, w in (("tijd", "Tijdblok", 120), ("nr", "Nr", 60), ("naam", "Naam", 300), ("zakken", "Overzakken", 90), ("betaald", "Betaling", 110)):
+            self.lijst.heading(k, text=t)
+            self.lijst.column(k, width=w, anchor="w")
+        sb = ttk.Scrollbar(mid, orient="vertical", command=self.lijst.yview)
+        self.lijst.configure(yscrollcommand=sb.set)
+        self.lijst.pack(side="left", fill="both", expand=True)
+        sb.pack(side="left", fill="y")
+
+        knoppen = ttk.Frame(self.root, padding=8)
+        knoppen.pack(fill="x")
+        self.b_alles = ttk.Button(knoppen, text="Alle labels van deze dag afdrukken", command=self.druk_alles)
+        self.b_alles.pack(side="left")
+        self.b_sel = ttk.Button(knoppen, text="Geselecteerde bestellingen afdrukken", command=self.druk_selectie)
+        self.b_sel.pack(side="left", padx=6)
+        ttk.Button(knoppen, text="Voorbeeld", command=self.voorbeeld).pack(side="left")
+
+        een = ttk.Frame(self.root, padding=(8, 0, 8, 4))
+        een.pack(fill="x")
+        ttk.Label(een, text="Losse bestelling, nummer:").pack(side="left")
+        self.nr = ttk.Entry(een, width=8)
+        self.nr.pack(side="left", padx=6)
+        self.nr.bind("<Return>", lambda e: self.druk_nummer())
+        ttk.Button(een, text="Afdrukken", command=self.druk_nummer).pack(side="left")
+        ttk.Button(een, text="Testlabel", command=self.test).pack(side="right")
+        ttk.Button(een, text="Teksten aanpassen (tip en groet)", command=self.open_map).pack(side="right", padx=6)
+
+        self.status = tk.StringVar(value="")
+        ttk.Label(self.root, textvariable=self.status, padding=(8, 4), relief="sunken", anchor="w").pack(fill="x", side="bottom")
+
+    # --- hulp ---
+    def zet(self, tekst):
+        self.status.set(tekst)
+
+    def poll(self):
+        try:
+            while True:
+                self.q.get_nowait()()
+        except queue.Empty:
+            pass
+        self.root.after(100, self.poll)
+
+    def thread(self, werk, klaar, bezig_tekst):
+        """werk() draait op de achtergrond; klaar(resultaat, fout) op het scherm."""
+        if self.bezig:
+            return
+        self.bezig = True
+        self.zet(bezig_tekst)
+
+        def run():
+            try:
+                r, f = werk(), None
+            except Exception as e:  # alles netjes melden in plaats van stil crashen
+                r, f = None, e
+            self.q.put(lambda: self.klaar(klaar, r, f))
+        threading.Thread(target=run, daemon=True).start()
+
+    def klaar(self, klaar, r, f):
+        self.bezig = False
+        klaar(r, f)
+
+    def fout(self, f):
+        self.zet("Mislukt: %s" % f)
+        self.mb.showerror("Mislukt", str(f))
+
+    # --- gegevens ---
+    def ververs(self):
+        self.thread(lambda: label_api.haal(self.cfg["url"], self.cfg["sleutel"]), self.na_ververs, "Bezig met ophalen ...")
+
+    def na_ververs(self, data, f):
+        if f:
+            return self.fout(f)
+        self.dagen = data.get("dates", [])
+        self.dag["values"] = [label_core.tekst_dag(d) for d in self.dagen]
+        if self.dagen:
+            i = next((k for k, d in enumerate(self.dagen) if d["date"] == data.get("date")), 0)
+            self.dag.current(i)
+            self.toon(data)
+        else:
+            self.dag.set("")
+            self.toon({"orders": []})
+            self.zet("Er zijn geen betaalde bestellingen om af te drukken.")
+
+    def laad_dag(self):
+        i = self.dag.current()
+        if i < 0:
+            return
+        d = self.dagen[i]["date"]
+        self.thread(lambda: self.haal_met_logo(date=d), lambda r, f: self.fout(f) if f else self.toon(r), "Bezig met ophalen ...")
+
+    def haal_met_logo(self, **q):
+        data = label_api.haal(self.cfg["url"], self.cfg["sleutel"], **q)
+        data["_logomelding"] = label_core.zoek_logo(data)[1]  # in de achtergrond: het logo kan van internet komen
+        return data
+
+    def toon(self, data):
+        self.data = data
+        self.lijst.delete(*self.lijst.get_children())
+        for o in data.get("orders", []):
+            self.lijst.insert("", "end", iid=str(o["id"]), values=(label_render.tijd_tekst(o["slot"]), "#%s" % o["id"], o["name"], len(o.get("labels", [])), "Betaald" if o.get("paid") else "Nog te betalen"))
+        n = sum(len(o.get("labels", [])) for o in data.get("orders", []))
+        self.zet("%s, %s. Ze worden afgedrukt op volgorde van afhalen." % (label_core.meervoud(len(data.get("orders", [])), "bestelling", "bestellingen"), label_core.meervoud(n, "label", "labels")) + ("  LET OP: geen logo! Zie Instellingen > Logo kiezen." if data.get("_logomelding") else ""))
+        if data.get("_logomelding") and not getattr(self, "_logo_gemeld", False):
+            self._logo_gemeld = True
+            self.mb.showwarning("Geen logo", data["_logomelding"])
+
+    # --- afdrukken ---
+    def printer(self):
+        p = label_send.kies_printer(self.cfg.get("printer", ""))
+        if not p:
+            self.mb.showwarning("Geen printer", "Kies bij Instellingen de printer (de Brother QL-570).")
+        return p
+
+    def druk(self, lijst, data, titel):
+        if not lijst:
+            self.mb.showinfo("Niets te doen", "Er zijn geen labels om af te drukken.")
+            return
+        p = self.printer()
+        if not p:
+            return
+        if not self.mb.askyesno("Afdrukken", "%s afdrukken voor %s op %s?" % (label_core.meervoud(len(lijst), "label", "labels"), titel, p)):
+            return
+
+        def werk():
+            ims = label_core.afbeeldingen(data, lijst)
+            label_core.print_lijst(p, ims, lambda k, n: self.q.put(lambda: self.zet("Label %d van %d afgedrukt" % (k, n))))
+            return len(ims)
+
+        def klaar(n, f):
+            if f:
+                return self.fout(f)
+            self.zet("Klaar: %s afgedrukt." % label_core.meervoud(n, "label", "labels"))
+            self.mb.showinfo("Klaar", "%s afgedrukt." % label_core.meervoud(n, "label", "labels"))
+        self.thread(werk, klaar, "Bezig met tekenen en afdrukken ...")
+
+    def druk_alles(self):
+        if not self.data:
+            return
+        self.druk(label_core.paren(self.data), self.data, self.dag.get().split(" (")[0] or "deze dag")
+
+    def druk_selectie(self):
+        if not self.data:
+            return
+        ids = {int(i) for i in self.lijst.selection()}
+        if not ids:
+            self.mb.showinfo("Selecteer eerst", "Klik eerst op een of meer bestellingen in de lijst (Ctrl of Shift voor meer).")
+            return
+        self.druk(label_core.paren(self.data, ids), self.data, label_core.meervoud(len(ids), "bestelling", "bestellingen"))
+
+    def druk_nummer(self):
+        t = self.nr.get().strip().lstrip("#")
+        if not t.isdigit():
+            self.mb.showinfo("Nummer", "Vul een bestelnummer in, bijvoorbeeld 17.")
+            return
+        if self.bezig:
+            return
+        self.thread(lambda: label_api.haal(self.cfg["url"], self.cfg["sleutel"], id=int(t)),
+                    lambda r, f: self.fout(f) if f else self.druk(label_core.paren(r), r, "bestelling #%s" % t), "Bezig met ophalen ...")
+
+    def voorbeeld(self):
+        from PIL import ImageTk
+        if not self.data:
+            return
+        sel = self.lijst.selection()
+        lijst = label_core.paren(self.data, {int(sel[0])} if sel else None)[:1]
+        if not lijst:
+            self.mb.showinfo("Voorbeeld", "Selecteer eerst een bestelling.")
+            return
+        im = label_core.afbeeldingen(self.data, lijst)[0]
+        w = self.tk.Toplevel(self.root)
+        w.title("Voorbeeld: bestelling #%s, zak %s" % (lijst[0][0]["id"], lijst[0][1]["n"]))
+        c = self.tk.Canvas(w, width=im.size[0] // 2 + 20, height=min(700, im.size[1] // 2), bg="#888")
+        s = self.ttk.Scrollbar(w, orient="vertical", command=c.yview)
+        c.configure(yscrollcommand=s.set, scrollregion=(0, 0, im.size[0] // 2 + 20, im.size[1] // 2 + 20))
+        klein = im.resize((im.size[0] // 2, im.size[1] // 2))
+        w._foto = ImageTk.PhotoImage(klein)
+        c.create_image(10, 10, image=w._foto, anchor="nw")
+        c.pack(side="left", fill="both", expand=True)
+        s.pack(side="left", fill="y")
+
+    def test(self):
+        p = self.printer()
+        if not p:
+            return
+        self.thread(lambda: label_core.print_lijst(p, label_core.testlabel()),
+                    lambda r, f: self.fout(f) if f else self.zet("Testlabel afgedrukt op %s" % p), "Testlabel wordt afgedrukt ...")
+
+    def open_map(self):
+        import os
+        label_config.teksten()
+        m = label_config.map_pad()
+        if sys.platform.startswith("win"):
+            os.startfile(m)  # noqa
+        else:
+            self.mb.showinfo("Map", m)
+
+    def instellingen(self):
+        tk, ttk = self.tk, self.ttk
+        w = tk.Toplevel(self.root)
+        w.title("Instellingen")
+        w.transient(self.root)
+        w.grab_set()
+        f = ttk.Frame(w, padding=12)
+        f.pack(fill="both", expand=True)
+        velden = {}
+        for r, (k, t, extra) in enumerate((("url", "Adres van de bestelsite", {}), ("sleutel", "Sleutel (PRINT_KEY uit config.php)", {"show": "*"}))):
+            ttk.Label(f, text=t).grid(row=r, column=0, sticky="w", pady=4)
+            e = ttk.Entry(f, width=46, **extra)
+            e.insert(0, self.cfg.get(k, ""))
+            e.grid(row=r, column=1, padx=8)
+            velden[k] = e
+        ttk.Label(f, text="Printer").grid(row=2, column=0, sticky="w", pady=4)
+        namen = label_send.lijst_printers()
+        pr = ttk.Combobox(f, width=43, values=namen)
+        pr.set(label_send.kies_printer(self.cfg.get("printer", "")))
+        pr.grid(row=2, column=1, padx=8)
+
+        ttk.Label(f, text="Logo bovenaan").grid(row=3, column=0, sticky="w", pady=4)
+        lg = ttk.Frame(f)
+        lg.grid(row=3, column=1, sticky="w", padx=8)
+        lgtxt = tk.StringVar()
+
+        def logotekst():
+            p = label_config.lokaal_logo()
+            lgtxt.set(("Eigen logo: " + os.path.basename(p)) if p else "Het logo van de site")
+        logotekst()
+        ttk.Label(lg, textvariable=lgtxt, width=24).pack(side="left")
+
+        def kies():
+            from tkinter import filedialog
+            pad = filedialog.askopenfilename(parent=w, title="Kies uw logo", filetypes=[("Afbeelding", "*.png *.jpg *.jpeg *.webp *.bmp *.gif"), ("Alle bestanden", "*.*")])
+            if pad:
+                try:
+                    label_config.zet_logo(pad)
+                except Exception as e:
+                    self.mb.showerror("Logo", "Dat is geen bruikbare afbeelding: %s" % e)
+                logotekst()
+
+        def weg():
+            label_config.zet_logo("")
+            logotekst()
+        ttk.Button(lg, text="Kies logo ...", command=kies).pack(side="left", padx=4)
+        ttk.Button(lg, text="Verwijderen", command=weg).pack(side="left")
+
+        def opslaan():
+            self.cfg = {"url": velden["url"].get().strip(), "sleutel": velden["sleutel"].get().strip(), "printer": pr.get().strip()}
+            label_config.bewaar(self.cfg)
+            w.destroy()
+            self.ververs()
+        ttk.Button(f, text="Opslaan", command=opslaan).grid(row=4, column=1, sticky="e", pady=10)
+
+    def start(self):
+        self.root.mainloop()
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Oliebollen labelprinter")
+    p.add_argument("--url")
+    p.add_argument("--sleutel")
+    p.add_argument("--printer", help="Windows-printernaam, bijvoorbeeld 'Brother QL-570'")
+    p.add_argument("--lijst-printers", action="store_true")
+    p.add_argument("--logo", metavar="BESTAND", help="kies een eigen logo (PNG of JPG) voor bovenaan de labels")
+    p.add_argument("--logo-weg", action="store_true", help="verwijder het eigen logo (dan geldt het logo van de site)")
+    p.add_argument("--voorbeeld", metavar="BESTAND.PNG")
+    p.add_argument("--testlabel", action="store_true")
+    p.add_argument("--dag", metavar="JJJJ-MM-DD")
+    p.add_argument("--bestelling", type=int)
+    p.add_argument("--naar-map", metavar="MAP", help="sla de labels op als PNG in plaats van te printen")
+    a = p.parse_args(argv)
+    if any([a.lijst_printers, a.voorbeeld, a.testlabel, a.dag, a.bestelling, a.logo, a.logo_weg]):
+        return cli(a)
+    Venster().start()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,72 @@
+"""Verbindt ophalen, tekenen en printen. De volgorde is steeds die van afhalen: tijdblok, daarna bestelnummer, daarna zaknummer."""
+import os
+
+import label_api
+import label_config
+import label_render
+import label_send
+
+
+def paren(data, ids=None):
+    """[(bestelling, label)] in de volgorde van de server (tijdblok, bestelnummer, zak). ids = alleen deze bestelnummers."""
+    uit = []
+    for o in data.get("orders", []):
+        if ids is not None and o["id"] not in ids:
+            continue
+        for lb in o.get("labels", []):
+            uit.append((o, lb))
+    return uit
+
+
+def zoek_logo(data):
+    """(logo, melding). Eerst het eigen logo.png in de programmamap, anders het logo dat de site opgeeft. melding is leeg als het gelukt is."""
+    pad = label_config.lokaal_logo()
+    if pad:
+        logo = label_api.laad_logo_bestand(pad)
+        if logo is not None:
+            return logo, ""
+        return None, "Het eigen logo (%s) kan niet gelezen worden." % pad
+    url = (data or {}).get("logo") or ""
+    if not url:
+        return None, "Er is geen logo: de site geeft er geen op (LOGO_URL in config.php, een PNG of JPG) en er is geen eigen logo gekozen (Instellingen > Logo kiezen)."
+    logo = label_api.laad_logo(url, label_config.map_pad())
+    if logo is None:
+        return None, "Het logo van de site (%s) kan niet geladen worden, of is een SVG. Kies een eigen logo (Instellingen > Logo kiezen)." % url
+    return logo, ""
+
+
+def afbeeldingen(data, lijst, jaar=None):
+    """Tekent alle labels in de lijst. Het logo, de tip en de groet komen van de site en uit de eigen tekstbestanden."""
+    tip, groet = label_config.teksten()
+    logo = zoek_logo(data)[0]
+    merk = data.get("brand") or ""
+    return [label_render.teken_label(o, lb, merk, logo, tip, groet, jaar) for o, lb in lijst]
+
+
+def testlabel():
+    tip, groet = label_config.teksten()
+    pad = label_config.lokaal_logo()
+    logo = label_api.laad_logo_bestand(pad) if pad else None
+    return [label_render.teken_label(label_render.voorbeeld_order(), label_render.voorbeeld_label(), "Arnolds Fun & Foods", logo, tip, groet)]
+
+
+def meervoud(n, een, meer):
+    return "%d %s" % (n, een if n == 1 else meer)
+
+
+def tekst_dag(d):
+    return "%s (%s, %s)" % (label_render.dag_tekst(d["date"]), meervoud(d["orders"], "bestelling", "bestellingen"), meervoud(d["labels"], "label", "labels"))
+
+
+def bewaar_png(ims, lijst, map_naam):
+    os.makedirs(map_naam, exist_ok=True)
+    pad = []
+    for i, ((o, lb), im) in enumerate(zip(lijst, ims), 1):
+        p = os.path.join(map_naam, "%03d-bestelling-%s-zak-%s.png" % (i, o["id"], lb["n"]))
+        im.save(p)
+        pad.append(p)
+    return pad
+
+
+def print_lijst(printer, ims, voortgang=None):
+    label_send.stuur(printer, ims, voortgang)
