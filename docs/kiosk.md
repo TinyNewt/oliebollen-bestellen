@@ -60,6 +60,17 @@ Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, conf
 
 <p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"> <img src="klantscherm-koffie.png" alt="De melding voor koffie en warme chocolademelk" width="520"> <img src="klantscherm-draaiorgel.png" alt="De melding over het draaiorgel" width="520"> <img src="klantscherm-nieuwjaar.png" alt="De nieuwjaarswens" width="520"> <img src="klantscherm-opwarmen.png" alt="De tip om oliebollen thuis op te warmen" width="520"> <img src="klantscherm-weetjes.png" alt="De acht meldingen met oliebollen weetjes" width="520"></p>
 
+### Meldingen bij vertraging
+
+Twee meldingen komen **alleen** in beeld zolang er echt vertraging is, met excuses en een positieve draai (gratis koffie en warme chocolademelk op de tafel buiten en het draaiorgel). Ze gaan voor op de gewone meldingen en verdwijnen vanzelf zodra de situatie voorbij is (binnen een paar seconden, bij de volgende verversing).
+
+- **Online bestellingen te laat** (`klantscherm-telaat-online.html`): zodra er online bestellingen als **#nummer** bij "Wordt gebakken" staan (het afhaalblok is begonnen en de bestelling is nog niet ingepakt). Zijn ze ingepakt, dan verdwijnt de melding.
+- **Wachttijd aan de kraam** (`klantscherm-telaat-kraam.html`): zodra een K-bestelling langer dan 15 minuten open staat. De melding toont de **verwachte wachttijd**: het gemiddelde van wat het de laatste uur duurde van invoeren tot klaar, minstens zo lang als de oudste bestelling nu al wacht, naar boven afgerond op 5 minuten (`{{wacht}}` in het bestand). Staat er niets meer langer dan 15 minuten open, dan verdwijnt de melding.
+
+<p align="center"><img src="klantscherm-telaat-online.png" alt="Melding: online bestellingen te laat" width="520"> <img src="klantscherm-telaat-kraam.png" alt="Melding: wachttijd aan de kraam" width="520"></p>
+
+Hoe vaak ze terugkomen stelt u in `config.php` in (zie de tabel hieronder, regels `KLANT_TELAAT_...`). Standaard elke 5 minuten, 15 seconden lang; de twee meldingen komen niet tegelijk (de kraammelding schuift een halve periode op). Tekst aanpassen kan in de twee bestanden in `templates/site/`.
+
 ### Teksten aanpassen (templates)
 
 De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een tekstverwerker en uploadt ze. Het scherm neemt een wijziging binnen een paar seconden over, zonder opnieuw laden.
@@ -81,6 +92,8 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 | `klantscherm-melding-11-weetjes-wereld.html` | Weetjes. Namen in andere landen, met een wereldbol waarop de vijf landen met een stip staan (zelfde kleur als in de tekstballon). |
 | `klantscherm-melding-12-weetjes-donut.html` | Weetjes. De oliekoek als opa van de donut. |
 | `klantscherm-melding-13-weetjes-cijfers.html` | Weetjes. Drie kaarten met grote getallen. |
+| `klantscherm-telaat-online.html` | Excuses voor online bestellingen die te laat zijn, met koffie en chocolademelk buiten. Komt alleen bij vertraging (zie hierboven), niet in de gewone rij. |
+| `klantscherm-telaat-kraam.html` | Verwachte wachttijd aan de kraam (`{{wacht}}` = minuten), met excuses. Komt alleen bij vertraging. |
 
 **Nummering:** 1 tot en met 5 zijn de gewone meldingen, 6 tot en met 13 de weetjes. Het scherm toont ze op volgorde van nummer (10 komt dus na 9). Een andere volgorde? Verander het nummer in de bestandsnaam.
 
@@ -106,6 +119,11 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon om de `KLANT_MELDING_ELKE` seconden) |
 | `KLANT_LEEG_DUUR` | 20 | bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300) |
 | `KLANT_MELDING_1_ELKE` | 3 | melding 1 (afhalen) komt op elke derde beurt terug (2 tot 100, 0 = gewoon om de beurt) |
+| `KLANT_TELAAT_ONLINE_ELKE` | 300 | om de hoeveel seconden de melding "online bestellingen te laat" komt, zolang die situatie speelt (0 = nooit) |
+| `KLANT_TELAAT_ONLINE_VANAF` | 1 | vanaf hoeveel te late online bestellingen die melding komt |
+| `KLANT_TELAAT_KRAAM_ELKE` | 300 | om de hoeveel seconden de wachttijdmelding aan de kraam komt, zolang er een K-bestelling te lang openstaat (0 = nooit) |
+| `KLANT_TELAAT_KRAAM_MIN` | 15 | na hoeveel minuten een K-bestelling "te lang" openstaat |
+| `KLANT_TELAAT_DUUR` | 15 | hoe lang elke vertragingsmelding blijft staan (3 tot 120 seconden) |
 | `KLANT_MELDING_5_ELKE` enz. | uit | hetzelfde voor elke andere melding, met het nummer uit de bestandsnaam. Een beurt duurt `KLANT_MELDING_ELKE` seconden, of `KLANT_LEEG_DUUR` bij een lege wachtrij. Vallen twee meldingen op dezelfde beurt, dan schuift er een op. Na twee zulke meldingen achter elkaar komt altijd eerst een gewone, zodat de rest ook aan bod komt |
 
 Voorbeeld: `const KLANT_MELDING_ELKE = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.

@@ -3,7 +3,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
-  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
+  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], X = 1000, firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
   function offBar(el) { // de melding ligt precies over de bovenbalk heen en schuift dus niets op
@@ -53,11 +53,18 @@
   }
   // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
   // er zijn twee lagen (vb en vb2), zodat de ene melding in de andere kan overvloeien zonder dat het gewone scherm doorschemert
+  // idx 1000 en hoger: 'te laat'-meldingen (D.extra), die de server alleen meestuurt zolang het speelt
+  function vbHtml(idx) { return idx >= X ? ((D && D.extra && D.extra[idx - X]) || {}).h || '' : vbList[idx]; }
+  function vbExtra(secs) { // welke 'te laat'-melding is nu aan de beurt (of -1)
+    var ex = (D && D.extra) || [], i, e;
+    for (i = 0; i < ex.length; i++) { e = ex[i]; if (e.elke > 0 && e.h && (secs + (e.sh || 0)) % e.elke >= e.elke - Math.min(e.duur || 15, e.elke - 1)) return X + i; }
+    return -1;
+  }
   function vbShow(idx) {
     var e = $(vbEl[vbCur]), o = $(vbEl[1 - vbCur]);
     vbShown = true; vbIdx = idx; clearTimeout(vbT); clearTimeout(vbT2);
     o.hidden = true; o.className = 'vbw';
-    e.innerHTML = vbList[idx]; e.className = 'vbw'; e.hidden = false;
+    e.innerHTML = vbHtml(idx); e.className = 'vbw'; e.hidden = false;
     vbT = setTimeout(function () { e.className = 'vbw on'; }, 40);
   }
   function vbHide(fast) {
@@ -71,7 +78,7 @@
     var n = $(vbEl[1 - vbCur]), o = $(vbEl[vbCur]);
     vbIdx = idx; clearTimeout(vbT); clearTimeout(vbT2);
     o.className = 'vbw on out';                                  // eerst verdwijnt de inhoud van de oude melding, de achtergrond blijft staan
-    n.innerHTML = vbList[idx]; n.className = 'vbw top'; n.hidden = false;
+    n.innerHTML = vbHtml(idx); n.className = 'vbw top'; n.hidden = false;
     vbT = setTimeout(function () { n.className = 'vbw top on'; }, 350);   // dan vloeit de nieuwe erover
     vbT2 = setTimeout(function () { o.hidden = true; o.className = 'vbw'; n.className = 'vbw on'; vbCur = 1 - vbCur; }, 1400);
   }
@@ -97,9 +104,9 @@
     return pk.idx;
   }
   function vbCheck() {
-    var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs;
-    if (per > 0 && vbList.length && now >= holdUntil) {
-      secs = Math.floor((now - START) / 1000);
+    var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs = Math.floor((now - START) / 1000), xi = vbExtra(secs);
+    if (xi >= 0) { on = true; idx = xi; } // een 'te laat'-melding gaat voor, ook als er net iets in de nummers veranderde
+    else if (per > 0 && vbList.length && now >= holdUntil) {
       if (I.leeg && D && !D.open.length && !D.ready.length) {
         // niets in de wachtrij: alleen de meldingen, steeds de volgende
         du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), I.beurt);
@@ -198,7 +205,7 @@
     // een wijziging in de nummers: een melding over het scherm gaat meteen weg, zodat de animatie te zien is
     var lists = JSON.stringify([D.open, D.ready]), changed = lastLists !== null && lastLists !== lists, ovWas = vbShown;
     lastLists = lists;
-    if (changed) { holdUntil = t + inst().pauze * 1000; if (vbShown) vbHide(true); }
+    if (changed) { holdUntil = t + inst().pauze * 1000; if (vbShown && vbIdx < X) vbHide(true); }
     var s = JSON.stringify([D.open, D.ready, nw, rst]);
     if (s === sig) return; sig = s;
     $('bs').hidden = !D.open.length; $('busy').className = 'chips' + (D.open.length ? '' : ' c'); $('rdy').className = 'chips' + (rst ? ' c' : '');

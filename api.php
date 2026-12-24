@@ -7,7 +7,7 @@ if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/',
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
 if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
 if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/linux-bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
-foreach (['KLANT_VERVERS' => 5, 'KLANT_MELDING_ELKE' => 60, 'KLANT_MELDING_DUUR' => 10, 'KLANT_MELDING_PAUZE' => 15, 'KLANT_TEKST_WISSEL' => 7, 'KLANT_NIEUW_DUUR' => 30, 'KLANT_LEEG_MELDINGEN' => true, 'KLANT_LEEG_DUUR' => 20, 'KLANT_MELDING_1_ELKE' => 3, 'KLANT_OVERZICHT_DUUR' => 0] as $k => $v) if (!defined($k)) define($k, $v); // timing van het klantscherm, zie config.example.php
+foreach (['KLANT_VERVERS' => 5, 'KLANT_MELDING_ELKE' => 60, 'KLANT_MELDING_DUUR' => 10, 'KLANT_MELDING_PAUZE' => 15, 'KLANT_TEKST_WISSEL' => 7, 'KLANT_NIEUW_DUUR' => 30, 'KLANT_LEEG_MELDINGEN' => true, 'KLANT_LEEG_DUUR' => 20, 'KLANT_MELDING_1_ELKE' => 3, 'KLANT_OVERZICHT_DUUR' => 0, 'KLANT_TELAAT_ONLINE_ELKE' => 300, 'KLANT_TELAAT_ONLINE_VANAF' => 1, 'KLANT_TELAAT_KRAAM_ELKE' => 300, 'KLANT_TELAAT_KRAAM_MIN' => 15, 'KLANT_TELAAT_DUUR' => 15] as $k => $v) if (!defined($k)) define($k, $v); // timing van het klantscherm, zie config.example.php
 if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
@@ -849,8 +849,20 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $elke = $cl(KLANT_MELDING_ELKE, 0, 3600);
     if ($elke && (int)KLANT_OVERZICHT_DUUR > 0) $elke = $cl(KLANT_OVERZICHT_DUUR, 3, 3600) + $cl(KLANT_MELDING_DUUR, 3, 300); // vaste duur voor het overzicht: KLANT_MELDING_ELKE telt dan niet mee
     $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300), 'leeg' => KLANT_LEEG_MELDINGEN ? 1 : 0, 'leegduur' => $cl(KLANT_LEEG_DUUR, 3, 300), 'beurt' => $beurt];
+    // 'Te laat'-meldingen: alleen zolang het speelt. Online bestellingen te laat (staan als #nummer bij 'Wordt gebakken'), of kraambestellingen die al langer dan KLANT_TELAAT_KRAAM_MIN minuten openstaan (met de verwachte wachttijd).
+    $extra = []; $td = $cl(KLANT_TELAAT_DUUR, 3, 120); $eo = $cl(KLANT_TELAAT_ONLINE_ELKE, 0, 3600); $ek = $cl(KLANT_TELAAT_KRAAM_ELKE, 0, 3600);
+    if ($eo && count($po) >= max(1, (int)KLANT_TELAAT_ONLINE_VANAF) && ($h = trim(tpl('site/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'elke' => max($eo, $td + 1), 'duur' => $td, 'sh' => 0];
+    if ($ek && $open) {
+        $now = time(); $oud = 0; foreach ($open as $x) $oud = max($oud, $now - (int)$x[1]);
+        if ($oud >= max(1, (int)KLANT_TELAAT_KRAAM_MIN) * 60) {
+            $dur = []; foreach (q("select created,ready_at from walkin where day=? and ready_at>=? and status in ('ready','done')", [$today, $now - 3600])->fetchAll(PDO::FETCH_ASSOC) as $r) if ((int)$r['ready_at'] > (int)$r['created']) $dur[] = (int)$r['ready_at'] - (int)$r['created']; // zo lang duurde het de afgelopen uur
+            $wacht = max($dur ? array_sum($dur) / count($dur) : 0, $oud); // verwacht: het gemiddelde van het afgelopen uur, minstens zo lang als de oudste bestelling nu al wacht
+            $min = max(5, (int)(ceil($wacht / 60 / 5) * 5)); // naar boven afgerond op 5 minuten
+            if (($h = trim(tpl('site/klantscherm-telaat-kraam', ['wacht' => $min]))) !== '') $extra[] = ['h' => $h, 'elke' => max($ek, $td + 1), 'duur' => $td, 'sh' => intdiv(max($ek, $td + 1), 2)];
+        }
+    }
     $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('site/klantscherm-rechts'), 'meldingen' => $meldingen];
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60), 'extra' => $extra]);
 }
 if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aan startscherm" een app zonder adresbalk maakt. Geen gegevens: het geeft alleen de link terug die de pagina zelf opgaf.
     $u = (string)($_GET['u'] ?? '');

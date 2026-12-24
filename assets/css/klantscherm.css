@@ -230,3 +230,9 @@ svg{display:block}
   .wcp{font-size:1.8vh;margin:.2vh .8vh .2vh 0}.w8 .wcn{display:inline;font-size:4vh}.wcu{display:inline;font-size:2.5vh;margin-left:.6vh}.w8 .wct{margin-top:.4vh}
   .w8.wc{padding-top:6.4vh}.wcs{display:block}.wcc{width:88vw;margin:0 auto 1.8vh;padding:1vh 4vw}.wcc svg{height:8.4vh}.w9 .wcc svg{height:7.4vh}.wcn{font-size:4.8vh}.wct{font-size:2.3vh}
 }
+/* 'te laat'-meldingen: wachttijd groot in beeld, klok met draaiende wijzers */
+.tl .tw{display:inline-block;color:#1d1240;background:#ffd24d;border-radius:2vh;padding:0 1.6vh;margin:0 .4vh}
+.tl .vb1{font-size:7.4vh}
+.th1,.th2{-webkit-transform-origin:210px 140px;transform-origin:210px 140px;-webkit-animation:wspin 60s linear infinite;animation:wspin 60s linear infinite}
+.th2{-webkit-animation-duration:5s;animation-duration:5s}
+@media (orientation:portrait){.tl .vb1{font-size:4.8vh}.tl.kf.vb{padding-top:6vh}.tl .kfa{height:30vh;margin-bottom:2vh}.tl .vb2{font-size:3.8vh}.tl .vb3{font-size:2.8vh}}
