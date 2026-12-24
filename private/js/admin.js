@@ -460,7 +460,27 @@ async function wkLoad(){
   if(!ME||ME.role!=='admin')return;
   const j=await api('api/admin/walkin');if(!j||j.err)return;
   $('wkn').textContent=j.today;$('wkact').textContent=j.active;$('wknext').textContent='K'+j.next;$('wk1').disabled=!j.today;$('wk2').disabled=!j.all;
-  $('wksum').textContent='('+j.today+' vandaag)';cfg.wkAll=j.all}
+  $('wksum').textContent='('+j.today+' vandaag)';cfg.wkAll=j.all;wkStats()}
+let WKS=null;
+async function wkStats(){
+  const j=await api('api/admin/walkin/stats');if(!j||j.err)return;WKS=j;$('wkt').checked=j.track;
+  const pl=a=>a.map(p=>`${p.qty}× ${esc(p.name)}`).join(', ');
+  $('wkst').innerHTML=j.days.length?`<table class="tbl" data-style="border-collapse:collapse;width:100%"><tr><th data-style="text-align:left">Dag</th><th data-style="text-align:right">Bestellingen</th><th data-style="text-align:right">Bedrag</th><th data-style="text-align:left;padding-left:12px">Verkocht</th></tr>`+
+    j.days.map(d=>`<tr><td>${esc(dayY(d.day))}</td><td data-style="text-align:right">${d.orders}</td><td data-style="text-align:right">${eur(d.total)}</td><td data-style="padding-left:12px">${pl(d.products)}</td></tr>`).join('')+
+    `<tr data-style="font-weight:700;border-top:2px solid #999"><td>Totaal</td><td data-style="text-align:right">${j.sum.orders}</td><td data-style="text-align:right">${eur(j.sum.total)}</td><td data-style="padding-left:12px">${pl(j.sum.products)}</td></tr></table>`:'<small>Nog geen kraamverkoop vastgelegd.</small>';
+  $('wkcsv').disabled=!j.days.length;$('wkx').disabled=!j.days.length}
+async function wkTrack(){const on=$('wkt').checked;const j=await api('api/admin/walkin/track','POST',{on:on});if(j&&j.err)UI.alert(j.err);await wkStats()}
+async function wkStatReset(){
+  if(!await UI.confirm('De hele kraamstatistiek wissen?\n\nDit kan niet ongedaan worden gemaakt. Handig om testbestellingen weg te halen voor het seizoen begint.',{ok:'Ja, wissen',title:'Statistiek wissen'}))return;
+  const j=await api('api/admin/walkin/stats-reset','POST',{});if(j.err)return UI.alert(j.err);
+  $('wksm').textContent='Statistiek gewist ✔';await wkStats()}
+function wkCsv(){
+  if(!WKS||!WKS.days.length)return;
+  const q=v=>{v=String(v==null?'':v);return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const lines=WKS.days.flatMap(d=>d.products.map(p=>[d.day,d.orders,(d.total/100).toFixed(2).replace('.',','),p.name,p.qty]));
+  const csv='\ufeff'+[['Datum','Bestellingen die dag','Bedrag die dag (prijslijst)','Product','Aantal'],...lines].map(r=>r.map(q).join(';')).join('\r\n')+'\r\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kraamverkoop.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 async function wkReset(scope){
   const all=scope==='all';
   if(!await UI.confirm((all?'ALLE kraambestellingen wissen (ook van eerdere dagen)?':'De kraambestellingen van vandaag wissen?')+'\n\nDe nummering begint daarna weer bij K1. Ze verdwijnen ook van het kijkscherm en het klantscherm. Dit kan niet ongedaan gemaakt worden. Online bestellingen blijven staan.',{ok:'Ja, wissen',title:'Kraambestellingen wissen'}))return;
@@ -589,7 +609,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({wkReset,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({wkReset,wkTrack,wkStatReset,wkCsv,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

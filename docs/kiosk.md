@@ -35,7 +35,9 @@ Naast de online bestellingen komen er klanten aan de kraam die iets willen wat e
 
 **Meegegeven:** tikt u bij een klare bestelling op *Meegegeven* en is die nog niet betaald, dan verschijnt een pop-up met het bedrag groot in beeld om in de Zettle in te tikken. *Betaald, meegeven* zet de bestelling op betaald en geeft hem mee, *Annuleren* doet niets. Is de bestelling al betaald, dan komt er een groene melding "Mag meegegeven worden" (sluit na 5 seconden of met OK) en is de bestelling meteen afgerond.
 
-**Kaartjes opnieuw beginnen:** in `/admin` (alleen beheerder) staat onder het kopje **Kraambestellingen resetten** een knop om de kraambestellingen van vandaag, of alle dagen, te wissen. De nummering begint daarna weer bij K1. Online bestellingen blijven ongemoeid. Wis dit niet zolang klanten nog een K-nummer vasthouden.
+**Statistiek:** in `/admin` (alleen beheerder), onder **Kraamverkoop: statistiek en K-nummers**, staat wat er aan de kraam is verkocht, per dag en per product, met het aantal bestellingen en het bedrag volgens de prijslijst. Dat is handig omdat de Zettle alleen een bedrag kent. Er wordt geen K-nummer, naam of telefoonnummer bewaard, dus de statistiek blijft staan als u de K-nummers wist. Een kraambestelling telt mee zodra u hem opslaat en valt weer af als u hem verwijdert (en komt terug als u hem via *Laatst afgerond* herstelt). Met het vinkje *kraambestellingen bijhouden voor de statistiek* zet u dit aan of uit (standaard aan; wat al bewaard is blijft staan). *Download CSV* geeft een bestand voor Excel, *Statistiek wissen* haalt alles weg, bijvoorbeeld de testbestellingen voor het seizoen.
+
+**Kaartjes opnieuw beginnen:** in hetzelfde blok staat onder **K-nummers resetten** een knop om de kraambestellingen van vandaag, of alle dagen, te wissen. De nummering begint daarna weer bij K1. Online bestellingen blijven ongemoeid. Wis dit niet zolang klanten nog een K-nummer vasthouden.
 
 Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder namen. In het logboek staat wie wat deed.
 

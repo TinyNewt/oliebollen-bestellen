@@ -52,6 +52,7 @@ $db->exec("create table if not exists links(token text primary key, date text, s
 foreach (['message text', 'email text', 'sent integer', 'dtype text', 'dval integer', 'cashmode text', 'choose integer default 0', 'caps integer default 0', 'cdates text', 'cslots text', 'closing integer default 0'] as $c) { try { $db->exec("alter table links add column $c"); } catch (Exception $e) {} }
 $db->exec("create table if not exists pickup_scans(order_id integer, bag integer, total integer, ts integer, primary key(order_id, bag))"); // gescande overzakken per bestelling
 $db->exec("create table if not exists walkin_print(wid integer primary key, req integer default 1, done_req integer default 0)"); // wachtrij voor de bonnenprinter: req = aantal keer dat een bon is gevraagd, done_req = hoeveel daarvan de printer heeft afgehandeld
+$db->exec("create table if not exists walkin_stat(wid integer, created integer, day text, items text, total integer, primary key(wid, created))"); // statistiek van de kraamverkoop: zonder K-nummer, blijft bestaan na een reset van de K-nummers
 $db->exec("create table if not exists walkin(id integer primary key autoincrement,day text,nr integer,items text,paid integer default 0,status text default 'open',created integer,ready_at integer,done_at integer)"); // bestellingen aan de kraam (wachtrij naast de online bestellingen; geen bedragen, de kassa blijft in Zettle)
 $db->exec("update orders set token=lower(hex(randomblob(12))) where token is null or token=''");
 
@@ -320,6 +321,15 @@ function mollie($path, $body = null) {
 }
 
 // Prijs op basis van aantallen: per groep wordt de goedkoopste combinatie van staffels + losse stuks gekozen.
+// Statistiek kraamverkoop (optie in beheer, standaard aan): per bestelling alleen producten, aantallen en het bedrag volgens de prijslijst. Geen K-nummer, naam of telefoon.
+function walkStatOn() { return q("select v from settings where k='walkstats'")->fetchColumn() !== '0'; }
+function walkStatAdd($r) {
+    if (!walkStatOn()) return;
+    $qt = []; $ls = [];
+    foreach ((json_decode((string)$r['items'], true) ?: []) as $l) { $k = (string)($l['id'] ?? ''); $qt[$k] = ($qt[$k] ?? 0) + (int)$l['qty']; $ls[] = ['name' => (string)$l['name'], 'qty' => (int)$l['qty']]; }
+    q("insert or ignore into walkin_stat(wid,created,day,items,total) values(?,?,?,?,?)", [(int)$r['id'], (int)$r['created'], (string)$r['day'], json_encode($ls), price(getS(), $qt)['total']]);
+}
+function walkStatDel($r) { q("delete from walkin_stat where wid=? and created=?", [(int)$r['id'], (int)$r['created']]); }
 function price($s, $qty) {
     $groups = []; $lines = []; $single = 0; $gd = [];
     // Staffels van een groep gelden voor alle producten in die groep, ook als alleen een ander product is besteld
@@ -753,6 +763,8 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/settings') $a = ['Instellingen gewijzigd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
+    elseif ($path === 'admin/walkin/track') $a = ['Kraamstatistiek bijhouden', !empty($b['on']) ? 'aan' : 'uit'];
+    elseif ($path === 'admin/walkin/stats-reset') $a = ['Kraamstatistiek gewist', ''];
     elseif ($path === 'admin/walkin/reset') $a = ['Kraambestellingen gewist', ($b['scope'] ?? '') === 'all' ? 'alle dagen' : 'vandaag'];
     elseif (strpos($path, 'admin/link') === 0) $a = [$m === 'DELETE' ? 'Bestel-link verwijderd' : (strpos($path, '/mail') ? 'Bestel-link gemaild' : 'Bestel-link aangemaakt'), (string)($b['label'] ?? '')];
     elseif ($path === 'pickup/paid') $a = ['Contant betaald gezet ' . $n, ''];
@@ -1275,6 +1287,7 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
         q("insert into walkin(day,nr,items,paid,status,created) select ?,coalesce(max(nr),0)+1,?,?,'open',? from walkin where day=?", [$today, json_encode(array_values($its)), !empty($body['paid']) ? 1 : 0, time(), $today]); // nummer per dag, in een keer toegekend
         $r = q("select * from walkin where id=?", [(int)$db->lastInsertId()])->fetch(PDO::FETCH_ASSOC);
         if (printOn()) q("insert or replace into walkin_print(wid,req,done_req) values(?,1,0)", [(int)$r['id']]); // bon in de wachtrij
+        walkStatAdd($r);
         out(['ok' => true, 'order' => $row($r)]);
     }
     $r = isset($body['id']) ? q("select * from walkin where id=? and day=?", [(int)$body['id'], $today])->fetch(PDO::FETCH_ASSOC) : false;
@@ -1282,8 +1295,8 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
     $t = time();
     if ($path === 'kraam/ready') { if ($r['status'] === 'open') q("update walkin set status='ready', ready_at=? where id=?", [$t, $r['id']]); }
     elseif ($path === 'kraam/done') { if (in_array($r['status'], ['open', 'ready'], true)) q("update walkin set status='done', done_at=?, ready_at=coalesce(ready_at,?) where id=?", [$t, $t, $r['id']]); }
-    elseif ($path === 'kraam/remove') { if (in_array($r['status'], ['open', 'ready'], true)) q("update walkin set status='removed', done_at=? where id=?", [$t, $r['id']]); }
-    elseif ($path === 'kraam/restore') { if (in_array($r['status'], ['done', 'removed'], true)) q("update walkin set status=?, done_at=null where id=?", [$r['ready_at'] ? 'ready' : 'open', $r['id']]); }
+    elseif ($path === 'kraam/remove') { if (in_array($r['status'], ['open', 'ready'], true)) { q("update walkin set status='removed', done_at=? where id=?", [$t, $r['id']]); walkStatDel($r); } } // verwijderd = niet verkocht
+    elseif ($path === 'kraam/restore') { if (in_array($r['status'], ['done', 'removed'], true)) { q("update walkin set status=?, done_at=null where id=?", [$r['ready_at'] ? 'ready' : 'open', $r['id']]); if ($r['status'] === 'removed') walkStatAdd($r); } }
     elseif ($path === 'kraam/back') { if ($r['status'] === 'ready') q("update walkin set status='open', ready_at=null where id=?", [$r['id']]); } // per ongeluk op Klaar getikt
     elseif ($path === 'kraam/print') { if (!printOn()) out(['err' => 'Bonnen staan uit (PRINT_KEY ontbreekt in config.php).'], 400); q("insert or ignore into walkin_print(wid,req,done_req) values(?,0,0)", [(int)$r['id']]); q("update walkin_print set req=req+1 where wid=?", [(int)$r['id']]); } // bon nog een keer
     elseif ($path === 'kraam/paid') q("update walkin set paid=? where id=?", [!empty($body['paid']) ? 1 : 0, $r['id']]);
@@ -1394,6 +1407,20 @@ if (strpos($path, 'admin/') === 0) {
         }
         out(['err' => 'Niet gevonden'], 404);
     }
+    if ($path === 'admin/walkin/stats' && $m === 'GET') { // kraamstatistiek per dag en per product
+        $days = []; $sum = ['orders' => 0, 'total' => 0, 'products' => []];
+        foreach (q("select day,items,total from walkin_stat order by day desc, created desc")->fetchAll(PDO::FETCH_ASSOC) as $x) {
+            $d = $x['day']; if (!isset($days[$d])) $days[$d] = ['day' => $d, 'orders' => 0, 'total' => 0, 'products' => []];
+            $days[$d]['orders']++; $days[$d]['total'] += (int)$x['total']; $sum['orders']++; $sum['total'] += (int)$x['total'];
+            foreach ((json_decode((string)$x['items'], true) ?: []) as $l) { $days[$d]['products'][$l['name']] = ($days[$d]['products'][$l['name']] ?? 0) + (int)$l['qty']; $sum['products'][$l['name']] = ($sum['products'][$l['name']] ?? 0) + (int)$l['qty']; }
+        }
+        $fmt = function ($p) { arsort($p); $o = []; foreach ($p as $n => $q) $o[] = ['name' => (string)$n, 'qty' => $q]; return $o; };
+        foreach ($days as &$d) $d['products'] = $fmt($d['products']); unset($d);
+        $sum['products'] = $fmt($sum['products']);
+        out(['track' => walkStatOn(), 'days' => array_values($days), 'sum' => $sum]);
+    }
+    if ($path === 'admin/walkin/track' && $m === 'POST') { q("insert or replace into settings values('walkstats',?)", [!empty($body['on']) ? '1' : '0']); out(['ok' => true, 'track' => walkStatOn()]); }
+    if ($path === 'admin/walkin/stats-reset' && $m === 'POST') { $n = q("delete from walkin_stat")->rowCount(); out(['ok' => true, 'deleted' => $n]); }
     if ($path === 'admin/walkin' && $m === 'GET') { // aantallen kraambestellingen (de K-nummers), voor het scherm met de resetknoppen
         $today = date('Y-m-d');
         out(['today' => (int)q("select count(*) from walkin where day=?", [$today])->fetchColumn(), 'active' => (int)q("select count(*) from walkin where day=? and status in ('open','ready')", [$today])->fetchColumn(),
