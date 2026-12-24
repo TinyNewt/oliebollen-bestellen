@@ -23,6 +23,4 @@ Het logo op het label komt van `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png`/`log
 
 Het antwoord bevat de lijst met dagen (met aantal bestellingen en labels) en de bestellingen van de gekozen dag, **op volgorde van afhalen**: tijdblok, dan bestelnummer. Per bestelling staan de overzakken (`labels`) met de producten, het zaknummer (`n` van `of`) en de QR-tekst. Dezelfde QR als in de CSV-export (`?o=<token>&b=1&z=<zak>&n=<aantal>`).
 
-Meegenomen worden bestellingen met een afhaaldag die **betaald** zijn, of **onbetaald maar bij afhalen te betalen** (die krijgen op het label NOG AFREKENEN), en die nog niet zijn meegegeven. Per bestelling staan ook `overdue` en `packed`. **Te laat** (`overdue: 1`) is hetzelfde als op het kijk- en klantscherm: het afhaalblok is begonnen of voorbij en de bestelling is niet ingepakt (`packed_at` leeg). Die klanten hebben hun bon of nummer al van huis, dus het Windows-programma drukt er geen label voor af.
-
-De indeling in overzakken is dezelfde als in de CSV-export (`packOrder` in `private/js/admin.js`; `packOrderBags` in `api.php` doet hetzelfde, getest op 400 willekeurige bestellingen zonder verschil).
+Meegenomen worden bestellingen met een afhaaldag die **betaald** zijn, of **onbetaald maar bij afhalen te betalen** (die krijgen op het label NOG AFREKENEN), en die nog niet zijn meegegeven. De indeling in overzakken is dezelfde als in de CSV-export (`packOrder` in `private/js/admin.js`; `packOrderBags` in `api.php` doet hetzelfde, getest op 400 willekeurige bestellingen zonder verschil).
