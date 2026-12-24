@@ -20,6 +20,13 @@
     d.head.appendChild(l);
   })();
 
+  // Kijkscherm en klantscherm worden niet bediend: vegen, uitrekken en omlaag trekken (pagina verversen) doen niets, zodat het scherm niet verschuift.
+  if (/^(kiosk|klantscherm)$/.test(location.pathname.replace(/\/+$/, '').split('/').pop())) {
+    d.addEventListener('touchmove', function (ev) { ev.preventDefault(); }, { passive: false });
+    d.addEventListener('gesturestart', function (ev) { ev.preventDefault(); }, false);
+    d.addEventListener('contextmenu', function (ev) { ev.preventDefault(); }, false);
+  }
+
   function keep() { // scherm niet laten uitgaan
     try {
       if (navigator.wakeLock && !lock && !d.hidden) navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }, function () {});

@@ -6,6 +6,11 @@
   var DOW = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
   var MON = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
   var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '';
+  function offBar(el) { // de melding ligt precies over de bovenbalk heen en schuift dus niets op
+    var t = document.querySelector('.top'), h = t ? t.offsetHeight : 0;
+    if (h) { el.style.height = h + 'px'; el.style.lineHeight = h + 'px'; el.style.padding = '0 2vw'; el.style.overflow = 'hidden'; el.style.whiteSpace = 'nowrap'; }
+  }
+
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function dayName(d) { var a = d.split('-'), t = new Date(Date.UTC(+a[0], +a[1] - 1, +a[2], 12)); return DOW[t.getUTCDay()] + ' ' + (+a[2]) + ' ' + MON[+a[1] - 1]; }
@@ -78,7 +83,7 @@
   function draw() {
     var v = view(), c0 = v.clock, cd = v.cur ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr; var s = JSON.stringify(v);
     if (c0) $('clock').innerHTML = c0;
-    $('off').hidden = !v.off; $('off').innerHTML = esc(v.off || '');
+    $('off').hidden = !v.off; $('off').innerHTML = esc(v.off || ''); if (v.off) offBar($('off'));
     setCd(cd);
     var tog = drawKr(kr || { o: [], r: [] }); // de kolom aan de kraam verandert de breedte van de kaarten: dan alles opnieuw
     if (s === sig && !tog) return; sig = s; clearTimeout(pgT); pgSize = 0;
@@ -119,11 +124,12 @@
     pgIdx = (pgIdx + 1) % pages; pgT = setTimeout(page, 8000);
   }
   // ---- kolom 'Aan de kraam' ----
-  var krSig = '', krShown = false;
+  var krSig = '', krShown = false, krEver = false;
   function krItems(a) { var l = '', i; for (i = 0; i < a.length; i++) l += '<li><b>' + a[i].qty + '</b> &times; ' + esc(a[i].name) + '</li>'; return l; }
   function krBadge(p) { return '<span class="bd p' + (p ? 1 : 0) + '">' + (p ? 'Betaald' : 'Nog afrekenen') + '</span>'; }
   function drawKr(k) { // geeft true terug als de kolom net verscheen of verdween
-    var e = $('kr'), show = k.o.length + k.r.length > 0, ch = show !== krShown, s = JSON.stringify(k), i, h;
+    var e = $('kr'), has = k.o.length + k.r.length > 0, show = has || krEver, ch = show !== krShown, s = JSON.stringify(k), i, h;
+    if (has) krEver = true; // eenmaal getoond blijft de kolom staan (met 'niets'), zodat de kaarten niet steeds van breedte veranderen
     krShown = show; e.hidden = !show;
     if (!show) { krSig = ''; return ch; }
     if (s !== krSig) {
@@ -133,6 +139,7 @@
         h += '<div class="lbl kl2">Klaar - meegeven</div>';
         for (i = 0; i < k.r.length; i++) h += '<div class="kc rd"><div class="kh"><span class="kn">K' + k.r[i].nr + '</span>' + krBadge(k.r[i].paid) + '</div><div class="it">' + krItemsTxt(k.r[i].items) + '</div></div>';
       }
+      if (!has) h += '<div class="ks">Op dit moment niets</div>';
       e.innerHTML = h + '</div><div class="km" id="krm"></div>'; fitKr();
     }
     waits(); return ch;

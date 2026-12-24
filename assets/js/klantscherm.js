@@ -6,6 +6,11 @@
   var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
+  function offBar(el) { // de melding ligt precies over de bovenbalk heen en schuift dus niets op
+    var t = document.querySelector('.top'), h = t ? t.offsetHeight : 0;
+    if (h) { el.style.height = h + 'px'; el.style.lineHeight = h + 'px'; el.style.padding = '0 2vw'; el.style.overflow = 'hidden'; el.style.whiteSpace = 'nowrap'; }
+  }
+
   function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20 }; } // timing komt uit config.php
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -159,7 +164,7 @@
   function draw() {
     var now = serverNow(), i, off = '';
     if (errMsg || (new Date().getTime() - lastOk) > 30000) off = D ? 'Geen verbinding, de gegevens kunnen verouderd zijn' : errMsg;
-    $('off').hidden = !off; $('off').innerHTML = esc(off);
+    $('off').hidden = !off; $('off').innerHTML = esc(off); if (off) offBar($('off'));
     if (!D) { $('busy').innerHTML = ''; $('rdy').innerHTML = ''; sig = ''; return; }
     $('clock').innerHTML = p2(now.getUTCHours()) + ':' + p2(now.getUTCMinutes());
     var a = D.today.split('-'), y = +a[0] + (+a[1] >= 11 ? 1 : 0); $('ttl').innerHTML = 'Gelukkig ' + y + '!';

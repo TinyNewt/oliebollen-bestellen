@@ -1,5 +1,6 @@
 /* Kijkscherm voor een oude tablet: geen CSS-variabelen, geen grid, geen gap. Met -webkit- voorvoegsels voor oudere Android-browsers. */
-html,body{height:100%;margin:0;padding:0}
+html,body{height:100%;margin:0;padding:0;overflow:hidden;overscroll-behavior:none;-ms-touch-action:none;touch-action:none}
+body{position:fixed;left:0;top:0;right:0;bottom:0}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,sans-serif;overflow:hidden;cursor:none;-webkit-user-select:none;user-select:none}
@@ -8,7 +9,7 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .brand{font-size:3.2vh;font-weight:700;color:#d8a53a;-webkit-flex:1 1 0;flex:1 1 0}
 .day{font-size:3.2vh;font-weight:700;text-align:center;-webkit-flex:2 1 0;flex:2 1 0}
 .clock{font-size:4.4vh;font-weight:800;text-align:right;-webkit-flex:1 1 0;flex:1 1 0}
-.off{-webkit-flex:0 0 auto;flex:0 0 auto;background:#c0141c;color:#fff;font-size:2.6vh;font-weight:700;text-align:center;padding:.8vh 2vw}
+.off{position:absolute;left:0;right:0;top:0;z-index:50;background:#c0141c;color:#fff;font-size:2.6vh;font-weight:700;text-align:center;padding:.8vh 2vw}
 .main{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;display:-webkit-box;display:-webkit-flex;display:flex}
 .side{-webkit-flex:0 0 27%;flex:0 0 27%;background:#3a251a;padding:2vh 1.6vw;overflow:hidden;border-right:.5vh solid #150c07}
 .work{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;padding:1.6vh 1.4vw .4vh;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}

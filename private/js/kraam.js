@@ -1,7 +1,7 @@
 // Bestellingen aan de kraam: invoeren, klaar zetten en meegeven. Los van de online bestellingen en de administratie.
 // Bewust in oud, eenvoudig JavaScript (ES5, zonder fetch/Promise) zodat de pagina ook op een oude tablet werkt.
 (function () {
-  var D = null, cart = {}, paid = 0, got = 0, busy = false, pend = 0, errShown = false, touchAt = 0, tx = 0, ty = 0, tEl = null;
+  var D = null, cart = {}, paid = 0, got = 0, busy = false, pend = 0, errShown = false, page = 0, pages = 1, modalYes = null, toastT = 0, okT = 0, touchAt = 0, tx = 0, ty = 0, tEl = null;
   // pend: aantal acties onderweg (dan wordt het scherm niet door een verversing overschreven)
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -13,9 +13,23 @@
   function hasCls(e, c) { return (' ' + e.className + ' ').indexOf(' ' + c + ' ') >= 0; }
   function setCls(e, c, on) { var r = (' ' + e.className + ' ').replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, ''); e.className = on ? (r ? r + ' ' : '') + c : r; }
   function beep() { try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {} }
-  function say(t, html) {
-    errShown = !!t && !html;
-    $('msg').innerHTML = html ? html : (t ? '<div class="ban red">' + esc(t) + '</div>' : '');
+  // Meldingen komen over het scherm heen (balk bovenin of venster), zodat de indeling niet verspringt.
+  function say(t, good) { // '' haalt de balk weg; een fout blijft staan tot het weer goed gaat, een goed bericht verdwijnt na 3 seconden
+    var e = $('toast'); clearTimeout(toastT); errShown = !!t && !good;
+    if (!t) { e.hidden = true; return; }
+    e.className = 'toast' + (good ? ' good' : ''); e.innerHTML = esc(t); e.hidden = false;
+    if (good) toastT = setTimeout(function () { e.hidden = true; }, 3000);
+  }
+  function modal(html, cls, keepMs) {
+    closeModal(); var b = document.createElement('div'); b.className = 'dlgback'; b.id = 'modal';
+    b.innerHTML = '<div class="dlgbox ' + (cls || '') + '" role="dialog">' + html + '</div>'; document.body.appendChild(b);
+    clearTimeout(okT); if (keepMs) okT = setTimeout(closeModal, keepMs);
+  }
+  function closeModal() { var b = $('modal'); clearTimeout(okT); modalYes = null; if (b) b.parentNode.removeChild(b); }
+  function myes() { var f = modalYes; closeModal(); if (f) f(); }
+  function ask(title, text, okText, yes) {
+    modalYes = yes; modal('<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><button type="button" class="mb pri" data-onclick="myes()">' + esc(okText) + '</button><button type="button" class="mb dlgx" data-onclick="closeModal()">Annuleren</button>');
+    modalYes = yes;
   }
 
   // Verzoek naar de server: cb(fout, antwoord)
@@ -64,7 +78,7 @@
       busy = false;
       if (err) { say(err); upd(); return; }
       beep(); cart = {}; paid = 0; upd();
-      say('', '<div class="ok2"><div class="t">Opgeslagen. Geef de klant het nummer:</div><div class="n">K' + r.order.nr + '</div><div class="t">' + itemsTxt(r.order.items) + ' \u00b7 ' + (r.order.paid ? 'betaald' : 'nog afrekenen') + '</div>' + (D.print ? '<div class="t">De bon wordt geprint.</div>' : '') + '</div>');
+      modal('<div class="t">Opgeslagen. Geef de klant het nummer:</div><div class="n">K' + r.order.nr + '</div><div class="t">' + itemsTxt(r.order.items) + ' \u00b7 ' + (r.order.paid ? 'betaald' : 'nog afrekenen') + '</div>' + (D.print ? '<div class="t">De bon wordt geprint.</div>' : '') + '<button type="button" class="mb" data-onclick="closeModal()">OK</button>', 'okbox', 9000);
       D.orders.push(r.order); drawList(); // meteen in de lijst, de verversing erna controleert alleen
       load();
     });
@@ -79,19 +93,47 @@
       (rd ? '<button type="button" class="go" data-onclick="act(\'done\',' + o.id + ')">Meegegeven</button><button type="button" class="sec" data-onclick="act(\'back\',' + o.id + ')">Terug</button>'
         : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec" data-onclick="rm(' + o.id + ',' + o.nr + ')">Verwijderen</button>') + '</div></div>';
   }
-  function drawPrint() {
+  function drawPrint() { // status van de bonnenprinter: een knopje in de balk bovenin, tikken geeft uitleg
     var e = $('pw'); if (!e) return;
-    e.innerHTML = D.print && !D.print_ok ? '<div class="ban red">De bonnenprinter is niet verbonden. Controleer of de Raspberry Pi aan staat en internet heeft. Bestellingen invoeren kan gewoon, de bonnen komen later.</div>'
-      : D.print && D.print_err ? '<div class="ban red">Bonnenprinter meldt: ' + esc(D.print_err) + '</div>' : '';
+    var t = D.print && !D.print_ok ? 'Bonnenprinter niet verbonden' : D.print && D.print_err ? 'Bonnenprinter meldt een fout' : '';
+    e.hidden = !t; e.innerHTML = esc(t);
   }
-  function drawList() {
-    var l = D.orders, open = l.filter(function (o) { return o.st === 'open'; }), rd = l.filter(function (o) { return o.st === 'ready'; });
-    $('cnt').innerHTML = l.length ? '(' + open.length + ' te maken, ' + rd.length + ' klaar)' : '';
-    $('list').innerHTML = l.length ? open.concat(rd).map(card).join('') : '<div class="empty2">Niets openstaand.</div>';
-    $('recent').innerHTML = D.recent.length ? D.recent.map(function (o) {
-      return '<div class="rc"><span><span class="rn">K' + o.nr + '</span>' + itemsTxt(o.items) + ' <span class="muted">' + (o.st === 'removed' ? '(verwijderd)' : '(meegegeven ' + hm(o.done_at) + ')') + '</span></span><button type="button" class="sec" data-onclick="act(\'restore\',' + o.id + ')">Terugzetten</button></div>';
+  function printInfo() {
+    modal('<h3>Bonnenprinter</h3><p>' + (!D.print_ok ? 'De bonnenprinter is niet verbonden. Controleer of de Raspberry Pi aan staat en internet heeft. Bestellingen invoeren kan gewoon, de bonnen komen later.' : 'De printer meldt: ' + esc(D.print_err)) + '</p><button type="button" class="mb" data-onclick="closeModal()">OK</button>');
+  }
+  function recentHtml() {
+    return D.recent.length ? D.recent.map(function (o) {
+      return '<div class="rc"><span><span class="rn">K' + o.nr + '</span>' + itemsTxt(o.items) + ' <span class="muted">' + (o.st === 'removed' ? '(verwijderd)' : '(meegegeven ' + hm(o.done_at) + ')') + '</span></span><button type="button" class="sec" data-onclick="restore(' + o.id + ')">Terugzetten</button></div>';
     }).join('') : '<div class="empty2">Nog niets afgerond vandaag.</div>';
   }
+  function showRecent() { modal('<h3>Laatst afgerond</h3><p class="muted">Vergissing? Zet de bestelling terug.</p><div id="recentBox">' + recentHtml() + '</div><button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>'); }
+  function restore(id) { closeModal(); act('restore', id); }
+  function fixedMode() { return (window.innerWidth || document.documentElement.clientWidth) >= 740; } // gelijk aan de tabletindeling in kraam.css
+  function drawList() {
+    var l = D.orders, open = l.filter(function (o) { return o.st === 'open'; }), rd = l.filter(function (o) { return o.st === 'ready'; });
+    var all = open.concat(rd), box = $('list'), cards = all.map(card), i, k, rows, top, bottom, H, kids, first = 0, pg = [];
+    $('cnt').innerHTML = l.length ? '<span class="cl">(' + open.length + ' te maken, ' + rd.length + ' klaar)</span><span class="cs">(' + l.length + ')</span>' : '';
+    if (!all.length) { box.innerHTML = '<div class="empty2">Niets openstaand.</div>'; pages = 1; page = 0; drawPager(); }
+    else if (!fixedMode()) { box.innerHTML = cards.join(''); pages = 1; page = 0; drawPager(); }
+    else {
+      // Op de tablet scrolt de lijst niet: alles wat niet past komt op een volgende pagina. Eerst alles neerzetten om te meten, dan alleen de huidige pagina tonen.
+      box.innerHTML = cards.join(''); kids = box.children; H = box.clientHeight; top = kids[0].offsetTop;
+      for (i = 0; i < kids.length; i++) {
+        bottom = kids[i].offsetTop + kids[i].offsetHeight;
+        if (bottom - top > H && kids[i].offsetTop > top) { // past niet meer: nieuwe pagina vanaf het begin van deze rij
+          k = i; while (k > first && kids[k - 1].offsetTop === kids[i].offsetTop) k--;
+          if (k > first) { pg.push([first, k]); first = k; top = kids[k].offsetTop; }
+        }
+      }
+      pg.push([first, kids.length]); pages = pg.length; if (page >= pages) page = pages - 1;
+      box.innerHTML = cards.slice(pg[page][0], pg[page][1]).join(''); drawPager();
+    }
+    var rb = $('recentBox'); if (rb) rb.innerHTML = recentHtml();
+  }
+  function drawPager() {
+    $('pg').innerHTML = pages > 1 ? '<button type="button" class="sec" data-onclick="pgGo(-1)" aria-label="vorige">&lsaquo;</button><span>' + (page + 1) + ' / ' + pages + '</span><button type="button" class="sec" data-onclick="pgGo(1)" aria-label="volgende">&rsaquo;</button>' : '';
+  }
+  function pgGo(n) { page = (page + n + pages) % pages; drawList(); }
   function load() {
     if (pend) return;
     api('data', {}, function (err, d) {
@@ -129,26 +171,17 @@
   }
   function bon(id, nr) {
     if (busy) return; busy = true;
-    api('print', { id: id }, function (err) { busy = false; if (err) say(err); else say('', '<div class="ok2"><div class="t">Bon van K' + nr + ' wordt opnieuw geprint.</div></div>'); });
+    api('print', { id: id }, function (err) { busy = false; if (err) say(err); else say('Bon van K' + nr + ' wordt opnieuw geprint.', true); });
   }
   function togglePaid(id, v) {
     var o = null; for (var k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
     if (!o) return; var was = o.paid; o.paid = v; drawList(); pend++;
     api('paid', { id: id, paid: v }, function (err) { pend--; if (err) { o.paid = was; drawList(); say(err); } if (!pend) load(); });
   }
-  // Eigen bevestigingsvenster (geen confirm(): dat blokkeert en werkt niet overal)
-  function ask(title, text, okText, yes) {
-    var b = document.createElement('div'); b.className = 'dlgback';
-    b.innerHTML = '<div class="dlgbox" role="dialog"><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><div class="dlgbtns"><button type="button" class="pri" id="dlgok">' + esc(okText) + '</button><button type="button" class="dlgx" id="dlgno">Annuleren</button></div></div>';
-    document.body.appendChild(b);
-    function close() { document.body.removeChild(b); }
-    b.querySelector('#dlgok').onclick = function () { close(); yes(); };
-    b.querySelector('#dlgno').onclick = close;
-  }
   function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, bon: bon, logout: logout };
+  var F = { closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, bon: bon, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;
@@ -171,6 +204,8 @@
     var el = target(ev.target); if (el) { ev.preventDefault(); run(el.getAttribute('data-onclick')); }
   }, false);
 
+  window.addEventListener('resize', function () { if (D) drawList(); }, false);
+  window.addEventListener('orientationchange', function () { setTimeout(function () { if (D) drawList(); }, 300); }, false);
   load();
   setInterval(function () { if (!busy && !document.hidden) load(); }, 5000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); }, false);

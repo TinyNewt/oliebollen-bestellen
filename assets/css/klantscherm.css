@@ -1,5 +1,6 @@
 /* Scherm voor klanten aan de kraam: oud-en-nieuw. Zonder CSS-variabelen of grid, met -webkit- voorvoegsels voor oudere Android-browsers. */
-html,body{height:100%;margin:0;padding:0}
+html,body{height:100%;margin:0;padding:0;overflow:hidden;overscroll-behavior:none;-ms-touch-action:none;touch-action:none}
+body{position:fixed;left:0;top:0;right:0;bottom:0}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:#0a0e2b;background:-webkit-linear-gradient(top,#060a22 0%,#17104a 65%,#2c1a62 100%);background:linear-gradient(to bottom,#060a22 0%,#17104a 65%,#2c1a62 100%);color:#fff;font-family:"Trebuchet MS",Verdana,Roboto,Arial,sans-serif;overflow:hidden;cursor:none;-webkit-user-select:none;user-select:none}
@@ -30,7 +31,7 @@ svg{display:block}
 .ob.bs{width:6.4vh;height:6.4vh}.ob.ps{width:5.4vh;height:5.4vh;margin-right:1vw;-webkit-flex:0 0 auto;flex:0 0 auto}
 .ttl{-webkit-flex:2 1 0;flex:2 1 0;text-align:center;font-size:7.4vh;font-weight:800;font-style:italic;color:#ffd24d;text-shadow:0 0 2vh rgba(255,200,60,.65),0 .4vh 0 #8a5a00;letter-spacing:.02em}
 .clock{-webkit-flex:1 1 0;flex:1 1 0;text-align:right;font-size:4.2vh;font-weight:800;color:#fff}
-.off{-webkit-flex:0 0 auto;flex:0 0 auto;background:#c0141c;color:#fff;font-size:2.4vh;font-weight:700;text-align:center;padding:.6vh 2vw}
+.off{position:absolute;left:0;right:0;top:0;z-index:50;background:#c0141c;color:#fff;font-size:2.4vh;font-weight:700;text-align:center;padding:.6vh 2vw}
 /* twee vlakken */
 .main{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;display:-webkit-box;display:-webkit-flex;display:flex;padding:0 2vw}
 .pn{background:rgba(255,255,255,.08);border:.5vh solid rgba(255,215,120,.4);border-radius:2.4vh;padding:1.4vh 1.6vw 1vh;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;min-width:0}

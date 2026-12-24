@@ -2,22 +2,22 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kraam - {{bedrijf}}</title>
 <!--ICONS-->
 
-<link rel="stylesheet" href="assets/css/kraam.css?v=3">
+<link rel="stylesheet" href="assets/css/kraam.css?v=4">
 </head>
 <body>
-<header><b>Kraam</b><span id="upd"></span><a class="nav" href="prep">Voorbereiden &rarr;</a></header>
+<header><b>Kraam</b><span id="upd"></span><button type="button" class="pwb" id="pw" data-onclick="printInfo()" hidden></button><span class="hs"><a class="nav" href="prep">Voorbereiden &rarr;</a><button type="button" class="out lo" data-onclick="logout()">Uitloggen</button></span></header>
 <main>
-  <div id="pw"></div>
-  <div id="msg" aria-live="polite"></div>
   <div class="kgrid">
   <div class="kleft">
   <div class="card nw">
-    <b>Nieuwe bestelling aan de kraam</b> <span class="muted">(geen online bestelling, wordt los daarvan getoond)</span>
+    <div class="nt"><b>Nieuwe bestelling aan de kraam</b> <span class="muted">(geen online bestelling)</span></div>
     <div id="prods"></div>
     <div class="pay">
       <button type="button" class="pb on" id="p0" data-onclick="setPaid(0)">Nog afrekenen</button><button type="button" class="pb" id="p1" data-onclick="setPaid(1)">Betaald</button>
@@ -26,15 +26,14 @@
   </div>
   </div>
   <div class="kright">
-  <h3 class="sec3">Lopend <span class="muted" id="cnt"></span></h3>
-  <div id="list"></div>
-  <h3 class="sec3">Laatst afgerond <span class="muted">(vergissing? zet terug)</span></h3>
-  <div id="recent"></div>
+    <div class="lh"><h3 class="sec3">Lopend <span class="muted" id="cnt"></span></h3><span class="lhr"><span id="pg" class="pg"></span><button type="button" class="sec" id="rcb" data-onclick="showRecent()">Laatst afgerond</button></span></div>
+    <div id="list"></div>
   </div>
   </div>
 <p class="foot"><button type="button" class="out" data-onclick="logout()">Uitloggen</button></p>
 </main>
-<script src="api/asset/kraam.js?v=3"></script>
-<script src="assets/js/vol.js?v=1"></script>
+<div id="toast" class="toast" aria-live="polite" hidden></div>
+<script src="api/asset/kraam.js?v=4"></script>
+<script src="assets/js/vol.js?v=2"></script>
 </body>
 </html>
