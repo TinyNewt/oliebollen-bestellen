@@ -1,6 +1,6 @@
 # Kijkscherm `/kiosk`
 
-Een scherm voor in de kraam (bijvoorbeeld een oude tablet) dat laat zien wat er nog ingepakt moet worden. Zonder aanraking: instellen en vergeten.
+Een scherm voor in de kraam (bijvoorbeeld een oude tablet) dat laat zien wat er nog ingepakt en gemaakt moet worden. Zonder aanraking: instellen en vergeten.
 
 ## Wat het toont
 
@@ -15,6 +15,20 @@ Een scherm voor in de kraam (bijvoorbeeld een oude tablet) dat laat zien wat er 
 
 Meegeteld worden betaalde bestellingen en bestellingen die bij het afhalen worden betaald. Niet meegeteld: nog niet betaald, geannuleerd, verlopen en al afgehaald.
 
+## Bestellingen aan de kraam (`/kraam`)
+
+Naast de voorbestellingen komen er klanten aan de kraam die iets willen wat er nog niet is. Die zet u op `/kraam` in een aparte wachtrij, die ook op het kijkscherm komt. Betalen blijft in uw kassa (bijvoorbeeld Zettle): dit systeem bewaart geen bedragen en raakt facturen, voorraad, tijdblokken en de CSV niet.
+
+**Invoeren (op een telefoon):**
+1. Tik op de producten (de knoppen +6, +12 enz. komen uit uw staffels) en kies **Nog afrekenen** of **Betaald**.
+2. Tik op **Opslaan**. Het scherm toont groot het nummer, bijvoorbeeld **K5**. Geef dat nummer aan de klant. De nummers beginnen elke dag opnieuw bij K1.
+3. Is de bestelling gemaakt, tik dan op **Klaar**. Geeft u hem mee, tik dan op **Meegegeven**. Daarna verdwijnt hij van het scherm.
+4. Vergissing? **Terug** zet een klaar-bestelling terug naar "te maken". Onder "Laatst afgerond" staat **Terugzetten** voor de laatste vijf. **Verwijderen** gebruikt u als de klant weggelopen is. Rekent de klant toch eerder af, tik dan op het label "Nog afrekenen" om het op "Betaald" te zetten.
+
+**Op het kijkscherm** staat rechts een aparte teal kolom **Aan de kraam** met het opschrift "geen voorbestelling". De nummers hebben de voorletter **K** (voorbestellingen hebben `#`), zodat u ze nooit verwart. Daaronder staan eerst de bestellingen die nog gemaakt moeten worden, met hoe lang ze wachten (oranje na 10 minuten), en daarna de groene kaarten **Klaar - meegeven**. In het totaal links ("Nog te gaan, incl. kraam") staat het kraamdeel apart vermeld ("waarvan 18 kraam"). Bestellingen die al klaar zijn tellen daar niet meer mee, want die zijn gemaakt.
+
+Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder bedragen of namen. In het logboek staat wie wat deed.
+
 ## Instellen
 
 1. Bedenk een lange, willekeurige sleutel (minimaal 16 tekens) en zet die in `config.php`:
@@ -27,7 +41,7 @@ Meegeteld worden betaalde bestellingen en bestellingen die bij het afhalen worde
 2. Open op de tablet: `https://uw-site.nl/kiosk?key=hier-uw-lange-willekeurige-sleutel`
 3. Zet de pagina als bladwijzer, of kies in de browser "Toevoegen aan beginscherm" (dan opent hij zonder adresbalk).
 
-Een tablet kan niet inloggen en de sessie van `/admin` en `/prep` duurt 12 uur. Daarom werkt het kijkscherm met de sleutel in de link. Ingelogde medewerkers kunnen `/kiosk` ook zonder sleutel openen.
+Een tablet kan niet inloggen en de sessie van `/admin`, `/prep` en `/kraam` duurt 12 uur. Daarom werkt het kijkscherm met de sleutel in de link. Ingelogde medewerkers kunnen `/kiosk` ook zonder sleutel openen.
 
 ## Privacy en veiligheid
 

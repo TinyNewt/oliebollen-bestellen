@@ -34,17 +34,23 @@
     if (errMsg && !D) { v.fatal = errMsg; return v; }
     if (errMsg || (new Date().getTime() - lastOk) > 40000) v.off = 'Geen verbinding' + (lastOk ? ' - gegevens van ' + hhmm(new Date((D.now + D.tzoff + (lastOk - got) / 1000) * 1000)) : '');
     v.clock = hhmm(now);
+    // bestellingen aan de kraam (geen voorbestelling): te maken en klaar
+    var wk = D.walkin || [], kq = {}, w, n;
+    v.kr = { o: [], r: [] };
+    for (i = 0; i < wk.length; i++) { w = wk[i]; (w.st === 'ready' ? v.kr.r : v.kr.o).push({ nr: w.nr, paid: w.paid, c: w.created, items: w.items }); if (w.st !== 'ready') for (n = 0; n < w.items.length; n++) kq[w.items[n].name] = (kq[w.items[n].name] || 0) + w.items[n].qty; }
     var today = D.today, all = D.orders, days = [];
     for (i = 0; i < all.length; i++) if (days.indexOf(all[i].date) < 0) days.push(all[i].date);
     days.sort();
-    if (!days.length) { v.empty = 'Geen bestellingen meer'; return v; }
-    var day = days.indexOf(today) >= 0 ? today : days[0]; v.day = day === today ? dayName(day) : 'Eerstvolgende afhaaldag: ' + dayName(day);
+    var day = !days.length || days.indexOf(today) >= 0 ? today : days[0]; v.day = day === today ? dayName(day) : 'Eerstvolgende afhaaldag: ' + dayName(day);
+    if (!days.length) v.empty = 'Geen voorbestellingen meer';
     var os = [], open = [];
     for (i = 0; i < all.length; i++) { o = all[i]; if (o.date !== day) continue; os.push(o); if (!o.packed) open.push(o); }
     v.total = os.length; v.left = open.length;
-    var q = {}, names = D.products.slice(0), n;
+    var q = {}, names = D.products.slice(0), nm0;
     for (i = 0; i < open.length; i++) for (n = 0; n < open[i].items.length; n++) { var it = open[i].items[n]; q[it.name] = (q[it.name] || 0) + it.qty; if (names.indexOf(it.name) < 0) names.push(it.name); }
-    v.prod = []; for (i = 0; i < names.length; i++) if (q[names[i]]) v.prod.push([names[i], q[names[i]]]);
+    for (nm0 in kq) { q[nm0] = (q[nm0] || 0) + kq[nm0]; if (names.indexOf(nm0) < 0) names.push(nm0); } // het totaal telt de kraam mee
+    v.prod = []; for (i = 0; i < names.length; i++) if (q[names[i]]) v.prod.push([names[i], q[names[i]], kq[names[i]] || 0]);
+    v.anyKr = v.kr.o.length > 0;
     var groups = {}, keys = [];
     for (i = 0; i < open.length; i++) { var k = open[i].slot; if (!groups[k]) { groups[k] = []; keys.push(k); } groups[k].push(open[i]); }
     keys.sort(function (a, b) { return slotMin(a)[0] - slotMin(b)[0]; });
@@ -70,19 +76,21 @@
   }
 
   function draw() {
-    var v = view(), c0 = v.clock, cd = v.cur ? v.cd : 0; v.clock = ''; delete v.cd; var s = JSON.stringify(v);
+    var v = view(), c0 = v.clock, cd = v.cur ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr; var s = JSON.stringify(v);
     if (c0) $('clock').innerHTML = c0;
     $('off').hidden = !v.off; $('off').innerHTML = esc(v.off || '');
     setCd(cd);
-    if (s === sig) return; sig = s; clearTimeout(pgT); pgSize = 0;
+    var tog = drawKr(kr || { o: [], r: [] }); // de kolom aan de kraam verandert de breedte van de kaarten: dan alles opnieuw
+    if (s === sig && !tog) return; sig = s; clearTimeout(pgT); pgSize = 0;
     if (v.fatal) { $('day').innerHTML = ''; $('side').innerHTML = ''; $('head').innerHTML = ''; $('more').innerHTML = ''; $('cards').className = 'cards'; $('cards').innerHTML = '<div class="ok"><div class="t w">' + esc(v.fatal) + '</div></div>'; return; }
     $('day').innerHTML = esc(v.day || '');
-    if (v.empty) { $('side').innerHTML = ''; $('head').innerHTML = ''; $('more').innerHTML = ''; $('cards').className = 'cards'; $('cards').innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">' + esc(v.empty) + '</div></div>'; return; }
-    var h = '<div class="lbl">Nog in te pakken</div><div class="big">' + v.left + '</div><div class="sub">' + (v.total - v.left) + ' van ' + v.total + ' bestellingen ingepakt</div><div class="pbar"><i id="pb"></i></div>', i;
-    if (v.prod.length) { h += '<div class="prod"><div class="lbl">Nog te gaan</div>'; for (i = 0; i < v.prod.length; i++) h += '<div class="pr"><span class="n">' + esc(v.prod[i][0]) + '</span><span class="q">' + v.prod[i][1] + '</span></div>'; h += '</div>'; }
+    var h = '', i;
+    if (!v.empty) h = '<div class="lbl">Nog in te pakken</div><div class="big">' + v.left + '</div><div class="sub">' + (v.total - v.left) + ' van ' + v.total + ' bestellingen ingepakt</div><div class="pbar"><i id="pb"></i></div>';
+    if (v.prod.length) { h += '<div class="prod"><div class="lbl">Nog te gaan' + (v.anyKr ? ' (incl. kraam)' : '') + '</div>'; for (i = 0; i < v.prod.length; i++) h += '<div class="pr"><span class="n">' + esc(v.prod[i][0]) + (v.prod[i][2] ? '<span class="kx">waarvan ' + v.prod[i][2] + ' kraam</span>' : '') + '</span><span class="q">' + v.prod[i][1] + '</span></div>'; h += '</div>'; }
     if (v.next && v.next.length) { h += '<div class="next"><div class="lbl">Daarna</div>'; for (i = 0; i < v.next.length && i < 5; i++) h += '<div class="nx"><span>' + esc(v.next[i][0]) + '</span><b>' + v.next[i][1] + ' best.</b></div>'; h += '</div>'; }
-    $('side').innerHTML = h; $('pb').style.width = (v.total ? Math.round(100 * (v.total - v.left) / v.total) : 0) + '%';
+    $('side').innerHTML = h; if ($('pb')) $('pb').style.width = (v.total ? Math.round(100 * (v.total - v.left) / v.total) : 0) + '%';
     var c = $('cards'), m = $('more'); m.innerHTML = '';
+    if (v.empty) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">' + esc(v.empty) + '</div></div>'; return; }
     if (!v.cur) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">Alles is ingepakt</div><div class="s">' + v.total + ' bestellingen klaar</div></div>'; return; }
     var lab = { late: '<span class="l late">Achterstallig</span>', straks: '<span class="l">Eerstvolgend afhaalblok</span>', '': '' }[v.cur.label];
     $('head').innerHTML = lab + '<span class="t">' + esc(v.cur.slot) + '</span><span class="k">' + v.cur.orders.length + (v.cur.orders.length === 1 ? ' bestelling' : ' bestellingen') + '</span><span class="k cd" id="cd"></span>';
@@ -110,6 +118,38 @@
     c.innerHTML = html; $('more').innerHTML = 'Pagina ' + (pgIdx + 1) + ' van ' + pages;
     pgIdx = (pgIdx + 1) % pages; pgT = setTimeout(page, 8000);
   }
-  window.onresize = function () { sig = ''; draw(); };
+  // ---- kolom 'Aan de kraam' ----
+  var krSig = '', krShown = false;
+  function krItems(a) { var l = '', i; for (i = 0; i < a.length; i++) l += '<li><b>' + a[i].qty + '</b> &times; ' + esc(a[i].name) + '</li>'; return l; }
+  function krBadge(p) { return '<span class="bd p' + (p ? 1 : 0) + '">' + (p ? 'Betaald' : 'Nog afrekenen') + '</span>'; }
+  function drawKr(k) { // geeft true terug als de kolom net verscheen of verdween
+    var e = $('kr'), show = k.o.length + k.r.length > 0, ch = show !== krShown, s = JSON.stringify(k), i, h;
+    krShown = show; e.hidden = !show;
+    if (!show) { krSig = ''; return ch; }
+    if (s !== krSig) {
+      krSig = s; h = '<div class="lbl">Aan de kraam</div><div class="ks">geen voorbestelling</div><div id="krl">';
+      for (i = 0; i < k.o.length; i++) h += '<div class="kc"><div class="kh"><span class="kn">K' + k.o[i].nr + '</span>' + krBadge(k.o[i].paid) + '</div><ul>' + krItems(k.o[i].items) + '</ul><div class="w" data-c="' + k.o[i].c + '"></div></div>';
+      if (k.r.length) {
+        h += '<div class="lbl kl2">Klaar - meegeven</div>';
+        for (i = 0; i < k.r.length; i++) h += '<div class="kc rd"><div class="kh"><span class="kn">K' + k.r[i].nr + '</span>' + krBadge(k.r[i].paid) + '</div><div class="it">' + krItemsTxt(k.r[i].items) + '</div></div>';
+      }
+      e.innerHTML = h + '</div><div class="km" id="krm"></div>'; fitKr();
+    }
+    waits(); return ch;
+  }
+  function krItemsTxt(a) { var l = [], i; for (i = 0; i < a.length; i++) l.push(a[i].qty + ' &times; ' + esc(a[i].name)); return l.join(', '); }
+  function fitKr() {
+    var c = $('krl'), kids = c.children, H = window.innerHeight || 600, sizes = [2.6, 2.3, 2.0, 1.8], i, hid = 0;
+    for (i = 0; i < kids.length; i++) kids[i].style.visibility = 'visible';
+    for (i = 0; i < sizes.length; i++) { c.style.fontSize = Math.round(H * sizes[i]) / 100 + 'px'; if (c.scrollHeight <= c.clientHeight + 1) break; }
+    for (i = 0; i < kids.length; i++) if (kids[i].offsetTop + kids[i].offsetHeight > c.clientHeight + 1) { kids[i].style.visibility = 'hidden'; if (kids[i].className.indexOf('kc') >= 0) hid++; }
+    for (i = 0; i < kids.length - 1; i++) if (kids[i].className.indexOf('kl2') >= 0 && kids[i + 1].style.visibility === 'hidden') kids[i].style.visibility = 'hidden'; // geen kopje zonder kaarten eronder
+    $('krm').innerHTML = hid ? '+ nog ' + hid : '';
+  }
+  function waits() { // 'wacht N min' per bestelling aan de kraam, oranje vanaf 10 minuten (los van het opnieuw opbouwen)
+    var els = document.getElementsByClassName('w'), i, m, t = D ? D.now + (new Date().getTime() - got) / 1000 : 0;
+    for (i = 0; i < els.length; i++) { m = Math.max(0, Math.floor((t - (+els[i].getAttribute('data-c'))) / 60)); els[i].innerHTML = m < 1 ? 'zojuist besteld' : 'wacht ' + m + ' min'; els[i].className = 'w' + (m >= 10 ? ' late' : ''); }
+  }
+  window.onresize = function () { sig = ''; krSig = ''; draw(); };
   get(); setInterval(get, 10000); setInterval(function () { if (D || errMsg) draw(); }, 5000);
 })();

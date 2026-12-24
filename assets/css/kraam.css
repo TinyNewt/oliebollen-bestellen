@@ -1,0 +1,39 @@
+.nw{margin-top:0}
+.pr2{display:flex;align-items:center;gap:8px;padding:6px 0 10px;border-bottom:1px solid #dde6ef;flex-wrap:wrap}
+.pr2 .pn{flex:0 0 100%;font-weight:700;font-size:18px}
+.pr2 .st{display:flex;align-items:center;gap:6px}
+.pr2 .st .v{min-width:44px;text-align:center;font-size:26px;font-weight:800}
+.pr2 .st .v.z{color:#9aa9b8}
+.pr2 button{min-width:52px;min-height:52px;font-size:22px;padding:6px 10px}
+.pr2 .qk button{font-size:17px;min-width:56px}
+.pr2 .qk{display:flex;gap:6px;margin-left:auto}
+.pay{display:flex;margin-top:12px}
+.pay .pb{flex:1;background:#fff;color:#1f5f8b;border:2px solid #1f5f8b;border-radius:0;font-size:18px;padding:14px 8px}
+.pay .pb:first-child{border-radius:10px 0 0 10px}.pay .pb:last-child{border-radius:0 10px 10px 0;border-left:0}
+.pay .pb.on{background:#1f5f8b;color:#fff}
+.pay .pb#p0.on{background:#e07b10;border-color:#e07b10;color:#fff}
+.pay .pb#p1.on{background:#2a8a3a;border-color:#2a8a3a;color:#fff}
+.act{display:flex;gap:8px;margin-top:12px}
+.act .big{flex:1;font-size:22px;padding:16px}
+.act button:disabled{opacity:.4}
+.sec3{margin:18px 0 0;color:#1f5f8b}
+.ok2{background:#2a8a3a;color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px;text-align:center}
+.ok2 .n{font-size:54px;font-weight:800;line-height:1.05}
+.ok2 .t{font-size:16px}
+.ko{border:2px solid #17898c;border-left-width:10px;border-radius:10px;background:#fff;padding:10px;margin-top:8px}
+.ko.rd{border-color:#2a8a3a;background:#e6f4e8}
+.ko .h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ko .kn{font-size:34px;font-weight:800;color:#0f6f72;line-height:1}
+.ko.rd .kn{color:#1c6a29}
+.ko .it{margin:4px 0;font-size:17px}
+.ko .it b{color:#a8161b}
+.ko .mt{font-size:14px;color:#6b5a48}
+.ko .mt.late{color:#c0141c;font-weight:700}
+.ko .bt{display:flex;gap:8px;margin-top:8px}
+.ko .bt .go{flex:1;font-size:18px;padding:14px}
+.bd{display:inline-block;border:0;border-radius:8px;padding:4px 10px;font-size:14px;font-weight:700;cursor:pointer;min-height:0}
+.bd.p0{background:#e07b10;color:#fff}.bd.p1{background:#2a8a3a;color:#fff}
+.rc{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #c3d5e6;border-radius:10px;background:#fff;padding:8px 10px;margin-top:6px;font-size:15px}
+.rc .rn{font-weight:800;color:#0f6f72;margin-right:6px}
+.rc button{padding:8px 12px}
+.empty2{color:#6b5a48;padding:10px 0}

@@ -20,6 +20,7 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .prod{margin-top:2.4vh}
 .pr{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:baseline;-webkit-align-items:baseline;align-items:baseline;border-bottom:1px solid #5a4030;padding:.8vh 0}
 .pr .n{-webkit-flex:1 1 0;flex:1 1 0;font-size:3vh;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pr{-webkit-box-align:center;-webkit-align-items:center;align-items:center}
 .pr .q{font-size:5.4vh;font-weight:800;color:#ffd77a;padding-left:1vw}
 .next{margin-top:2.4vh}
 .nx{display:-webkit-box;display:-webkit-flex;display:flex;font-size:2.8vh;padding:.6vh 0;color:#e8d9c4}
@@ -48,6 +49,24 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .ok .b{font-size:18vh;line-height:1}
 .ok .t{font-size:6vh;font-weight:800}.ok .t.w{color:#fff;font-size:4vh}
 .ok .s{font-size:3vh;color:#e8d9c4;margin-top:1vh}
+/* kolom 'Aan de kraam': bestellingen zonder voorbestelling, met K-nummer en eigen kleur */
+.kr{-webkit-flex:0 0 25%;flex:0 0 25%;background:#0d3235;border-left:.5vh solid #150c07;padding:1.6vh 1.2vw;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
+.kr .lbl{color:#6fe0e3}
+.kr .ks{font-size:2.2vh;color:#a8d8da;margin:.2vh 0 1vh}
+#krl{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;overflow:hidden;position:relative;font-size:20px}
+.kc{background:#17898c;color:#fff;border-radius:.5em;padding:.35em .55em .45em;margin-bottom:.6em}
+.kc .kh{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between}
+.kn{font-size:2em;font-weight:800;line-height:1.1}
+.bd{font-size:.8em;font-weight:800;border-radius:.4em;padding:.12em .5em;white-space:nowrap}
+.bd.p1{background:#fff;color:#1c5a27}.bd.p0{background:#ffb347;color:#2a1a10}
+.kc ul{list-style:none;margin:.2em 0 0;padding:0}
+.kc li{line-height:1.25}.kc li b{color:#ffe27a;font-size:1.1em}
+.kc .w{font-size:.8em;color:#d7f3f4;margin-top:.15em}.kc .w.late{color:#ffb347;font-weight:800}
+.kc.rd{background:#2a8a3a}
+.kl2{margin:1.2vh 0 .8vh}
+.kc.rd .kh{margin:0}.kc.rd .it{font-size:.85em;line-height:1.2;margin-top:.1em}
+.km{font-size:2.2vh;font-weight:700;color:#ffd77a;text-align:right;min-height:2.6vh}
+.pr .n .kx{display:block;font-size:2vh;color:#6fe0e3;line-height:1.1}
 @media (orientation:portrait){
   .main{-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
   .side{-webkit-flex:0 0 auto;flex:0 0 auto;border-right:0;border-bottom:.5vh solid #150c07;padding:1.2vh 3vw}
@@ -58,5 +77,10 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
   .pr{display:inline-block;border:0;padding:.2vh 0;margin-right:3vw}
   .pr .n{display:inline;font-size:2.4vh}.pr .q{font-size:3.2vh;padding-left:.6vw}
   .cols4 .c{width:31.7%}
+  .kr{-webkit-flex:0 0 auto;flex:0 0 auto;height:36%;border-left:0;border-top:.5vh solid #150c07}
+  #krl{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:flex-start;align-content:flex-start}
+  #krl .kc{width:31.5%;margin-right:1.8%}
+  #krl .kl2{width:100%}
+  .pr .n .kx{display:inline;margin-left:.8vw;font-size:1.8vh}
   .brand{font-size:2.4vh}.day{font-size:2.4vh}.clock{font-size:3.4vh}
 }

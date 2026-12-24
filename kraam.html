@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kraam - {{bedrijf}}</title>
+<!--ICONS-->
+
+<link rel="stylesheet" href="assets/css/prep.css">
+<link rel="stylesheet" href="assets/css/kraam.css">
+<link rel="stylesheet" href="assets/css/dlg.css">
+<script src="assets/js/ui.js"></script>
+</head>
+<body>
+<header><b>Kraam</b><span id="upd" data-style="font-size:14px"></span><a class="nav" href="prep">Voorbereiden &rarr;</a></header>
+<main>
+  <div id="msg" aria-live="polite"></div>
+  <div class="card nw">
+    <b>Nieuwe bestelling aan de kraam</b> <span class="muted">(geen voorbestelling, wordt los van de voorbestellingen getoond)</span>
+    <div id="prods"></div>
+    <div class="pay">
+      <button type="button" class="pb on" id="p0" data-onclick="setPaid(0)">Nog afrekenen</button><button type="button" class="pb" id="p1" data-onclick="setPaid(1)">Betaald</button>
+    </div>
+    <div class="act"><button type="button" class="big" id="save" data-onclick="save()">Opslaan</button><button type="button" class="sec" data-onclick="clearCart()">Wissen</button></div>
+  </div>
+  <h3 class="sec3">Lopend <span class="muted" id="cnt"></span></h3>
+  <div id="list"></div>
+  <h3 class="sec3">Laatst afgerond <span class="muted">(vergissing? zet terug)</span></h3>
+  <div id="recent"></div>
+<p class="foot"><button type="button" class="out" data-onclick="logout()">Uitloggen</button></p>
+</main>
+<script src="api/asset/kraam.js"></script>
+</body>
+</html>

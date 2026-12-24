@@ -48,6 +48,7 @@ $db->exec("create table if not exists refunds(id integer primary key autoincreme
 $db->exec("create table if not exists links(token text primary key, date text, slot text, label text, created integer)"); // eenmalige bestel-links met vaste datum/tijd
 foreach (['message text', 'email text', 'sent integer', 'dtype text', 'dval integer', 'cashmode text', 'choose integer default 0', 'caps integer default 0', 'cdates text', 'cslots text', 'closing integer default 0'] as $c) { try { $db->exec("alter table links add column $c"); } catch (Exception $e) {} }
 $db->exec("create table if not exists pickup_scans(order_id integer, bag integer, total integer, ts integer, primary key(order_id, bag))"); // gescande overzakken per bestelling
+$db->exec("create table if not exists walkin(id integer primary key autoincrement,day text,nr integer,items text,paid integer default 0,status text default 'open',created integer,ready_at integer,done_at integer)"); // bestellingen aan de kraam (wachtrij naast de voorbestellingen; geen bedragen, de kassa blijft in Zettle)
 $db->exec("update orders set token=lower(hex(randomblob(12))) where token is null or token=''");
 
 // Standaardinstellingen (prijzen in cent). Producten met dezelfde 'group' tellen samen voor de staffel.
@@ -752,6 +753,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'pickup/paid') $a = ['Contant betaald gezet ' . $n, ''];
     elseif ($path === 'pickup/done') $a = ['Afgehaald ' . $n, ''];
     elseif ($path === 'pickup/reset') $a = ['Overzakken gereset ' . $n, ''];
+    elseif (strpos($path, 'kraam/') === 0 && $path !== 'kraam/data') { $w = !empty($b['id']) ? (string)q("select nr from walkin where id=?", [(int)$b['id']])->fetchColumn() : ''; $a = ['Kraambestelling ' . ['kraam/add' => 'aangemaakt', 'kraam/ready' => 'klaar', 'kraam/done' => 'meegegeven', 'kraam/remove' => 'verwijderd', 'kraam/restore' => 'teruggezet', 'kraam/back' => 'terug naar te maken', 'kraam/paid' => 'betaalstatus gewijzigd'][$path] . ($w !== '' ? ' K' . $w : ''), $path === 'kraam/add' ? mb_substr(implode(', ', array_map(function ($x) { return (int)($x['qty'] ?? 0) . ' ' . (string)($x['id'] ?? ''); }, (array)($b['items'] ?? []))), 0, 200) : '']; }
     elseif ($path === 'prep/pack') $a = [(!array_key_exists('packed', $b) || $b['packed']) ? 'Ingepakt ' . $n : 'Inpakken ongedaan ' . $n, ''];
     else return;
     audit($a[0], $a[1]);
@@ -780,10 +782,11 @@ if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: st
 }
 if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpagina's: alleen met het juiste wachtwoord
     $n = substr($path, 6);
-    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); else out(['err' => 'Niet gevonden'], 404);
+    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js' || $n === 'kraam.js') authPickup(); else out(['err' => 'Niet gevonden'], 404);
     header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
 }
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
+if ($path === 'kraam-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
 if ($path === 'kiosk-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kiosk.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kiosk/data
 if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIOSK_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.
     header('Cache-Control: no-store');
@@ -800,7 +803,9 @@ if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sl
         $res[] = ['id' => (int)$r['id'], 'name' => $short, 'date' => $r['date'], 'slot' => $r['slot'], 'packed' => (int)!empty($r['packed_at']), 'done' => 0, 'note' => mb_substr((string)($r['note'] ?? ''), 0, 120),
             'items' => array_map(function ($l) use ($pb) { return ['name' => $l['name'], 'qty' => (int)$l['qty'], 'bag' => (int)($pb[$l['id'] ?? ''] ?? 0)]; }, json_decode($r['items'], true) ?: [])];
     }
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'orders' => $res, 'products' => array_values(array_map(function ($p) { return $p['name']; }, $s['products']))]);
+    $wk = array_map(function ($r) { return ['nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; },
+        q("select nr,items,paid,status,created from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'orders' => $res, 'walkin' => $wk, 'products' => array_values(array_map(function ($p) { return $p['name']; }, $s['products']))]);
 }
 if ($path === 'pickup-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('pickup.html'); exit; }
 if ($path === 'login' && $m === 'POST') {
@@ -1064,6 +1069,47 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
 
+if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van voorbestellingen, voorraad en administratie.
+    authPickup();
+    $today = date('Y-m-d');
+    $row = function ($r) { return ['id' => (int)$r['id'], 'nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'ready_at' => (int)($r['ready_at'] ?? 0), 'done_at' => (int)($r['done_at'] ?? 0),
+        'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; };
+    if ($path === 'kraam/data') {
+        $s = getS();
+        $lst = array_map($row, q("select * from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
+        $rec = array_map($row, q("select * from walkin where day=? and status in ('done','removed') order by coalesce(done_at,created) desc,id desc limit 5", [$today])->fetchAll(PDO::FETCH_ASSOC)); // voor 'terugzetten' na een vergissing
+        $prods = array_map(function ($p) { // snelknoppen: aantallen uit de staffels (bijv. 6 en 12), anders de zakgrootte
+            $qs = array_values(array_unique(array_filter(array_map(function ($d) { return (int)($d['qty'] ?? 0); }, (array)($p['deals'] ?? [])), function ($x) { return $x > 1; })));
+            if (!$qs && (int)($p['bagcap'] ?? 0) > 1) $qs = [(int)$p['bagcap']];
+            sort($qs); return ['id' => $p['id'], 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3)]; }, $s['products']);
+        out(['now' => time(), 'tzoff' => (int)date('Z'), 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
+    }
+    if ($path === 'kraam/add') {
+        $pm = []; foreach (getS()['products'] as $p) $pm[(string)$p['id']] = $p['name'];
+        $its = [];
+        foreach ((array)($body['items'] ?? []) as $x) {
+            $id = (string)($x['id'] ?? ''); $qty = (int)($x['qty'] ?? 0);
+            if (!isset($pm[$id]) || $qty < 1) continue;
+            $its[$id] = ['id' => $id, 'name' => $pm[$id], 'qty' => min(999, ($its[$id]['qty'] ?? 0) + $qty)];
+        }
+        if (!$its) out(['err' => 'Kies minimaal een product.'], 400);
+        q("delete from walkin where day < ?", [date('Y-m-d', strtotime('-30 days'))]); // oude regels opruimen
+        q("insert into walkin(day,nr,items,paid,status,created) select ?,coalesce(max(nr),0)+1,?,?,'open',? from walkin where day=?", [$today, json_encode(array_values($its)), !empty($body['paid']) ? 1 : 0, time(), $today]); // nummer per dag, in een keer toegekend
+        $r = q("select * from walkin where id=?", [(int)$db->lastInsertId()])->fetch(PDO::FETCH_ASSOC);
+        out(['ok' => true, 'order' => $row($r)]);
+    }
+    $r = isset($body['id']) ? q("select * from walkin where id=? and day=?", [(int)$body['id'], $today])->fetch(PDO::FETCH_ASSOC) : false;
+    if (!$r) out(['err' => 'Bestelling niet gevonden (misschien van een andere dag).'], 404);
+    $t = time();
+    if ($path === 'kraam/ready') { if ($r['status'] === 'open') q("update walkin set status='ready', ready_at=? where id=?", [$t, $r['id']]); }
+    elseif ($path === 'kraam/done') { if (in_array($r['status'], ['open', 'ready'], true)) q("update walkin set status='done', done_at=?, ready_at=coalesce(ready_at,?) where id=?", [$t, $t, $r['id']]); }
+    elseif ($path === 'kraam/remove') { if (in_array($r['status'], ['open', 'ready'], true)) q("update walkin set status='removed', done_at=? where id=?", [$t, $r['id']]); }
+    elseif ($path === 'kraam/restore') { if (in_array($r['status'], ['done', 'removed'], true)) q("update walkin set status=?, done_at=null where id=?", [$r['ready_at'] ? 'ready' : 'open', $r['id']]); }
+    elseif ($path === 'kraam/back') { if ($r['status'] === 'ready') q("update walkin set status='open', ready_at=null where id=?", [$r['id']]); } // per ongeluk op Klaar getikt
+    elseif ($path === 'kraam/paid') q("update walkin set paid=? where id=?", [!empty($body['paid']) ? 1 : 0, $r['id']]);
+    else out(['err' => 'Niet gevonden'], 404);
+    out(['ok' => true, 'order' => $row(q("select * from walkin where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC))]);
+}
 if (strpos($path, 'prep/') === 0 && $m === 'POST') { // voorbereiden: overzicht per tijdblok en inpakken
     authPickup();
     if ($path === 'prep/data') {
