@@ -1,6 +1,6 @@
 """Bonnen voor bestellingen aan de kraam (walk-in), zoals de Raspberry Pi bonprinter ze maakt: een bon voor de klant en een sticker voor op de bestelling.
 
-Het programma haalt ze zelf op bij de bestelsite (hetzelfde als oliebollen-bonprinter): het belt uit, de site hoeft de pc nooit te bereiken.
+Het programma haalt ze zelf op bij de bestelsite (hetzelfde als de bonprinter in ../bonprinter): het belt uit, de site hoeft de pc nooit te bereiken.
 Zet dit maar op een plek aan: op de Pi of in dit programma, anders komen de bonnen dubbel.
 Copyright (C) Arnolds Fun & Foods. Licentie: AGPL-3.0.
 """

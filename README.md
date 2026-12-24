@@ -18,8 +18,10 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - `/pickup`: QR-scanner voor het afhalen en afrekenen aan de kraam
 - `/prep`: overzicht voor het inpakken en bakken
 - `/kraam`: bestellingen van klanten aan de kraam (zonder online bestelling) invoeren, klaarzetten en meegeven, met eigen K-nummers; ze verschijnen op het kijkscherm
-- Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, zie [docs/bonprinter.md](docs/bonprinter.md) en de aparte repo [oliebollen-bonprinter](https://github.com/TinyNewt/oliebollen-bonprinter)
-- Labels per overzak (optioneel): Windows-programma dat de labels van voorbestellingen op de Brother QL-570 afdrukt, op volgorde van afhalen, zie [docs/labelprinter.md](docs/labelprinter.md) en de aparte repo [oliebollen-labelprinter](https://github.com/TinyNewt/oliebollen-labelprinter)
+- Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, zie [docs/bonprinter.md](docs/bonprinter.md); de Pi-software staat in de map [bonprinter/](bonprinter/)
+- Labels per overzak (optioneel): Windows-programma dat de labels van voorbestellingen op de Brother QL-570 afdrukt, op volgorde van afhalen, zie [docs/labelprinter.md](docs/labelprinter.md); het programma staat in de map [labelprinter/](labelprinter/)
+
+De website zelf staat in de hoofdmap. De mappen `bonprinter/` (Linux, Raspberry Pi) en `labelprinter/` (Windows-programma) horen niet op de webserver: upload ze niet mee (ze zijn ook via `.htaccess` afgesloten).
 - `/klantscherm`: vrolijk oud-en-nieuw-scherm voor klanten aan de kraam met alleen nummers (wordt gebakken en klaar)
 - `/kiosk`: kijkscherm voor een tablet in de kraam: wat er nog ingepakt moet worden, zonder aanraking (met een eigen sleutel in de link)
 

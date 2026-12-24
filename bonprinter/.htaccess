@@ -1,0 +1,8 @@
+# Dit is geen onderdeel van de website: nooit via het web uitleveren
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

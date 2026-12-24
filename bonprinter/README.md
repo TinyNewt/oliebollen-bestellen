@@ -1,6 +1,6 @@
 # Oliebollen bonprinter
 
-Raspberry Pi-software die voor elke bestelling aan de kraam automatisch een bon print op een **Brother QL-570** met **DK-22205**-etiket (62 mm, wit, doorlopend). Hoort bij [oliebollen-bestellen](https://github.com/TinyNewt/oliebollen-bestellen) (pagina `/kraam`), maar bevat alleen wat op de Pi draait.
+Raspberry Pi-software die voor elke bestelling aan de kraam automatisch een bon print op een **Brother QL-570** met **DK-22205**-etiket (62 mm, wit, doorlopend). Hoort bij de bestelsite in deze repo, [oliebollen-bestellen](https://github.com/TinyNewt/oliebollen-bestellen) (pagina `/kraam`), en staat daar in de map `bonprinter/`. Het bevat alleen wat op de Pi draait.
 
 <p align="center"><img src="examples/bon-voorbeeld.png" alt="Voorbeeldbon" width="300"><br><sub>Voorbeeldbon (echte maat 62 x 70 mm)</sub></p>
 
@@ -35,8 +35,8 @@ Aanbevolen: Raspberry Pi OS (Bullseye of nieuwer), Pi met ethernet of wifi.
 1. **Printer klaarzetten.** Zet de schakelaar **Editor Lite** (lampje) op de QL-570 **uit** (het lampje moet uit zijn). Anders meldt de printer zich als USB-schijf en kan er niet geprint worden. Plaats de DK-22205-rol en sluit de printer met USB aan op de Pi.
 2. **Software installeren:**
    ```sh
-   git clone https://github.com/TinyNewt/oliebollen-bonprinter.git
-   cd oliebollen-bonprinter
+   git clone --depth 1 https://github.com/TinyNewt/oliebollen-bestellen.git
+   cd oliebollen-bestellen/bonprinter
    sudo sh install.sh
    ```
 3. **Instellen.** Bewerk `/etc/bonprinter.env`: zet `BON_URL` op het adres van de bestelsite en `BON_KEY` op een eigen sleutel van minimaal 16 tekens. Zet **dezelfde** sleutel in `config.php` van de bestelsite:
@@ -74,4 +74,4 @@ Zie [`bonprinter.env.example`](bonprinter.env.example): onder meer wat er geprin
 
 ## Licentie
 
-AGPL-3.0, zie [LICENSE](LICENSE). Copyright (C) 2026 Arnolds Fun & Foods. De naam en het merk blijven eigendom van de onderneming, net als bij de hoofdrepo.
+AGPL-3.0, zie [LICENSE](../LICENSE) in de hoofdmap van de repo. Copyright (C) 2026 Arnolds Fun & Foods. De naam en het merk blijven eigendom van de onderneming.

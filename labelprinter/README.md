@@ -1,6 +1,6 @@
 # Oliebollen labelprinter (Windows)
 
-Klein programma om de **labels per overzak** van de online voorbestellingen af te drukken op een **Brother QL-570** (etiketten van 62 mm, met afsnijden na elk label). Het haalt de bestellingen op bij de bestelsite ([oliebollen-bestellen](https://github.com/TinyNewt/oliebollen-bestellen)) en tekent dezelfde layout als in P-touch Editor: logo, bestelnummer, dag en tijdblok, naam, QR-code, pakbon met zaknummer, opmerking, tip en de nieuwjaarsgroet.
+Klein programma om de **labels per overzak** van de online voorbestellingen af te drukken op een **Brother QL-570** (etiketten van 62 mm, met afsnijden na elk label). Het haalt de bestellingen op bij de bestelsite (de rest van deze repo, [oliebollen-bestellen](https://github.com/TinyNewt/oliebollen-bestellen)) en tekent dezelfde layout als in P-touch Editor: logo, bestelnummer, dag en tijdblok, naam, QR-code, pakbon met zaknummer, opmerking, tip en de nieuwjaarsgroet.
 
 Een label is zo lang als nodig is (een lange opmerking of veel regels geven een langer label).
 
@@ -17,14 +17,14 @@ Een label is zo lang als nodig is (een lange opmerking of veel regels geven een 
 
 ## Installeren
 
-1. Download `OliebollenLabelprinter.exe` bij *Releases* (rechts op de startpagina van deze repo, "Nieuwste versie", onder *Assets*) en zet hem waar u wilt. Installeren is niet nodig. Alles gaat via het venster, een opdrachtregel is niet nodig.
+1. Download `OliebollenLabelprinter.exe` bij *Releases* (rechts op de startpagina van deze repo, "Labelprinter (Windows), nieuwste versie", onder *Assets*) en zet hem waar u wilt. Installeren is niet nodig. Alles gaat via het venster, een opdrachtregel is niet nodig.
 2. De Brother QL-570 blijft gewoon geinstalleerd met het gewone Brother-stuurprogramma (P-touch Editor blijft dus werken). Het programma stuurt de afdruk als ruwe opdracht naar die Windows-printer.
 3. **Belangrijk voor de QL-570:** de lamp van **Editor Lite** moet **uit** zijn (houd de Editor Lite-knop ingedrukt tot de groene lamp uit is). Anders wordt de printer als USB-stick gezien en accepteert hij geen afdrukopdracht.
 4. Plaats de rol met 62 mm etiketten (de "DK-22205" doorlopende rol of vergelijkbaar).
 
 ## Bonnen van de kraam (in plaats van de Raspberry Pi)
 
-Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma ook de **bonnen voor bestellingen aan de kraam** afdrukken, precies zoals [oliebollen-bonprinter](https://github.com/TinyNewt/oliebollen-bonprinter) dat doet: een bon voor de klant (wachtnummer, producten, "BETAALD" of "NOG AFREKENEN") en een sticker voor op de bestelling.
+Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma ook de **bonnen voor bestellingen aan de kraam** afdrukken, precies zoals de [bonprinter](../bonprinter/README.md) (Raspberry Pi) dat doet: een bon voor de klant (wachtnummer, producten, "BETAALD" of "NOG AFREKENEN") en een sticker voor op de bestelling.
 
 - Zet onderin het venster een vinkje bij **Automatisch afdrukken**. Het programma kijkt dan elke paar seconden of er een nieuwe bestelling is op `/kraam` en print die. Ook *Bon nog een keer* op `/kraam` werkt.
 - **Laat het programma open** (en de pc aan) zolang de kraam open is. Het vinkje blijft bewaard en gaat bij de volgende start vanzelf weer aan.
@@ -104,7 +104,7 @@ De layout, de bestelkoppeling, de volgorde en de printopdracht (rasterdata voor 
 
 Het pictogram van het programma is hetzelfde als het icoon van de website (`ICON_URL` in `config.php`). Het wordt bij het bouwen automatisch opgehaald (`tools/maak_icoon.py`). Lukt dat niet, dan staat er een waarschuwing in het bouwlogboek en krijgt u een vervangend icoon.
 
-De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/build.yml`) bij elke wijziging op `main`, en komt dan bij *Releases* als "Nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
+De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/labelprinter.yml` in de hoofdmap van de repo) bij elke wijziging in de map `labelprinter/` op `main`, en komt dan bij *Releases* als "Labelprinter (Windows), nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
 
 Zelf draaien (Windows of Linux, Python 3.10 of nieuwer):
 

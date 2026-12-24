@@ -1,6 +1,6 @@
 # Bonnenprinter voor bestellingen aan de kraam
 
-Bij elke bestelling die u op `/kraam` invoert kan automatisch een bon geprint worden voor de wachtende klant, op een Brother QL-570 met DK-22205-etiket (62 mm) aan een Raspberry Pi. De Pi-software staat in een **aparte repo**: [oliebollen-bonprinter](https://github.com/TinyNewt/oliebollen-bonprinter). Dit document beschrijft de kant van de bestelsite.
+Bij elke bestelling die u op `/kraam` invoert kan automatisch een bon geprint worden voor de wachtende klant, op een Brother QL-570 met DK-22205-etiket (62 mm) aan een Raspberry Pi. De Pi-software staat in dezelfde repo, in de map [`bonprinter/`](../bonprinter/README.md). Dit document beschrijft de kant van de bestelsite.
 
 <p align="center"><img src="bon-voorbeeld.png" alt="Voorbeeldbon" width="280"></p>
 

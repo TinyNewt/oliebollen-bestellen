@@ -6,3 +6,6 @@ config.php
 data/*
 !data/.htaccess
 *.sqlite
+bonprinter
+labelprinter
+.github

@@ -1,9 +1,12 @@
 name: Windows-programma bouwen
 
-# Bij elke wijziging op main en op verzoek: bouwt de .exe en zet hem bij Releases (tag "nieuwste").
+# Bij elke wijziging in labelprinter/ op main en op verzoek: bouwt de .exe en zet hem bij Releases (tag "labelprinter-nieuwste").
 on:
   push:
     branches: [main]
+    paths:
+      - "labelprinter/**"
+      - ".github/workflows/labelprinter.yml"
   workflow_dispatch:
 
 permissions:
@@ -12,11 +15,16 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: labelprinter
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: labelprinter/requirements.txt
       - run: pip install -r requirements.txt pyinstaller
       - run: python -m unittest discover -s tests -p "test_*.py"
       - name: Pictogram van de website ophalen
@@ -28,12 +36,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OliebollenLabelprinter
-          path: dist/OliebollenLabelprinter.exe
-      - name: Release "nieuwste"
+          path: labelprinter/dist/OliebollenLabelprinter.exe
+      - name: Release "labelprinter-nieuwste"
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nieuwste
-          name: Nieuwste versie
+          tag_name: labelprinter-nieuwste
+          name: Labelprinter (Windows), nieuwste versie
           body: Download OliebollenLabelprinter.exe hieronder (bij Assets) en start hem. Installeren is niet nodig.
-          files: dist/OliebollenLabelprinter.exe
+          files: labelprinter/dist/OliebollenLabelprinter.exe
           make_latest: true
