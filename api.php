@@ -333,7 +333,7 @@ function walkStatAdd($r) {
 function walkStatTime($r, $col, $v) { q("update walkin_stat set $col=? where wid=? and created=?", [$v, (int)$r['id'], (int)$r['created']]); } // $col komt alleen uit deze code
 // Producten die alleen aan de kraam verkocht worden (niet online te bestellen): eigen lijst in de instellingen, alleen naam en prijs. Voor het kraamscherm komen ze achter de online producten.
 function walkProducts() { $v = json_decode((string)q("select v from settings where k='walkprods'")->fetchColumn(), true); return is_array($v) ? $v : []; }
-function getSW() { $s = getS(); foreach (walkProducts() as $w) $s['products'][] = ['id' => $w['id'], 'name' => $w['name'], 'price' => (int)$w['price'], 'group' => '', 'deals' => []]; return $s; }
+function getSW() { $s = getS(); foreach (walkProducts() as $w) $s['products'][] = ['id' => $w['id'], 'name' => $w['name'], 'price' => (int)$w['price'], 'group' => '', 'deals' => $w['deals'] ?? []]; return $s; }
 function walkStatDel($r) { q("delete from walkin_stat where wid=? and created=?", [(int)$r['id'], (int)$r['created']]); }
 function price($s, $qty) {
     $groups = []; $lines = []; $single = 0; $gd = [];
@@ -1424,8 +1424,10 @@ if (strpos($path, 'admin/') === 0) {
             if ($n === '') out(['err' => 'Vul bij elk product een naam in.'], 400);
             $pr = $x['price'] ?? null; if (!is_numeric($pr) || $pr < 0 || $pr > 99999) out(['err' => 'Ongeldige prijs bij ' . $n . '.'], 400);
             $k = mb_strtolower($n); if (isset($names[$k])) out(['err' => 'De naam "' . $n . '" bestaat al (online of aan de kraam). Kies een andere naam.'], 400); $names[$k] = true;
+            $dl = []; foreach ((array)($x['deals'] ?? []) as $d) { $dq = (int)($d['qty'] ?? 0); $dp = $d['price'] ?? null; if ($dq < 2 || $dq > 999 || !is_numeric($dp) || $dp < 0 || $dp > 999999) out(['err' => 'Ongeldige staffel bij ' . $n . '. Gebruik bijvoorbeeld 6=7,00 12=12,50.'], 400); $dl[$dq] = ['qty' => $dq, 'price' => (int)round($dp)]; }
+            krsort($dl); $dl = array_values($dl);
             $id = (string)($x['id'] ?? ''); if (!isset($old[$id])) $id = 'kr_' . (++$seq);
-            $list[] = ['id' => $id, 'name' => $n, 'price' => (int)round($pr)];
+            $list[] = ['id' => $id, 'name' => $n, 'price' => (int)round($pr), 'deals' => $dl];
         }
         if (count($list) > 40) out(['err' => 'Maximaal 40 producten aan de kraam.'], 400);
         q("insert or replace into settings values('walkprods',?)", [json_encode($list)]); q("insert or replace into settings values('walkprods_seq',?)", [(string)$seq]);

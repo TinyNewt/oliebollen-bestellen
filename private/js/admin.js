@@ -463,7 +463,7 @@ async function wkLoad(){
   $('wksum').textContent='('+j.today+' vandaag)';cfg.wkAll=j.all;wkStats();wkpLoad()}
 let WKS=null;
 const cents=c=>(c/100).toFixed(2).replace('.',',');
-function wkpRow(p){return `<div class="wkpr" data-id="${esc(p.id||'')}" data-style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input class="wkpn" maxlength="40" placeholder="Naam" value="${esc(p.name||'')}" data-style="flex:1;max-width:260px"> € <input class="wkpp" size="6" inputmode="decimal" placeholder="1,50" value="${p.price==null?'':cents(p.price)}" data-style="width:70px"> <button type="button" data-onclick="wkpDel(this)" aria-label="Verwijderen" data-style="padding:4px 9px">✕</button></div>`}
+function wkpRow(p){return `<div class="wkpr" data-id="${esc(p.id||'')}" data-style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input class="wkpn" maxlength="40" placeholder="Naam" value="${esc(p.name||'')}" data-style="flex:1;max-width:260px"> € <input class="wkpp" size="6" inputmode="decimal" placeholder="1,50" value="${p.price==null?'':cents(p.price)}" data-style="width:70px"> <input class="wkpd" size="18" placeholder="Staffel: 6=7,00 12=12,50" value="${esc(dl(p.deals))}" aria-label="Staffel"> <button type="button" data-onclick="wkpDel(this)" aria-label="Verwijderen" data-style="padding:4px 9px">✕</button></div>`}
 async function wkpLoad(){const j=await api('api/admin/walkin/products');if(!j||j.err)return;$('wkpl').innerHTML=j.products.length?j.products.map(wkpRow).join(''):'<small>Nog geen producten aan de kraam.</small>'}
 function wkpAdd(){const l=$('wkpl');if(!l.querySelector('.wkpr'))l.innerHTML='';l.insertAdjacentHTML('beforeend',wkpRow({}));l.querySelector('.wkpr:last-child .wkpn').focus()}
 function wkpDel(b){b.closest('.wkpr').remove();$('wkpm').textContent='Nog niet opgeslagen'}
@@ -472,7 +472,10 @@ async function wkpSave(){
   for(const r of rows){const n=r.querySelector('.wkpn').value.trim(),v=r.querySelector('.wkpp').value.trim().replace(',','.');
     if(!n&&!v)continue;const p=Math.round(parseFloat(v)*100);
     if(!n)return UI.alert('Vul bij elk product een naam in.');if(!v||isNaN(p)||p<0)return UI.alert('Ongeldige prijs bij "'+n+'". Gebruik bijvoorbeeld 1,50.');
-    out.push({id:r.dataset.id,name:n,price:p})}
+    const dd=r.querySelector('.wkpd').value.trim(),deals=[];
+    if(dd)for(const t of dd.split(/[\s;]+/).filter(Boolean)){const x=t.split('='),q=parseInt(x[0],10),pr=Math.round(parseFloat((x[1]||'').replace(',','.'))*100);
+      if(x.length!==2||!(q>1)||isNaN(pr)||pr<0)return UI.alert('Ongeldige staffel bij "'+n+'". Gebruik bijvoorbeeld 6=7,00 12=12,50 (aantal=prijs voor dat aantal).');deals.push({qty:q,price:pr})}
+    out.push({id:r.dataset.id,name:n,price:p,deals})}
   const j=await api('api/admin/walkin/products','PUT',{products:out});if(!j||j.err)return UI.alert(j&&j.err||'Opslaan mislukt');
   $('wkpl').innerHTML=j.products.length?j.products.map(wkpRow).join(''):'<small>Nog geen producten aan de kraam.</small>';$('wkpm').textContent='Opgeslagen ✔'}
 async function wkStats(){
