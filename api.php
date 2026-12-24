@@ -817,7 +817,7 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $mel = []; // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
     foreach (glob(__DIR__ . '/templates/site/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
     sort($mel);
-    $meldingen = array_values(array_filter(array_map(function ($b) { return trim(tpl('site/' . $b)); }, array_slice($mel, 0, 12)), function ($x) { return $x !== ''; }));
+    $meldingen = array_values(array_filter(array_map(function ($b) { return trim(tpl('site/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)])); }, array_slice($mel, 0, 12)), function ($x) { return $x !== ''; }));
     $cl = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
     $elke = $cl(KLANT_MELDING_ELKE, 0, 3600);
     $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300), 'leeg' => KLANT_LEEG_MELDINGEN ? 1 : 0, 'leegduur' => $cl(KLANT_LEEG_DUUR, 3, 300)];

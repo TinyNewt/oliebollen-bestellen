@@ -42,7 +42,7 @@ Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, conf
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
 - Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = online bestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
 
-<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"> <img src="klantscherm-koffie.png" alt="De melding voor koffie en warme chocolademelk" width="520"> <img src="klantscherm-draaiorgel.png" alt="De melding over het draaiorgel" width="520"></p>
+<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"> <img src="klantscherm-koffie.png" alt="De melding voor koffie en warme chocolademelk" width="520"> <img src="klantscherm-draaiorgel.png" alt="De melding over het draaiorgel" width="520"> <img src="klantscherm-nieuwjaar.png" alt="De nieuwjaarswens" width="520"></p>
 
 ### Teksten aanpassen (templates)
 
@@ -55,6 +55,7 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 | `klantscherm-melding-1-afhalen.html` | Een melding over het hele scherm. Meer meldingen? Kopieer het bestand naar `klantscherm-melding-2-iets.html` (de naam moet beginnen met `klantscherm-melding-` en op `.html` eindigen; de volgorde is die van de bestandsnamen). Verwijder alle meldingbestanden en er komt nooit een melding. |
 | `klantscherm-melding-2-koffie.html` | Melding over koffie en warme chocolademelk op de tafel buiten, met mokjes, stoom en sneeuw. Niet nodig? Verwijder het bestand. |
 | `klantscherm-melding-3-draaiorgel.html` | Melding over het draaiorgel met vrolijke muziek, met slingers, dansend orgel, knipperende lampjes en zwevende noten. Niet nodig? Verwijder het bestand. |
+| `klantscherm-melding-4-nieuwjaar.html` | Nieuwjaarswens met oliebollen, partyhoedje, vuurwerk en confetti. `{{bedrijf}}` wordt de bedrijfsnaam en `{{jaar}}` het nieuwe jaar (vanaf november het volgende jaar). Niet nodig? Verwijder het bestand. |
 
 Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (zonder meldingbestanden komt er geen melding).
 

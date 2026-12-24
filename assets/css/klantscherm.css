@@ -123,6 +123,14 @@ svg{display:block}
 @keyframes bln{0%{opacity:.25}100%{opacity:1}}
 @-webkit-keyframes notef{0%{opacity:0;-webkit-transform:translateY(14px)}25%{opacity:1}100%{opacity:0;-webkit-transform:translateY(-34px)}}
 @keyframes notef{0%{opacity:0;transform:translateY(14px)}25%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+/* melding nieuwjaar */
+.ny{background:-webkit-radial-gradient(28% 55%,circle,rgba(255,200,60,.26),rgba(255,200,60,0) 55%);background:radial-gradient(circle at 28% 55%,rgba(255,200,60,.26),rgba(255,200,60,0) 55%)}
+.ny .sn{border-radius:.3vh;height:2.2vh;width:1vh;opacity:.9;-webkit-animation-duration:7s;animation-duration:7s}
+.ny .sn:nth-child(4n+1){background:#ff5a6e}.ny .sn:nth-child(4n+2){background:#ffd24d}.ny .sn:nth-child(4n+3){background:#5fd0ff}.ny .sn:nth-child(4n+4){background:#8ee26b}
+.fw{opacity:0;-webkit-animation:fwk 2.8s ease-out infinite;animation:fwk 2.8s ease-out infinite}
+.fw2{-webkit-animation-delay:.9s;animation-delay:.9s}.fw3{-webkit-animation-delay:1.8s;animation-delay:1.8s}.fw4{-webkit-animation-delay:2.3s;animation-delay:2.3s}
+@-webkit-keyframes fwk{0%{opacity:0;-webkit-transform:scale(.2)}15%{opacity:1}100%{opacity:0;-webkit-transform:scale(1.2)}}
+@keyframes fwk{0%{opacity:0;transform:scale(.2)}15%{opacity:1}100%{opacity:0;transform:scale(1.2)}}
 @media (orientation:portrait){
   .main{-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
   .pn.busy{margin:0 0 1.4vh;-webkit-flex:4 1 0;flex:4 1 0}.pn.rdy{-webkit-flex:6 1 0;flex:6 1 0}
