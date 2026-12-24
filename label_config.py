@@ -48,13 +48,35 @@ def laad():
             c = json.load(f)
     except (OSError, ValueError):
         c = {}
-    return {"url": c.get("url", ""), "sleutel": c.get("sleutel", ""), "printer": c.get("printer", "")}
+    ind = c.get("kraam_indeling", "beide")
+    return {"url": c.get("url", ""), "sleutel": c.get("sleutel", ""), "printer": c.get("printer", ""),
+            "kraam_auto": bool(c.get("kraam_auto", False)), "kraam_indeling": ind if ind in ("beide", "bon", "sticker") else "beide",
+            "kraam_kopieen": max(1, min(5, int(c.get("kraam_kopieen") or 1)))}
 
 
 def bewaar(c):
     os.makedirs(map_pad(), exist_ok=True)
     with open(os.path.join(map_pad(), "config.json"), "w", encoding="utf-8") as f:
-        json.dump({k: c.get(k, "") for k in ("url", "sleutel", "printer")}, f, indent=2)
+        json.dump({k: c.get(k, v) for k, v in (("url", ""), ("sleutel", ""), ("printer", ""), ("kraam_auto", False), ("kraam_indeling", "beide"), ("kraam_kopieen", 1))}, f, indent=2)
+
+
+def voettekst():
+    """Voettekst onderaan de kraambon (voet.txt); bij het eerste gebruik aangemaakt."""
+    from kraam_bon import STANDAARD_VOET
+    p = os.path.join(map_pad(), "voet.txt")
+    if not os.path.exists(p):
+        os.makedirs(map_pad(), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(STANDAARD_VOET + "\n")
+    with open(p, encoding="utf-8-sig") as f:
+        return f.read().strip() or STANDAARD_VOET
+
+
+def bewaar_voettekst(tekst):
+    from kraam_bon import STANDAARD_VOET
+    os.makedirs(map_pad(), exist_ok=True)
+    with open(os.path.join(map_pad(), "voet.txt"), "w", encoding="utf-8") as f:
+        f.write((tekst.strip() or STANDAARD_VOET) + "\n")
 
 
 def bewaar_teksten(tip, groet):

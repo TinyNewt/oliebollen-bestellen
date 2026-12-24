@@ -17,18 +17,23 @@ class ApiFout(Exception):
     """Een melding die zo aan de gebruiker getoond kan worden."""
 
 
-def haal(basis, sleutel, **query):
-    """GET basis/api/labels met de sleutel in de header. Geeft de JSON terug."""
+def aanroep(basis, sleutel, pad, query=None, data=None):
+    """Roept basis/api/<pad> aan met de sleutel in de header (GET, of POST met JSON als data is meegegeven). Geeft de JSON terug."""
     basis = (basis or "").strip().rstrip("/")
     if not basis.startswith("http"):
         raise ApiFout("Vul bij Instellingen het adres van de bestelsite in, bijvoorbeeld https://besteloliebol.nl")
     if len((sleutel or "").strip()) < 16:
         raise ApiFout("Vul bij Instellingen de sleutel in (PRINT_KEY uit config.php, minimaal 16 tekens).")
-    url = basis + "/api/labels"
-    q = {k: v for k, v in query.items() if v not in (None, "")}
+    url = basis + "/api/" + pad
+    q = {k: v for k, v in (query or {}).items() if v not in (None, "")}
     if q:
         url += "?" + urllib.parse.urlencode(q)
-    req = urllib.request.Request(url, headers={"X-Print-Key": sleutel.strip(), "User-Agent": "oliebollen-labelprinter/1.0"})
+    kop = {"X-Print-Key": sleutel.strip(), "User-Agent": "oliebollen-labelprinter/1.0"}
+    body = None
+    if data is not None:
+        body = json.dumps(data).encode()
+        kop["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=kop)
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -40,6 +45,16 @@ def haal(basis, sleutel, **query):
         raise ApiFout("De site antwoordt met een fout (%s)." % e.code)
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ApiFout("Geen verbinding met de bestelsite: %s" % (getattr(e, "reason", None) or e))
+
+
+def haal(basis, sleutel, pad="labels", **query):
+    """GET basis/api/<pad> (standaard labels)."""
+    return aanroep(basis, sleutel, pad, query)
+
+
+def stuur(basis, sleutel, pad, data):
+    """POST JSON naar basis/api/<pad>."""
+    return aanroep(basis, sleutel, pad, None, data)
 
 
 def zwart_wit(im):

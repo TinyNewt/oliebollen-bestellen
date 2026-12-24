@@ -22,6 +22,18 @@ Een label is zo lang als nodig is (een lange opmerking of veel regels geven een 
 3. **Belangrijk voor de QL-570:** de lamp van **Editor Lite** moet **uit** zijn (houd de Editor Lite-knop ingedrukt tot de groene lamp uit is). Anders wordt de printer als USB-stick gezien en accepteert hij geen afdrukopdracht.
 4. Plaats de rol met 62 mm etiketten (de "DK-22205" doorlopende rol of vergelijkbaar).
 
+## Bonnen van de kraam (in plaats van de Raspberry Pi)
+
+Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma ook de **bonnen voor bestellingen aan de kraam** afdrukken, precies zoals [oliebollen-bonprinter](https://github.com/TinyNewt/oliebollen-bonprinter) dat doet: een bon voor de klant (wachtnummer, producten, "BETAALD" of "NOG AFREKENEN") en een sticker voor op de bestelling.
+
+- Zet onderin het venster een vinkje bij **Automatisch afdrukken**. Het programma kijkt dan elke paar seconden of er een nieuwe bestelling is op `/kraam` en print die. Ook *Bon nog een keer* op `/kraam` werkt.
+- **Laat het programma open** (en de pc aan) zolang de kraam open is. Het vinkje blijft bewaard en gaat bij de volgende start vanzelf weer aan.
+- Bij Instellingen kiest u *Bon en sticker*, *Alleen bon* of *Alleen sticker*, en het aantal bonnen. De voettekst onderaan de bon past u aan bij *Teksten aanpassen*.
+- Met **Testbon** drukt u een voorbeeldbon af.
+- **Zet dit alleen op een plek aan: op de Pi of in dit programma.** Doen ze het allebei, dan komt elke bon dubbel.
+- Een bon die al ouder is dan 15 minuten (printer of pc was uit) wordt overgeslagen. Gaat het afdrukken mis (papier op, klep open), dan staat dat onderin en probeert het programma het opnieuw. De melding komt ook op `/kraam` te staan.
+- Dezelfde sleutel (`PRINT_KEY`) als voor de labels. De bonnen en de labels gebruiken dezelfde printer, ze wachten op elkaar.
+
 ## Eerste keer starten
 
 Open **Instellingen**:
@@ -29,13 +41,13 @@ Open **Instellingen**:
 | Veld | Wat |
 |---|---|
 | Adres van de bestelsite | bijvoorbeeld `https://besteloliebol.nl` |
-| Sleutel | dezelfde `PRINT_KEY` als in `config.php` (die gebruikt ook de Pi-bonprinter), minimaal 16 tekens |
+| Sleutel | dezelfde `PRINT_KEY` als in `config.php` (die gebruikt ook de Pi-bonprinter), minimaal 16 tekens. Plakken kan, met het vinkje *Sleutel zichtbaar maken* controleert u wat er staat |
 | Printer | de naam in Windows, bijvoorbeeld `Brother QL-570` |
 | Logo bovenaan | zie hieronder |
 
 De sleutel staat alleen op deze computer, in `%APPDATA%\Oliebollen Labelprinter\config.json`.
 
-Druk daarna eerst op **Testlabel** om te zien of de printer en het afsnijden werken.
+Druk op **Verbinding testen** om te zien of adres en sleutel kloppen. Druk daarna eerst op **Testlabel** om te zien of de printer en het afsnijden werken.
 
 ## Het logo
 
@@ -64,6 +76,7 @@ python labelprinter.py --bestelling 17                # alle labels van een best
 python labelprinter.py --zoek "de vries"              # zoeken op nummer, naam of telefoon en alles afdrukken wat gevonden is
 python labelprinter.py --dag 2026-12-31 --naar-map uit  # niet printen, maar PNG-bestanden opslaan
 python labelprinter.py --testlabel
+python labelprinter.py --testbon                      # voorbeeldbon van de kraam (met --naar-map uit als PNG)
 python labelprinter.py --lijst-printers
 python labelprinter.py --logo C:\pad\logo.png         # eigen logo kiezen (--logo-weg verwijdert het)
 python labelprinter.py --url https://... --sleutel ... --printer "Brother QL-570"

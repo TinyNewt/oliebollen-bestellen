@@ -98,5 +98,47 @@ assert wacht(lambda: len(v.lijst.get_children()) == 1), "andere dag"
 print("andere dag:", [v.lijst.item(i)["values"][2] for i in v.lijst.get_children()])
 print("waarschuwingen:", [m[1][:60] for m in meldingen if m[0]=="waarschuwing"])
 print("fouten:", [m for m in meldingen if m[0] == "fout"])
+# instellingen: verbinding testen, sleutel zichtbaar, bonindeling opslaan
+def walk(w):
+    for c in w.winfo_children():
+        yield c
+        yield from walk(c)
+
+
+meldingen.clear()
+v.instellingen()
+v.root.update()
+dlg = [w for w in v.root.winfo_children() if w.winfo_class() == "Toplevel"][-1]
+knop = lambda tekst: [c for c in walk(dlg) if c.winfo_class() == "TButton" and c.cget("text") == tekst][0]
+knop("Verbinding testen").invoke()
+print("verbinding:", meldingen[-1])
+assert meldingen[-1][0] == "info"
+vink = [c for c in walk(dlg) if c.winfo_class() == "TCheckbutton"][0]
+sleutelveld = [c for c in walk(dlg) if c.winfo_class() == "TEntry" and c.cget("show") == "*"][0]
+vink.invoke()
+assert sleutelveld.cget("show") == "", "sleutel zichtbaar"
+combo = [c for c in walk(dlg) if c.winfo_class() == "TCombobox" and "Alleen bon" in str(c.cget("values"))][0]
+combo.set("Alleen bon")
+knop("Opslaan").invoke()
+v.root.update()
+assert v.cfg["kraam_indeling"] == "bon", v.cfg
+# kraambonnen automatisch
+import subprocess
+subprocess.run(["php", "-d", "opcache.enable=0", "/home/claude/t/seed_kraam.php"], check=True, stdout=subprocess.DEVNULL)
+if os.path.exists(uit):
+    os.remove(uit)
+meldingen.clear()
+v.kraam_var.set(True)
+v.kraam_toggle()
+assert v.poller is not None
+assert wacht(lambda: "afgedrukt" in v.kraam_tekst.get() or "wacht" in v.kraam_tekst.get() and os.path.exists(uit), 20)
+wacht(lambda: os.path.exists(uit) and os.path.getsize(uit) > 0, 10)
+time.sleep(1.5)
+v.root.update()
+print("kraam:", v.kraam_tekst.get(), "| bytes:", os.path.getsize(uit), "| vraag:", meldingen[0][0])
+assert v.cfg["kraam_auto"] is True
+v.kraam_var.set(False)
+v.kraam_toggle()
+assert v.poller is None and v.kraam_tekst.get() == "Uit"
 v.root.destroy()
 print("GUI-TEST OK")

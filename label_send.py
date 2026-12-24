@@ -8,6 +8,7 @@ Copyright (C) Arnolds Fun & Foods. Licentie: AGPL-3.0.
 """
 import ctypes
 import sys
+import threading
 
 MODEL = "QL-570"
 ETIKET = "62"  # 62 = doorlopend 62 mm = DK-22205
@@ -130,7 +131,15 @@ def kies_printer(opgeslagen=""):
     return opgeslagen
 
 
+SLOT = threading.Lock()  # een afdruk tegelijk: de kraambonnen en de handmatige labels delen de printer
+
+
 def stuur(printer, afbeeldingen, voortgang=None):
+    with SLOT:
+        _stuur(printer, afbeeldingen, voortgang)
+
+
+def _stuur(printer, afbeeldingen, voortgang=None):
     """Print de afbeeldingen (elk een etiket, met snee). printer = Windows-printernaam, 'usb://0x04f9:0x2028' (Linux/Mac) of 'bestand:PAD' (alleen opslaan)."""
     totaal = len(afbeeldingen)
     for start in range(0, totaal, PER_OPDRACHT):

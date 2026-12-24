@@ -34,6 +34,13 @@ class Basis(unittest.TestCase):
             label_send.stuur("bestand:" + p, ims)
             self.assertEqual(open(p, "rb").read()[:1], b"\x00")
 
+    def test_kraambon_en_sticker(self):
+        import kraam_bon
+        ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), "Test", "voet", "beide", 2)
+        self.assertEqual(len(ims), 3)  # 2 bonnen en een sticker
+        self.assertTrue(all(i.size[0] == 696 for i in ims))
+        self.assertEqual(len(kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), "Test", "voet", "sticker")), 1)
+
     def test_eigen_logo(self):
         from PIL import Image
         old = os.environ.get("HOME"), os.environ.get("APPDATA")
