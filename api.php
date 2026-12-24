@@ -189,6 +189,11 @@ function linkMailParts($lk) { // [onderwerp, html] van de linkmail
             : 'U kunt online betalen of contant bij de kraam' . (date('Y-m-d') <= $dd ? ' (uiterlijk ' . nl($dd) . ')' : '') . '.')];
     return tplMail('mail/link', $v);
 }
+function dupOrders($em) { // eerdere bestellingen van dit e-mailadres (dit seizoen), als regels voor de waarschuwing bij het mailen van een bestel-link
+    $rows = q("select id, name, status, total, date, slot from orders where lower(email)=? and created>=? and (status in ('paid','unpaid') or (status='pending' and created>?)) order by id", [mb_strtolower(trim($em)), (int)(getS()['seasonStart'] ?? 0), time() - 1200])->fetchAll(PDO::FETCH_ASSOC);
+    $st = ['paid' => 'betaald', 'unpaid' => 'nog te betalen', 'pending' => 'wacht op betaling'];
+    return array_map(function ($r) use ($st) { return '#' . $r['id'] . ' ' . $r['name'] . ', ' . eur((int)$r['total']) . ', ' . ($st[$r['status']] ?? $r['status']) . ', afhalen ' . nl($r['date']) . ' ' . substr($r['date'], 0, 4) . ', ' . fslot($r['slot']); }, $rows);
+}
 function mailLink($lk, $email) { // eenmalige link per mail, met eigen begeleidende tekst
     [$subject, $html] = linkMailParts($lk);
     $ok = sendMail($email, $subject ?: 'Uw persoonlijke bestellink', $html);
@@ -1234,6 +1239,7 @@ if (strpos($path, 'admin/') === 0) {
         $tok = bin2hex(random_bytes(10));
         $em = trim((string)($body['email'] ?? ''));
         if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['err' => 'Ongeldig e-mailadres.'], 400);
+        if ($em !== '' && empty($body['confirm_dup']) && ($dl = dupOrders($em))) out(['dup' => true, 'lines' => $dl], 409); // al een bon verstuurd naar dit adres: eerst bevestigen
         $cmode = in_array($body['cashmode'] ?? '', ['pickup', 'off', 'default', 'deadline'], true) ? $body['cashmode'] : 'default';
         $dt = in_array($body['dtype'] ?? '', ['pct', 'eur'], true) ? $body['dtype'] : ''; $dv = max(0, (int)($body['dval'] ?? 0)); if ($dt === 'pct') $dv = min(100, $dv); if ($dv < 1) { $dt = ''; $dv = 0; }
         q("insert into links(token,date,slot,label,message,created,dtype,dval,cashmode,choose,caps,cdates,cslots,closing) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$tok, $d, $t, trim(mb_substr((string)($body['label'] ?? ''), 0, 60)), trim(mb_substr((string)($body['message'] ?? ''), 0, 1000)), time(), $dt, $dv, $cmode, $choose ? 1 : 0, !empty($body['caps']) ? 1 : 0, $cd ? json_encode($cd) : null, $cs ? json_encode($cs) : null, ($body['closing'] ?? 1) ? 1 : 0]);
@@ -1244,6 +1250,7 @@ if (strpos($path, 'admin/') === 0) {
         $lk = linkRow($x[1]); $em = trim((string)($body['email'] ?? ''));
         if (!$lk) out(['err' => 'Link niet gevonden.'], 404);
         if (!filter_var($em, FILTER_VALIDATE_EMAIL)) out(['err' => 'Ongeldig e-mailadres.'], 400);
+        if (empty($body['confirm_dup']) && ($dl = dupOrders($em))) out(['dup' => true, 'lines' => $dl], 409);
         if (isset($body['message'])) { q("update links set message=? where token=?", [trim(mb_substr((string)$body['message'], 0, 1000)), $x[1]]); $lk = linkRow($x[1]); }
         out(mailLink($lk, $em) ? ['ok' => true] : ['err' => 'Versturen mislukt.'], 200);
     }

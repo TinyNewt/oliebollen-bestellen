@@ -549,16 +549,20 @@ async function makeLink(mail){
   if(!lkChoose()&&!isoD($('lkd').value)){$('lkmsg').textContent='Vul een geldige dag in (dag-maand-jaar, bijv. 30-12-2026).';return}
   const slot=$('lks').value||$('lkt').value.trim(), em=$('lke').value.trim();
   if(mail&&!em){$('lke').focus();$('lkmsg').textContent='Vul een e-mailadres in om te mailen.';return}
-  const j=await api('api/admin/link','POST',{date:isoD($('lkd').value),slot,label:$('lkl').value,message:$('lkm').value,email:mail?em:'',...lkDisc(),...lkExtra()});
+  const lbody={date:isoD($('lkd').value),slot,label:$('lkl').value,message:$('lkm').value,email:mail?em:'',...lkDisc(),...lkExtra()};
+  let j=await api('api/admin/link','POST',lbody);
+  if(j.dup){if(!await dupAsk(j.lines))return;j=await api('api/admin/link','POST',{...lbody,confirm_dup:true})}
   if(j.err){$('lkmsg').textContent=j.err;return}
   $('lkmsg').textContent=mail?(j.mailed?'Link gemaakt en gemaild naar '+em+'.':'Link gemaakt, maar mailen is mislukt. Kopieer de link en stuur hem zelf.'):'';const u=lkUrl(j.token);
   $('lkout').innerHTML=`<div data-style="background:#eef7ee;border:1px solid #9fd1a6;border-radius:8px;padding:8px;margin-top:6px">Link klaar: <input readonly id="lkurl" value="${esc(u)}" data-style="width:100%" data-onfocus="this.select()"><button class="pri" data-onclick="copyLink('${j.token}')" data-style="margin-top:6px">Kopieer link</button></div>`;
   $('lkl').value='';loadLinks();
 }
 const LK={};
+const dupAsk=async lines=>await UI.confirm('Naar dit e-mailadres is al een bestelling met bon gestuurd:\n\n'+lines.join('\n')+'\n\nOm die bestelling te betalen is geen nieuwe bestel-link nodig: de bon bevat al de betaalmogelijkheid. Heeft de klant de mail niet gekregen, kies dan bij die bestelling "Mail" om de bon opnieuw te sturen. Een nieuwe bestel-link is voor een tweede bestelling.',{ok:'Toch link mailen',title:'Er is al een bestelling'});
 async function mailLinkTo(t){
   const em=await UI.prompt('E-mailadres van de klant:',{value:(LK[t]&&LK[t].email)||'',type:'email',ok:'Link mailen',title:'Link mailen'});if(!em)return;
-  const j=await api('api/admin/link/'+t+'/mail','POST',{email:em.trim()});
+  let j=await api('api/admin/link/'+t+'/mail','POST',{email:em.trim()});
+  if(j.dup){if(!await dupAsk(j.lines))return;j=await api('api/admin/link/'+t+'/mail','POST',{email:em.trim(),confirm_dup:true})}
   $('lkmsg').textContent=j.ok?'Link gemaild naar '+em.trim()+'.':(j.err||'Mailen mislukt.');loadLinks();
 }
 async function copyLink(t){
