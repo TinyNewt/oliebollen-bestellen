@@ -27,6 +27,8 @@ Naast de online bestellingen komen er klanten aan de kraam die iets willen wat e
 
 **Op het kijkscherm** staat rechts een aparte teal kolom **Aan de kraam** met het opschrift "geen online bestelling". De nummers hebben de voorletter **K** (online bestellingen hebben `#`), zodat u ze nooit verwart. Daaronder staan eerst de bestellingen die nog gemaakt moeten worden, met hoe lang ze wachten (oranje na 10 minuten), en daarna de groene kaarten **Klaar - meegeven**. In het totaal links ("Nog te gaan, incl. kraam") staat het kraamdeel apart vermeld ("waarvan 18 kraam"). Bestellingen die al klaar zijn tellen daar niet meer mee, want die zijn gemaakt.
 
+**Op een tablet:** vanaf ongeveer 740 px breed (tablet liggend of staand) staat links het invoerformulier en rechts de lopende bestellingen, naast elkaar. De knoppen zijn groter, Opslaan blijft onderaan in beeld en op een telefoon staat alles onder elkaar. Knoppen reageren direct: Klaar, Meegegeven, Verwijderen, Terug en het betaald-label passen het scherm meteen aan en de server volgt op de achtergrond (gaat het mis, dan komt de oude stand terug met een melding). Een nieuwe bestelling staat meteen in de lijst en het scherm ververst zichzelf elke 5 seconden.
+
 Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder bedragen of namen. In het logboek staat wie wat deed.
 
 ## Scherm voor klanten (`/klantscherm`)

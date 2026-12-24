@@ -8,7 +8,7 @@ async function api(p,b){
   if(!r.ok)throw new Error(j.err||'Er ging iets mis ('+r.status+')');
   return j;
 }
-let D=null,cart={},paid=0,got=0,busy=false;
+let D=null,cart={},paid=0,got=0,busy=false,pend=0; // pend: aantal acties onderweg (dan het scherm niet door een verversing overschrijven)
 const hm=t=>{const d=new Date(t*1000),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())};
 const nowSrv=()=>D?D.now+(Date.now()-got)/1000:Date.now()/1000;
 const mins=t=>Math.max(0,Math.floor((nowSrv()-t)/60));
@@ -39,7 +39,8 @@ async function save(){
     const r=await api('add',{items,paid});beep();
     cart={};paid=0;upd();
     say('',`<div class="ok2"><div class="t">Opgeslagen. Geef de klant het nummer:</div><div class="n">K${r.order.nr}</div><div class="t">${itemsTxt(r.order.items)} · ${r.order.paid?'betaald':'nog afrekenen'}</div>${D.print?'<div class="t">De bon wordt geprint.</div>':''}</div>`);
-    await load();
+    D.orders.push(r.order);drawList(); // meteen in de lijst, de verversing erna controleert alleen
+    busy=false;load();
   }catch(e){say(e.message);$('save').disabled=false}
   finally{busy=false}
 }
@@ -63,16 +64,34 @@ function drawList(){
   $('recent').innerHTML=D.recent.length?D.recent.map(o=>`<div class="rc"><span><span class="rn">K${o.nr}</span>${itemsTxt(o.items)} <span class="muted">${o.st==='removed'?'(verwijderd)':'(meegegeven '+hm(o.done_at)+')'}</span></span><button type="button" class="sec" data-onclick="act('restore',${o.id})">Terugzetten</button></div>`).join(''):'<div class="empty2">Nog niets afgerond vandaag.</div>';
 }
 async function load(){
-  try{D=await api('data');got=Date.now();if(!$('prods').firstChild||D.products.length!==$('prods').children.length)drawProds();drawList();drawPrint();$('upd').textContent='Bijgewerkt '+hm(D.now)}
+  if(pend)return;
+  try{const d=await api('data');if(pend)return;D=d;got=Date.now();if(!$('prods').firstChild||D.products.length!==$('prods').children.length)drawProds();drawList();drawPrint();$('upd').textContent='Bijgewerkt '+hm(D.now)}
   catch(e){say(e.message)}
 }
+// Knoppen reageren meteen: het scherm wordt direct aangepast en de server volgt. Gaat het mis, dan wordt het oude scherm teruggezet.
+function optimistic(a,id){
+  const i=D.orders.findIndex(o=>o.id===id);if(i<0)return false;const o=D.orders[i],t=Math.floor(nowSrv());
+  if(a==='ready'&&o.st==='open'){o.st='ready';o.ready_at=t}
+  else if(a==='back'&&o.st==='ready'){o.st='open';o.ready_at=0}
+  else if(a==='done'||a==='remove'){D.orders.splice(i,1);o.st=a==='done'?'done':'removed';o.done_at=t;D.recent.unshift(o);D.recent=D.recent.slice(0,5)}
+  else return false;
+  return true;
+}
 async function act(a,id){
-  if(busy)return;busy=true;
-  try{await api(a,{id});beep();say('');await load()}catch(e){say(e.message)}finally{busy=false}
+  if(busy&&a==='restore')return;
+  const snap=JSON.stringify({o:D.orders,r:D.recent});
+  const fast=D&&optimistic(a,id);if(fast){drawList();beep();say('')}
+  pend++;if(!fast)busy=true;
+  try{await api(a,{id});if(!fast){beep();say('');}}
+  catch(e){if(fast){const s=JSON.parse(snap);D.orders=s.o;D.recent=s.r;drawList()}say(e.message)}
+  finally{pend--;busy=false;if(!pend)load()}
 }
 async function bon(id,nr){if(busy)return;busy=true;try{await api('print',{id});say('',`<div class="ok2"><div class="t">Bon van K${nr} wordt opnieuw geprint.</div></div>`)}catch(e){say(e.message)}finally{busy=false}}
-async function togglePaid(id,v){if(busy)return;busy=true;try{await api('paid',{id,paid:v});await load()}catch(e){say(e.message)}finally{busy=false}}
+async function togglePaid(id,v){
+  const o=D.orders.find(x=>x.id===id);if(!o)return;const was=o.paid;o.paid=v;drawList();pend++;
+  try{await api('paid',{id,paid:v})}catch(e){o.paid=was;drawList();say(e.message)}finally{pend--;if(!pend)load()}
+}
 async function rm(id,nr){if(await UI.confirm('K'+nr+' verwijderen?\n\nDe bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.',{ok:'Ja, verwijderen'}))act('remove',id)}
 UI.reg({chg,setPaid,clearCart,save,act,rm,togglePaid,bon});
-load();setInterval(()=>{if(!busy&&!document.hidden)load()},8000);
+load();setInterval(()=>{if(!busy&&!document.hidden)load()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});

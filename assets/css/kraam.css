@@ -37,3 +37,39 @@
 .rc .rn{font-weight:800;color:#0f6f72;margin-right:6px}
 .rc button{padding:8px 12px}
 .empty2{color:#6b5a48;padding:10px 0}
+
+/* snel werken op een tablet: geen dubbeltik-zoom of vertraging, duidelijke aanraakreactie */
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button:active{transform:scale(.96);filter:brightness(.9)}
+/* tablet (liggend en staand): links een nieuwe bestelling invoeren, rechts alles wat loopt, zonder scrollen heen en weer */
+@media (min-width:740px){
+ main{max-width:1280px}
+ .kgrid{display:grid;grid-template-columns:minmax(340px,44%) 1fr;gap:16px;align-items:start}
+ .kleft{position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+ .kleft .card{margin-top:0}
+ .kright .sec3:first-child{margin-top:0}
+ #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+ #list .ko,#list .empty2{margin-top:0}
+ #list .empty2{grid-column:1/-1}
+ .pr2 button{min-width:62px;min-height:60px;font-size:26px}
+ .pr2 .qk button{font-size:20px;min-width:68px}
+ .pr2 .st .v{min-width:52px;font-size:30px}
+ .pay .pb{padding:18px 8px;font-size:20px}
+ .act{position:sticky;bottom:0;background:#fff;padding-top:8px}
+ .act .big{padding:20px;font-size:24px}
+ .act .sec{padding:0 22px;font-size:18px}
+ .ko .kn{font-size:40px}
+ .ko .it{font-size:18px}
+ .ko .bt .go{padding:20px 12px;font-size:21px}
+ .ko .bt .sec{padding:10px 14px;font-size:16px}
+ .bd{padding:8px 14px;font-size:16px}
+ .rc button{padding:12px 16px;font-size:16px}
+}
+@media (min-width:980px){
+ .kgrid{grid-template-columns:minmax(440px,46%) 1fr}
+}
+@media (min-width:740px) and (max-height:820px){
+ .pr2{padding:4px 0 8px;gap:6px 8px}
+ .pr2 .pn{font-size:17px}
+ .pr2 button{min-height:54px}
+}

@@ -8,7 +8,7 @@
 <!--ICONS-->
 
 <link rel="stylesheet" href="assets/css/prep.css">
-<link rel="stylesheet" href="assets/css/kraam.css">
+<link rel="stylesheet" href="assets/css/kraam.css?v=2">
 <link rel="stylesheet" href="assets/css/dlg.css">
 <script src="assets/js/ui.js"></script>
 </head>
@@ -17,6 +17,8 @@
 <main>
   <div id="pw"></div>
   <div id="msg" aria-live="polite"></div>
+  <div class="kgrid">
+  <div class="kleft">
   <div class="card nw">
     <b>Nieuwe bestelling aan de kraam</b> <span class="muted">(geen online bestelling, wordt los daarvan getoond)</span>
     <div id="prods"></div>
@@ -25,10 +27,14 @@
     </div>
     <div class="act"><button type="button" class="big" id="save" data-onclick="save()">Opslaan</button><button type="button" class="sec" data-onclick="clearCart()">Wissen</button></div>
   </div>
+  </div>
+  <div class="kright">
   <h3 class="sec3">Lopend <span class="muted" id="cnt"></span></h3>
   <div id="list"></div>
   <h3 class="sec3">Laatst afgerond <span class="muted">(vergissing? zet terug)</span></h3>
   <div id="recent"></div>
+  </div>
+  </div>
 <p class="foot"><button type="button" class="out" data-onclick="logout()">Uitloggen</button></p>
 </main>
 <script src="api/asset/kraam.js"></script>
