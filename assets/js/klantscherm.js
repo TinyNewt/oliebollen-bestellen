@@ -11,7 +11,7 @@
     if (h) { el.style.height = h + 'px'; el.style.lineHeight = h + 'px'; el.style.padding = '0 2vw'; el.style.overflow = 'hidden'; el.style.whiteSpace = 'nowrap'; }
   }
 
-  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20 }; } // timing komt uit config.php
+  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20, vaak: i.vaak || 0 }; } // timing komt uit config.php
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function serverNow() { return D ? new Date((D.now + D.tzoff + (new Date().getTime() - got) / 1000) * 1000) : null; }
@@ -75,16 +75,22 @@
     vbT = setTimeout(function () { n.className = 'vbw top on'; }, 350);   // dan vloeit de nieuwe erover
     vbT2 = setTimeout(function () { o.hidden = true; o.className = 'vbw'; n.className = 'vbw on'; vbCur = 1 - vbCur; }, 1400);
   }
+  // welke melding hoort bij beurt n: gewoon om de beurt, of (vaak = 3) melding 1 op elke derde beurt en daartussen steeds de volgende van de rest
+  function vbPick(n, k) {
+    var len = vbList.length;
+    if (k < 2 || len < 3) return n % len;
+    return n % k === 0 ? 0 : 1 + (n - Math.floor(n / k) - 1) % (len - 1);
+  }
   function vbCheck() {
     var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs;
     if (per > 0 && vbList.length && now >= holdUntil) {
       secs = Math.floor((now - START) / 1000);
       if (I.leeg && D && !D.open.length && !D.ready.length) {
         // niets in de wachtrij: alleen de meldingen, steeds de volgende
-        du = Math.max(3, I.leegduur); on = true; idx = Math.floor(secs / du) % vbList.length;
+        du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), I.vaak);
       } else {
         du = Math.max(1, Math.min(I.duur, per - 1));
-        on = secs % per >= per - du; idx = Math.floor(secs / per) % vbList.length;
+        on = secs % per >= per - du; idx = vbPick(Math.floor(secs / per), I.vaak);
       }
     }
     if (on && !vbShown) vbShow(idx); else if (on && idx !== vbIdx) vbSwap(idx); else if (!on && vbShown) vbHide(false);

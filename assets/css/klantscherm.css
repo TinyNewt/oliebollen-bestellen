@@ -180,7 +180,7 @@ svg{display:block}
 .mu1{color:#e0503c}.mu2{color:#2f9e8f}.mu3{color:#4a7fe0}
 .wbo{-webkit-animation:hop .8s ease-in-out infinite alternate;animation:hop .8s ease-in-out infinite alternate}.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}
 .wfl{-webkit-animation:wflik .5s ease-in-out infinite alternate;animation:wflik .5s ease-in-out infinite alternate}.wsc{-webkit-animation:wtilt 3s ease-in-out infinite;animation:wtilt 3s ease-in-out infinite}.whr{-webkit-animation:whart 1s ease-in-out infinite;animation:whart 1s ease-in-out infinite}
-.wgo{-webkit-animation:wglobe 14s linear infinite;animation:wglobe 14s linear infinite}.wro{-webkit-animation:wturn 5s ease-in-out infinite;animation:wturn 5s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
+.wgo{-webkit-animation:wglobe 14s linear infinite;animation:wglobe 14s linear infinite}.wro{-webkit-animation:wturn 6s ease-in-out infinite;animation:wturn 6s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
 .wbb{-webkit-animation:wbel 1.8s linear infinite;animation:wbel 1.8s linear infinite}.wbb.wd2{-webkit-animation-delay:.6s;animation-delay:.6s}.wbb.wd3{-webkit-animation-delay:1.2s;animation-delay:1.2s}
 .wli{-webkit-animation:bln 2.4s ease-in-out infinite alternate;animation:bln 2.4s ease-in-out infinite alternate}
 @-webkit-keyframes wpop{0%{opacity:0;-webkit-transform:translateY(4vh) scale(.9)}100%{opacity:1;-webkit-transform:translateY(0) scale(1)}}
@@ -195,8 +195,11 @@ svg{display:block}
 @keyframes whart{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
 @-webkit-keyframes wglobe{0%{-webkit-transform:translateX(0)}100%{-webkit-transform:translateX(-330px)}}
 @keyframes wglobe{0%{transform:translateX(0)}100%{transform:translateX(-330px)}}
-@-webkit-keyframes wturn{0%,40%{-webkit-transform:rotate(0deg)}60%,100%{-webkit-transform:rotate(180deg)}}
-@keyframes wturn{0%,40%{transform:rotate(0deg)}60%,100%{transform:rotate(180deg)}}
+.wli2{-webkit-animation:wuit 6s ease-in-out infinite;animation:wuit 6s ease-in-out infinite}
+@-webkit-keyframes wturn{0%,32%{-webkit-transform:rotate(0deg)}48%,100%{-webkit-transform:rotate(180deg)}}
+@keyframes wturn{0%,32%{transform:rotate(0deg)}48%,100%{transform:rotate(180deg)}}
+@-webkit-keyframes wuit{0%{opacity:0;-webkit-transform:translateY(0)}8%{opacity:1}84%{opacity:1;-webkit-transform:translateY(0)}100%{opacity:0;-webkit-transform:translateY(-70px)}}
+@keyframes wuit{0%{opacity:0;transform:translateY(0)}8%{opacity:1}84%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-70px)}}
 @-webkit-keyframes wspin{0%{-webkit-transform:rotate(0deg)}100%{-webkit-transform:rotate(360deg)}}
 @keyframes wspin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
 @-webkit-keyframes wbel{0%{opacity:0;-webkit-transform:translateY(0)}20%{opacity:.9}100%{opacity:0;-webkit-transform:translateY(-96px)}}
