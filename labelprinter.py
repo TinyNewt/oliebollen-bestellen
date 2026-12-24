@@ -44,11 +44,12 @@ def cli(a):
             print(n)
         return 0
     if a.voorbeeld:
-        label_core.testlabel()[0].save(a.voorbeeld)
+        label_core.testlabel(label_core.site_gegevens({"url": url, "sleutel": sleutel}))[0].save(a.voorbeeld)
         print("voorbeeld opgeslagen:", a.voorbeeld)
         return 0
     if a.testbon:
-        ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), "Arnolds Fun & Foods", label_config.voettekst(), c["kraam_indeling"], c["kraam_kopieen"], None)
+        gegevens = label_core.site_gegevens({"url": url, "sleutel": sleutel})
+        ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), gegevens.get("brand") or "Arnolds Fun & Foods", label_config.voettekst(), c["kraam_indeling"], c["kraam_kopieen"], label_core.zoek_logo(gegevens)[0])
         if a.naar_map:
             os.makedirs(a.naar_map, exist_ok=True)
             for i, im in enumerate(ims):
@@ -59,7 +60,7 @@ def cli(a):
             print("testbon afgedrukt op", printer)
         return 0
     if a.testlabel:
-        ims = label_core.testlabel()
+        ims = label_core.testlabel(label_core.site_gegevens({"url": url, "sleutel": sleutel}))
         if a.naar_map:
             print(label_core.bewaar_png(ims, [(label_render.voorbeeld_order(), label_render.voorbeeld_label())], a.naar_map)[0])
         else:
@@ -348,8 +349,18 @@ class Venster:
         p = self.printer()
         if not p:
             return
-        self.thread(lambda: label_core.print_lijst(p, label_core.testlabel()),
-                    lambda r, f: self.fout(f) if f else self.zet("Testlabel afgedrukt op %s" % p), "Testlabel wordt afgedrukt ...")
+        def werk():
+            data = self.data or label_core.site_gegevens(self.cfg)
+            label_core.print_lijst(p, label_core.testlabel(data))
+            return label_core.zoek_logo(data)[1]
+
+        def klaar(melding, f):
+            if f:
+                return self.fout(f)
+            self.zet("Testlabel afgedrukt op %s" % p + ("  LET OP: geen logo!" if melding else ""))
+            if melding:
+                self.mb.showwarning("Geen logo", melding)
+        self.thread(werk, klaar, "Testlabel wordt afgedrukt ...")
 
     # --- bonnen van de kraam ---
     def kraam_toggle(self):
@@ -391,10 +402,19 @@ class Venster:
             return
 
         def werk():
-            logo = label_core.zoek_logo({"logo": ""})[0] if label_config.lokaal_logo() else None
-            ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), "Arnolds Fun & Foods", label_config.voettekst(), self.cfg.get("kraam_indeling", "beide"), int(self.cfg.get("kraam_kopieen") or 1), logo)
+            data = self.data or label_core.site_gegevens(self.cfg)
+            logo, melding = label_core.zoek_logo(data)
+            ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), data.get("brand") or "Arnolds Fun & Foods", label_config.voettekst(), self.cfg.get("kraam_indeling", "beide"), int(self.cfg.get("kraam_kopieen") or 1), logo)
             label_send.stuur(p, ims)
-        self.thread(werk, lambda r, f: self.fout(f) if f else self.zet("Testbon afgedrukt."), "Testbon afdrukken ...")
+            return melding
+
+        def klaar(melding, f):
+            if f:
+                return self.fout(f)
+            self.zet("Testbon afgedrukt." + ("  LET OP: geen logo op de sticker!" if melding else ""))
+            if melding:
+                self.mb.showwarning("Geen logo", melding)
+        self.thread(werk, klaar, "Testbon afdrukken ...")
 
     def open_map(self):
         """Venster om de tip en de groet op het label aan te passen (geen Kladblok nodig)."""

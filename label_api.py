@@ -58,11 +58,22 @@ def stuur(basis, sleutel, pad, data):
 
 
 def zwart_wit(im):
-    if im.mode in ("RGBA", "LA", "P"):  # doorzichtig wordt wit
+    """Maakt van het logo een zwart-wit afbeelding op een witte achtergrond. Een wit logo op een doorzichtige achtergrond (bedoeld voor een donkere kop) zou onzichtbaar worden: dat wordt zwart."""
+    if im.mode in ("RGBA", "LA", "P"):
         im = im.convert("RGBA")
+        alfa = im.getchannel("A")
+        zichtbaar = [(p, a) for p, a in zip(im.convert("L").getdata(), alfa.getdata()) if a > 128]
+        if zichtbaar and sum(p for p, _ in zichtbaar) / len(zichtbaar) > 215:  # (bijna) wit logo op doorzichtig
+            zwart = Image.new("RGBA", im.size, (0, 0, 0, 255))
+            im = ImageOps.invert(Image.alpha_composite(zwart, im).convert("L")).convert("RGBA")
         achter = Image.new("RGBA", im.size, (255, 255, 255, 255))
         im = Image.alpha_composite(achter, im)
-    return ImageOps.autocontrast(im.convert("L"), cutoff=1).convert("1")  # rasteren: ook gekleurde logo's blijven leesbaar
+    g = ImageOps.autocontrast(im.convert("L"), cutoff=1)
+    kader = ImageOps.invert(g).point(lambda v: 255 if v > 40 else 0).getbbox()  # lege rand rond het logo weghalen: dan wordt het logo zo groot mogelijk
+    if kader:
+        m = 6
+        g = g.crop((max(0, kader[0] - m), max(0, kader[1] - m), min(g.size[0], kader[2] + m), min(g.size[1], kader[3] + m)))
+    return g.convert("1")  # rasteren: ook gekleurde logo's blijven leesbaar
 
 
 def laad_logo_bestand(pad):

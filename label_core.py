@@ -43,11 +43,19 @@ def afbeeldingen(data, lijst, jaar=None):
     return [label_render.teken_label(o, lb, merk, logo, tip, groet, jaar) for o, lb in lijst]
 
 
-def testlabel():
+def site_gegevens(cfg):
+    """Haalt de bedrijfsnaam en het logo-adres van de site op (voor testlabels). Lege dict als dat niet lukt."""
+    try:
+        return label_api.haal(cfg.get("url", ""), cfg.get("sleutel", ""))
+    except label_api.ApiFout:
+        return {}
+
+
+def testlabel(data=None):
+    """Een voorbeeldlabel met hetzelfde logo en dezelfde bedrijfsnaam als de echte labels (data = antwoord van de site)."""
     tip, groet = label_config.teksten()
-    pad = label_config.lokaal_logo()
-    logo = label_api.laad_logo_bestand(pad) if pad else None
-    return [label_render.teken_label(label_render.voorbeeld_order(), label_render.voorbeeld_label(), "Arnolds Fun & Foods", logo, tip, groet)]
+    logo = zoek_logo(data or {})[0]
+    return [label_render.teken_label(label_render.voorbeeld_order(), label_render.voorbeeld_label(), (data or {}).get("brand") or "Arnolds Fun & Foods", logo, tip, groet)]
 
 
 def meervoud(n, een, meer):

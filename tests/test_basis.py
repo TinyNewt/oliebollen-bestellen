@@ -72,6 +72,34 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class WitLogo(unittest.TestCase):
+    def test_wit_logo_op_doorzichtig_blijft_zichtbaar(self):
+        from PIL import Image, ImageDraw
+        im = Image.new("RGBA", (200, 80), (0, 0, 0, 0))
+        ImageDraw.Draw(im).rectangle([20, 20, 180, 60], fill=(255, 255, 255, 255))
+        res = label_api.zwart_wit(im).convert("L")
+        zwart = sum(1 for p in res.getdata() if p == 0)
+        self.assertGreater(zwart, 200 * 80 * 0.2)  # het logo is zwart geworden, niet wit op wit
+
+    def test_kleurenlogo_op_doorzichtig_blijft_zoals_het_was(self):
+        from PIL import Image, ImageDraw
+        im = Image.new("RGBA", (200, 80), (0, 0, 0, 0))
+        ImageDraw.Draw(im).rectangle([20, 20, 180, 60], fill=(180, 20, 20, 255))
+        res = label_api.zwart_wit(im).convert("L")
+        self.assertGreater(sum(1 for p in res.getdata() if p == 0), 200 * 80 * 0.2)
+        self.assertEqual(res.getpixel((2, 2)), 255)  # achtergrond wit
+
+
+class LogoRand(unittest.TestCase):
+    def test_lege_rand_wordt_weggehaald(self):
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (400, 400), (255, 255, 255))
+        ImageDraw.Draw(im).rectangle([150, 180, 250, 220], fill=(0, 0, 0))
+        res = label_api.zwart_wit(im)
+        self.assertLess(res.size[0], 130)
+        self.assertLess(res.size[1], 70)
+
+
 class LogoOphalen(unittest.TestCase):
     """Logo van een andere website: browser-agent, foutmeldingen en geen foutpagina in de cache."""
 
