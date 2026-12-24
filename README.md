@@ -4,6 +4,12 @@ Raspberry Pi-software die voor elke bestelling aan de kraam automatisch een bon 
 
 <p align="center"><img src="examples/bon-voorbeeld.png" alt="Voorbeeldbon" width="300"><br><sub>Voorbeeldbon (echte maat 62 x 70 mm)</sub></p>
 
+Per bestelling print de Pi standaard **twee etiketten**, met een snee ertussen: een **bon** voor de klant en een kleine **sticker** voor op de zak of doos, zodat u bij het meegeven ziet bij welke bestelling het hoort.
+
+<p align="center"><img src="examples/sticker-voorbeeld.png" alt="Voorbeeldsticker" width="300"><br><sub>De sticker (circa 62 x 20 mm, wordt langer bij meer producten)</sub></p>
+
+Kies met `BON_LAYOUT` in `/etc/bonprinter.env` wat er geprint wordt: `beide` (standaard), `bon` of `sticker`.
+
 Op de bon staat het **nummer** (K12), de **producten**, of er **nog afgerekend** moet worden of het al **betaald** is, en de tijd. Er staan geen bedragen op: het is een wachtnummer, geen kassabon (de kassa blijft het betaalbewijs geven).
 
 ## Hoe het werkt
@@ -46,12 +52,12 @@ Zet daarna op `/kraam` een bestelling neer: na een paar seconden komt de bon.
 ## Voorbeeldbon tekenen zonder printer
 
 ```sh
-python3 bonprinter.py --preview bon.png     # vereist alleen Pillow
+python3 bonprinter.py --preview bon.png     # tekent bon.png en bon-sticker.png, vereist alleen Pillow
 ```
 
 ## Instellingen
 
-Zie [`bonprinter.env.example`](bonprinter.env.example): onder meer het aantal afdrukken per bon (`BON_COPIES`), de voettekst (`BON_FOOTER`) en het poll-interval. De bedrijfsnaam bovenaan de bon komt van de bestelsite (`COMPANY_NAME` in `config.php`).
+Zie [`bonprinter.env.example`](bonprinter.env.example): onder meer wat er geprint wordt (`BON_LAYOUT`: `beide`, `bon` of `sticker`), het aantal afdrukken per bon (`BON_COPIES`), de voettekst (`BON_FOOTER`) en het poll-interval. De bedrijfsnaam bovenaan de bon komt van de bestelsite (`COMPANY_NAME` in `config.php`).
 
 ## Problemen oplossen
 

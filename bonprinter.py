@@ -6,7 +6,7 @@ niets openstaand te zijn op internet), tekent de bon en print die.
 
 Gebruik:
   bonprinter.py                  draaien als dienst (haalt elke paar seconden nieuwe bonnen op)
-  bonprinter.py --preview x.png  alleen een voorbeeldbon tekenen (geen printer nodig)
+  bonprinter.py --preview x.png  alleen een voorbeeldbon en -sticker tekenen (x.png en x-sticker.png, geen printer nodig)
   bonprinter.py --test-print     een voorbeeldbon printen
   bonprinter.py --once           een keer ophalen en printen, dan stoppen
 
@@ -137,7 +137,79 @@ def teken_bon(job, merk, voet):
     return im.crop((0, 0, b, y))
 
 
-def stuur_naar_printer(im, kopieen=1):
+def teken_sticker(job):
+    """Compacte sticker om op de zak of doos te plakken: groot nummer links, betaalstatus en producten rechts."""
+    b, rand = BREEDTE, 24
+    zone = 230  # breedte van het nummer-vak links
+    im = Image.new("L", (b, 1200), 255)
+    d = ImageDraw.Draw(im)
+    gr = 200
+    f_nr = font(FONT_VET, gr)
+    box = d.textbbox((0, 0), job["nr"], font=f_nr)
+    while box[2] - box[0] > zone and gr > 50:
+        gr -= 8
+        f_nr = font(FONT_VET, gr)
+        box = d.textbbox((0, 0), job["nr"], font=f_nr)
+    nr_h = box[3] - box[1]
+
+    x0 = rand + zone + 36  # rechterkant begint na het nummer en een streep
+    breed_r = b - rand - x0
+    y = 22
+    betaald = bool(job.get("paid"))
+    tekst = "BETAALD" if betaald else "NOG AFREKENEN"
+    gs = 40
+    f_st = font(FONT_VET, gs)
+    tb = d.textbbox((0, 0), tekst, font=f_st)
+    while tb[2] - tb[0] > breed_r - 30 and gs > 20:  # tekst moet in het vlak passen
+        gs -= 2
+        f_st = font(FONT_VET, gs)
+        tb = d.textbbox((0, 0), tekst, font=f_st)
+    h = (tb[3] - tb[1]) + 26
+    if betaald:
+        d.rounded_rectangle([x0, y, x0 + breed_r, y + h], radius=14, outline=0, width=5, fill=255)
+        kleur = 0
+    else:
+        d.rounded_rectangle([x0, y, x0 + breed_r, y + h], radius=14, fill=0)
+        kleur = 255
+    d.text((x0 + (breed_r - (tb[2] - tb[0])) / 2 - tb[0], y + 13 - tb[1]), tekst, font=f_st, fill=kleur)
+    y += h + 20
+    gi = 40
+    f_it = font(FONT_VET, gi)
+    langste = max([breedte(d, "%d x " % it["qty"], f_it) + max(breedte(d, w, f_it) for w in it["name"].split() or [" "]) for it in job["items"]] or [0])
+    while langste > breed_r and gi > 22:  # het langste woord moet op een regel passen
+        gi -= 2
+        f_it = font(FONT_VET, gi)
+        langste = max([breedte(d, "%d x " % it["qty"], f_it) + max(breedte(d, w, f_it) for w in it["name"].split() or [" "]) for it in job["items"]] or [0])
+    for it in job["items"]:
+        aant = "%d x" % it["qty"]
+        wa = breedte(d, aant, f_it) + 14
+        regels = omwikkel(d, it["name"], f_it, breed_r - wa)
+        d.text((x0, y), aant, font=f_it, fill=0)
+        for r in regels:
+            d.text((x0 + wa, y), r, font=f_it, fill=0)
+            y += gi + 8
+        y += 4
+    t = datetime.fromtimestamp(job["created"] + job.get("tzoff", 0), timezone.utc)
+    f_k = font(FONT_NORMAAL, 28)
+    d.text((x0, y + 4), t.strftime("%H:%M"), font=f_k, fill=0)
+    y += 44
+    hoogte = max(y, nr_h + 60, 190) + 8
+    d.text((rand - box[0], (hoogte - nr_h) / 2 - box[1]), job["nr"], font=f_nr, fill=0)
+    d.line([(rand + zone + 18, 22), (rand + zone + 18, hoogte - 22)], fill=0, width=3)
+    return im.crop((0, 0, b, hoogte))
+
+
+def maak_afdrukken(job, merk, voet, indeling, kopieen=1):
+    """Lijst met afbeeldingen voor een bestelling: de bon voor de klant, de sticker voor op de bestelling, of beide."""
+    ims = []
+    if indeling in ("bon", "beide"):
+        ims += [teken_bon(job, merk, voet)] * max(1, kopieen)
+    if indeling in ("sticker", "beide"):
+        ims.append(teken_sticker(job))
+    return ims
+
+
+def stuur_naar_printer(ims):
     # pas hier importeren zodat --preview ook werkt op een computer zonder brother_ql
     from brother_ql.backends.helpers import send
     from brother_ql.conversion import convert
@@ -147,13 +219,12 @@ def stuur_naar_printer(im, kopieen=1):
     etiket = env("BON_LABEL", "62")  # 62 = endless 62 mm = DK-22205
     printer = env("BON_PRINTER", "usb://0x04f9:0x2028")
     backend = env("BON_BACKEND", "pyusb")
-    for _ in range(max(1, kopieen)):
-        qlr = BrotherQLRaster(model)
-        qlr.exception_on_warning = True
-        instr = convert(qlr, [im.convert("RGB")], label=etiket, rotate="0", threshold=70.0, dither=False, compress=False, red=False, dpi_600=False, hq=True, cut=True)
-        res = send(instr, printer, backend_identifier=backend, blocking=True)
-        if not res.get("did_print"):
-            raise RuntimeError("printer meldt: niet geprint (%s)" % (res.get("printer_state") or res.get("outcome") or "onbekend"))
+    qlr = BrotherQLRaster(model)  # alles van een bestelling in een opdracht, met een snee na elk etiket
+    qlr.exception_on_warning = True
+    instr = convert(qlr, [im.convert("RGB") for im in ims], label=etiket, rotate="0", threshold=70.0, dither=False, compress=False, red=False, dpi_600=False, hq=True, cut=True)
+    res = send(instr, printer, backend_identifier=backend, blocking=True)
+    if not res.get("did_print"):
+        raise RuntimeError("printer meldt: niet geprint (%s)" % (res.get("printer_state") or res.get("outcome") or "onbekend"))
 
 
 def api(pad, sleutel, basis, data=None, query=None):
@@ -194,6 +265,16 @@ class Geprint:
             log("kan geprint-lijst niet bewaren:", e)
 
 
+def voet():
+    return env("BON_FOOTER", "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon.")
+
+
+def indeling():
+    """BON_LAYOUT: bon (alleen de bon voor de klant), sticker (alleen de sticker voor de bestelling) of beide (standaard)."""
+    x = env("BON_LAYOUT", "beide").lower()
+    return x if x in ("bon", "sticker", "beide") else "beide"
+
+
 def voorbeeld():
     return {"id": 0, "req": 1, "nr": "K12", "paid": 0, "created": int(time.time()), "tzoff": 3600,
             "items": [{"name": "Oliebollen", "qty": 12}, {"name": "Appelbeignets", "qty": 4}]}
@@ -215,7 +296,7 @@ def ronde(basis, sleutel, geprint, laatste_fout):
             api("bon/done", sleutel, basis, {"id": job["id"], "req": job["req"]})
             continue
         try:
-            stuur_naar_printer(teken_bon(job, data.get("brand") or "Bon", env("BON_FOOTER", "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon.")), int(env("BON_COPIES", "1")))
+            stuur_naar_printer(maak_afdrukken(job, data.get("brand") or "Bon", voet(), indeling(), int(env("BON_COPIES", "1"))))
         except Exception as e:  # printer uit, papier op, klep open ...
             fout = str(e)[:80] or e.__class__.__name__
             log("printen van", job["nr"], "mislukt:", fout)
@@ -228,13 +309,15 @@ def ronde(basis, sleutel, geprint, laatste_fout):
 
 def main():
     a = sys.argv[1:]
-    voet = env("BON_FOOTER", "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon.")
-    if a[:1] == ["--preview"]:
-        teken_bon(voorbeeld(), env("BON_BRAND", "Arnolds Fun & Foods"), voet).save(a[1] if len(a) > 1 else "bon-voorbeeld.png")
+    merk = env("BON_BRAND", "Arnolds Fun & Foods")
+    if a[:1] == ["--preview"]:  # tekent bon en sticker naar PNG, bijvoorbeeld bon.png en bon-sticker.png
+        naam = a[1] if len(a) > 1 else "bon-voorbeeld.png"
+        teken_bon(voorbeeld(), merk, voet()).save(naam)
+        teken_sticker(voorbeeld()).save(os.path.splitext(naam)[0] + "-sticker.png")
         return
     if a[:1] == ["--test-print"]:
-        stuur_naar_printer(teken_bon(voorbeeld(), env("BON_BRAND", "Arnolds Fun & Foods"), voet), 1)
-        log("testbon geprint")
+        stuur_naar_printer(maak_afdrukken(voorbeeld(), merk, voet(), indeling()))
+        log("testbon geprint (%s)" % indeling())
         return
     basis, sleutel = env("BON_URL"), env("BON_KEY")
     if not basis or len(sleutel) < 16:
