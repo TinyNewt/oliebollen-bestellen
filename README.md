@@ -67,7 +67,7 @@ Er is geen build-stap. Controleer syntaxis met `php -l api.php` en `node --check
 
 ## Licentie
 
-Copyright (C) 2026 TinyNewt
+Copyright (C) 2026 Arnolds Fun & Foods
 
 Dit programma is vrije software onder de **GNU Affero General Public License, versie 3** (AGPL-3.0-only); zie [LICENSE](LICENSE). In het kort:
 
