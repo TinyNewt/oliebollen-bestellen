@@ -119,9 +119,9 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon om de `KLANT_MELDING_ELKE` seconden) |
 | `KLANT_LEEG_DUUR` | 20 | bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300) |
 | `KLANT_MELDING_1_ELKE` | 3 | melding 1 (afhalen) komt op elke derde beurt terug (2 tot 100, 0 = gewoon om de beurt) |
-| `KLANT_TELAAT_ONLINE_HERHAAL` | 300 | de melding "online bestellingen te laat" herhaalt zich na zoveel seconden, zolang die situatie speelt (0 = nooit) |
+| `KLANT_TELAAT_ONLINE_ELKE` | 300 | om de hoeveel seconden de melding "online bestellingen te laat" komt, zolang die situatie speelt (0 = nooit) |
 | `KLANT_TELAAT_ONLINE_VANAF` | 1 | vanaf hoeveel te late online bestellingen die melding komt |
-| `KLANT_TELAAT_KRAAM_HERHAAL` | 300 | de wachttijdmelding aan de kraam herhaalt zich na zoveel seconden, zolang er een K-bestelling te lang openstaat (0 = nooit) |
+| `KLANT_TELAAT_KRAAM_ELKE` | 300 | om de hoeveel seconden de wachttijdmelding aan de kraam komt, zolang er een K-bestelling te lang openstaat (0 = nooit) |
 | `KLANT_TELAAT_KRAAM_MIN` | 15 | na hoeveel minuten een K-bestelling "te lang" openstaat |
 | `KLANT_TELAAT_DUUR` | 15 | hoe lang elke vertragingsmelding blijft staan (3 tot 120 seconden) |
 | `KLANT_MELDING_5_ELKE` enz. | uit | hetzelfde voor elke andere melding, met het nummer uit de bestandsnaam. Een beurt duurt `KLANT_MELDING_ELKE` seconden, of `KLANT_LEEG_DUUR` bij een lege wachtrij. Vallen twee meldingen op dezelfde beurt, dan schuift er een op. Na twee zulke meldingen achter elkaar komt altijd eerst een gewone, zodat de rest ook aan bod komt |
