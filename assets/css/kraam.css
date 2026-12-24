@@ -95,6 +95,8 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .okbox .t{font-size:18px}
 .okbox .n{font-size:88px;font-weight:800;line-height:1.05;margin:4px 0}
 .okbox button.mb{background:#fff;color:#1c6a29}
+.amtbox{max-width:420px;text-align:center}
+.amt{font-size:72px;font-weight:800;line-height:1.1;color:#c4620a;margin:6px 0 8px;white-space:nowrap}
 @media (max-width:600px){
  body{font-size:15px}main{padding:8px}
  header{padding:8px 10px}header b{font-size:17px}

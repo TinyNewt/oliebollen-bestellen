@@ -155,7 +155,7 @@
       '<div class="inf"><div class="it">' + itemsTxt(o.items) + '</div>' +
       '<div class="mt ' + (!rd && mins(o.created) >= 10 ? 'late' : '') + '">' + (rd ? 'Klaar sinds ' + hm(o.ready_at) + ' (' + mins(o.ready_at) + ' min)' : 'Besteld ' + hm(o.created) + ' \u00b7 wacht ' + mins(o.created) + ' min') + '</div></div>' +
       '<div class="bt">' +
-      (rd ? '<button type="button" class="go" data-onclick="act(\'done\',' + o.id + ')">Meegegeven</button><button type="button" class="sec" data-onclick="act(\'back\',' + o.id + ')">Terug</button>'
+      (rd ? '<button type="button" class="go" data-onclick="give(' + o.id + ')">Meegegeven</button><button type="button" class="sec" data-onclick="act(\'back\',' + o.id + ')">Terug</button>'
         : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec del" data-onclick="rm(' + o.id + ',' + o.nr + ')" aria-label="Verwijderen"><span class="tx">Verwijderen</span><span class="x">\u2715</span></button>') + '</div></div>';
   }
   function drawPrint() { // status van de bonnenprinter: een knopje in de balk bovenin, tikken geeft uitleg
@@ -236,6 +236,19 @@
       if (!pend) load();
     });
   }
+  // Meegegeven: onbetaald = bedrag groot in beeld voor de Zettle, betaald = melding dat het mee mag
+  function give(id) {
+    var o = null, k;
+    for (k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
+    if (!o) return;
+    if (o.paid) {
+      act('done', id);
+      modal('<div class="t">K' + o.nr + ' is al betaald</div><div class="n">\u2713</div><div class="t">Mag meegegeven worden.</div><div class="t">' + itemsTxt(o.items) + '</div><button type="button" class="mb" data-onclick="closeModal()">OK</button>', 'okbox', 5000);
+      return;
+    }
+    modal('<h3>K' + o.nr + ' nog afrekenen</h3><div class="amt">' + eur(o.total || 0) + '</div><p>Tik dit bedrag in op de Zettle. ' + itemsTxt(o.items) + '</p><button type="button" class="mb pri" data-onclick="myes()">Betaald, meegeven</button><button type="button" class="mb dlgx" data-onclick="closeModal()">Annuleren</button>', 'amtbox');
+    modalYes = function () { togglePaid(id, 1); act('done', id); };
+  }
   function togglePaid(id, v) {
     var o = null; for (var k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
     if (!o) return; var was = o.paid; o.paid = v; drawList(); pend++;
@@ -244,7 +257,7 @@
   function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
+  var F = { give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;

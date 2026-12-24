@@ -33,6 +33,8 @@ Naast de online bestellingen komen er klanten aan de kraam die iets willen wat e
 
 **Totaalbedrag:** onder de producten staat het **totaal** van wat u invult, nog voor u opslaat, zodat u het direct in de kas kunt tikken. Het is berekend met dezelfde prijzen en staffels als de online bestelling. Op de kaarten rechts staat het bedrag bij elke bestelling, opvallend oranje zolang er nog afgerekend moet worden. Het bedrag wordt alleen getoond en niet bewaard: de kas blijft de kas.
 
+**Meegegeven:** tikt u bij een klare bestelling op *Meegegeven* en is die nog niet betaald, dan verschijnt een pop-up met het bedrag groot in beeld om in de Zettle in te tikken. *Betaald, meegeven* zet de bestelling op betaald en geeft hem mee, *Annuleren* doet niets. Is de bestelling al betaald, dan komt er een groene melding "Mag meegegeven worden" (sluit na 5 seconden of met OK) en is de bestelling meteen afgerond.
+
 **Kaartjes opnieuw beginnen:** in `/admin` (alleen beheerder) staat onder het kopje **Kraambestellingen resetten** een knop om de kraambestellingen van vandaag, of alle dagen, te wissen. De nummering begint daarna weer bij K1. Online bestellingen blijven ongemoeid. Wis dit niet zolang klanten nog een K-nummer vasthouden.
 
 Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder namen. In het logboek staat wie wat deed.
