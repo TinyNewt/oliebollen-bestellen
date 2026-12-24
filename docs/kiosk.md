@@ -35,6 +35,9 @@ Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, conf
 
 - **Wordt gebakken:** de bestellingen die nog gemaakt worden. Aan de kraam bestelde nummers staan als **K7**, online bestellingen als **#21**. Online bestellingen staan hier normaal niet op: ze verschijnen pas als ze **te laat** zijn, dus als het afhaalblok al is begonnen en de bestelling nog niet is ingepakt.
 - **Klaar! Kom ze halen:** kraambestellingen die op **Klaar** staan, in het groen. Een online bestelling die te laat was en daarna alsnog is ingepakt, komt hier ook te staan, zodat de wachtende klant het ziet. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
+- **Animatie:** zodra een bestelling klaar is, vliegt het nummer van "Wordt gebakken" naar "Klaar" (en kleurt onderweg groen). Een nieuw nummer ploft erin. Is de bestelling afgehaald of meegegeven, dan ploft het nummer uiteen als vuurwerk. Als de animatie om wat voor reden ook niet kan, werkt het scherm gewoon door zonder.
+- **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
+- **Meldingen over het hele scherm:** af en toe verdwijnt het scherm een paar seconden achter een melding, bijvoorbeeld met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam". U kunt zoveel meldingen maken als u wilt; ze komen om de beurt. Heeft u er geen, dan komt er nooit een melding. Verandert er iets in de nummers, dan verdwijnt een melding meteen, zodat u de animatie ziet.
 - **Animatie:** zodra een bestelling klaar is, vliegt het nummer van "Wordt gebakken" naar "Klaar" (en kleurt onderweg groen). Is de bestelling afgehaald of meegegeven, dan ploft het nummer uiteen als vuurwerk. Als de animatie om wat voor reden ook niet kan, werkt het scherm gewoon door zonder.
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
 - **Melding voor online bestellingen:** een keer per minuut verdwijnt het hele scherm tien seconden achter een melding met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam".
@@ -50,9 +53,24 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 |---|---|
 | `klantscherm-onderaan.html` | De teksten onderaan, een per regel. Regels die met `#` beginnen of leeg zijn tellen niet mee. |
 | `klantscherm-rechts.html` | De tekst rechts als er niets klaar is (twee standen: `leeg` en `wachten`). |
-| `klantscherm-voorbestelling.html` | De melding over het hele scherm. Met `data-elke="60"` en `data-duur="10"` stelt u in om de hoeveel seconden en hoe lang. Met `data-elke="0"` staat de melding uit. De pijl (`&larr;`) kunt u vervangen door `&rarr;` of weghalen. |
+| `klantscherm-melding-1-afhalen.html` | Een melding over het hele scherm. Meer meldingen? Kopieer het bestand naar `klantscherm-melding-2-iets.html` (de naam moet beginnen met `klantscherm-melding-` en op `.html` eindigen; de volgorde is die van de bestandsnamen). Verwijder alle meldingbestanden en er komt nooit een melding. |
 
-Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (alleen de melding komt dan niet).
+Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (zonder meldingbestanden komt er geen melding).
+
+### Timing (config.php)
+
+Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de standaardwaarden:
+
+| Instelling | Standaard | Betekenis |
+|---|---|---|
+| `KLANT_VERVERS` | 5 | hoe vaak het scherm de nummers ophaalt (2 tot 60) |
+| `KLANT_MELDING_ELKE` | 60 | om de hoeveel seconden een melding komt (0 = nooit een melding) |
+| `KLANT_MELDING_DUUR` | 10 | hoe lang een melding blijft staan |
+| `KLANT_MELDING_PAUZE` | 15 | na een wijziging in de nummers komt er zoveel seconden geen melding |
+| `KLANT_TEKST_WISSEL` | 7 | de tekst onderaan wisselt om de zoveel seconden |
+| `KLANT_NIEUW_DUUR` | 30 | een nummer dat net klaar is, pulseert zoveel seconden (0 = niet) |
+
+Voorbeeld: `const KLANT_MELDING_ELKE = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.
 
 **Instellen:** zet in `config.php` een eigen sleutel van minimaal 16 tekens (`const KLANT_KEY = '...';`) en open op het scherm `https://uw-site.nl/klantscherm?key=...`. Een `KIOSK_KEY` werkt hier ook, maar dan geeft de link van het klantscherm ook toegang tot het personeelsscherm. Gebruik dus liever een aparte sleutel. De pagina werkt op dezelfde manier als het kijkscherm: zonder aanraking, voor oude tablets, en ze vernieuwt zichzelf elke 5 seconden.
 

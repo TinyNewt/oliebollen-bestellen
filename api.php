@@ -7,6 +7,7 @@ if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/',
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
 if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
 if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
+foreach (['KLANT_VERVERS' => 5, 'KLANT_MELDING_ELKE' => 60, 'KLANT_MELDING_DUUR' => 10, 'KLANT_MELDING_PAUZE' => 15, 'KLANT_TEKST_WISSEL' => 7, 'KLANT_NIEUW_DUUR' => 30] as $k => $v) if (!defined($k)) define($k, $v); // timing van het klantscherm, zie config.example.php
 if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
@@ -813,8 +814,15 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     usort($ready, function ($a, $b) { return $a[0] <=> $b[0]; });
     $out = array_merge(array_map(function ($x) { return $x[2]; }, $open), array_map(function ($x) { return $x[2]; }, $po));
     $onder = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('site/klantscherm-onderaan'))), function ($l) { return $l !== '' && $l[0] !== '#'; })); // teksten zijn aanpasbaar in templates/site/klantscherm-*.html
-    $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('site/klantscherm-rechts'), 'voorbestelling' => tpl('site/klantscherm-voorbestelling')];
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
+    $mel = []; // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
+    foreach (glob(__DIR__ . '/templates/site/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
+    sort($mel);
+    $meldingen = array_values(array_filter(array_map(function ($b) { return trim(tpl('site/' . $b)); }, array_slice($mel, 0, 12)), function ($x) { return $x !== ''; }));
+    $cl = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
+    $elke = $cl(KLANT_MELDING_ELKE, 0, 3600);
+    $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300)];
+    $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('site/klantscherm-rechts'), 'meldingen' => $meldingen];
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
 }
 if ($path === 'kiosk-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kiosk.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kiosk/data
 if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIOSK_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.

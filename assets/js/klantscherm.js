@@ -3,9 +3,10 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
-  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbHtml = null, vbEvery = 0, vbDur = 10, vbShown = false, vbT = 0, firstDraw = true;
+  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbT = 0, firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
+  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw }; } // timing komt uit config.php
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function serverNow() { return D ? new Date((D.now + D.tzoff + (new Date().getTime() - got) / 1000) * 1000) : null; }
@@ -16,11 +17,12 @@
     x.timeout = 8000;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
+      setTimeout(get, inst().poll * 1000);
       var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
       if (x.status === 200 && j && j.open) { D = j; texts(j.tekst); got = new Date().getTime(); lastOk = got; errMsg = ''; draw(); if (got - START > 6 * 3600 * 1000) location.reload(); }
       else { errMsg = (j && j.err) ? j.err : 'Geen verbinding'; if (x.status === 403) D = null; draw(); }
     };
-    try { x.send(); } catch (e) { errMsg = 'Geen verbinding'; draw(); }
+    try { x.send(); } catch (e) { errMsg = 'Geen verbinding'; draw(); setTimeout(get, 5000); }
   }
 
   function chips(list, ready) {
@@ -41,17 +43,25 @@
     if (!t) return;
     if (t.onderaan && t.onderaan.length) TICK = t.onderaan;
     if (t.rechts !== trHtml) { trHtml = t.rechts; $('tr').innerHTML = trHtml || ''; sig = ''; }
-    if (t.voorbestelling !== vbHtml) {
-      vbHtml = t.voorbestelling; $('vb').innerHTML = vbHtml || '';
-      var r = $('vb').querySelector('.vb'); vbEvery = r ? parseInt(r.getAttribute('data-elke'), 10) || 0 : 0; vbDur = r ? parseInt(r.getAttribute('data-duur'), 10) || 10 : 10;
-      if (vbDur >= vbEvery) vbDur = Math.max(1, vbEvery - 1);
-    }
+    var key = JSON.stringify(t.meldingen || []);
+    if (key !== vbKey) { vbKey = key; vbList = t.meldingen || []; if (!vbList.length && vbShown) vbHide(true); }
+  }
+  // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
+  function vbShow(idx) {
+    vbShown = true; clearTimeout(vbT); $('vb').innerHTML = vbList[idx]; $('vb').className = 'vbw'; $('vb').hidden = false;
+    vbT = setTimeout(function () { $('vb').className = 'vbw on'; }, 40);
+  }
+  function vbHide(fast) {
+    vbShown = false; clearTimeout(vbT); $('vb').className = fast ? 'vbw fast' : 'vbw';
+    vbT = setTimeout(function () { $('vb').hidden = true; }, fast ? 320 : 900);
   }
   function vbCheck() {
-    var on = false, ph;
-    if (vbEvery > 0 && vbHtml) { ph = Math.floor((new Date().getTime() - START) / 1000) % vbEvery; on = ph >= vbEvery - vbDur; }
-    if (on && !vbShown) { vbShown = true; clearTimeout(vbT); $('vb').hidden = false; vbT = setTimeout(function () { $('vb').className = 'vbw on'; }, 40); }
-    else if (!on && vbShown) { vbShown = false; clearTimeout(vbT); $('vb').className = 'vbw'; vbT = setTimeout(function () { $('vb').hidden = true; }, 900); }
+    var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs;
+    if (per > 0 && vbList.length && now >= holdUntil) {
+      du = Math.max(1, Math.min(I.duur, per - 1)); secs = Math.floor((now - START) / 1000);
+      on = secs % per >= per - du; idx = Math.floor(secs / per) % vbList.length;
+    }
+    if (on && !vbShown) vbShow(idx); else if (!on && vbShown) vbHide(false);
   }
   function state(name) { var n = $('tr').querySelector('[data-staat="' + name + '"]'); return n; }
   // Animatie: een nummer dat klaar is vliegt van 'Wordt gebakken' naar 'Klaar'; een nummer dat is afgehaald ploft als vuurwerk uiteen.
@@ -104,15 +114,24 @@
     }
     setTimeout(function () { for (var k = 0; k < list.length; k++) if (list[k].parentNode) list[k].parentNode.removeChild(list[k]); }, 1300);
   }
-  function animate(before) {
-    var after = snap(), n, a, b, cnt = 0, inR = {}, inO = {}, i;
+  function animate(before, delay) {
+    var after = snap(), n, a, b, cnt = 0, inR = {}, inO = {}, i, todo = [], el;
     for (i = 0; i < D.ready.length; i++) inR[D.ready[i].n] = 1;
     for (i = 0; i < D.open.length; i++) inO[D.open[i].n] = 1;
+    function later(f) { todo.push(f); cnt++; }
+    function mk(f, x, y, z) { return function () { f(x, y, z); }; }
+    function appear(e) { e.style.visibility = ''; e.className += ' nw'; setTimeout(function () { e.className = e.className.replace(' nw', ''); }, 900); }
     for (n in before) {
       if (cnt >= 8) break; a = before[n]; b = after[n];
-      if (a.side === 'b' && inR[n] && b && b.side === 'r') { fly(a, b, n); cnt++; }
-      else if (a.side === 'r' && !inR[n] && !inO[n]) { pop(a, n); cnt++; } // weg uit 'Klaar': afgehaald of meegegeven
+      if (a.side === 'b' && inR[n] && b && b.side === 'r') { el = chipEl($('rdy'), n); if (el) el.style.visibility = 'hidden'; later(mk(fly, a, b, n)); } // vliegt van links naar rechts
+      else if (a.side === 'r' && !inR[n] && !inO[n]) later(mk(pop, a, n)); // weg uit 'Klaar': afgehaald of meegegeven
     }
+    for (n in after) { // een nieuw nummer: ploft erin
+      if (cnt >= 8) break;
+      if (!before[n]) { el = chipEl($(after[n].side === 'b' ? 'busy' : 'rdy'), n); if (el) { el.style.visibility = 'hidden'; later(mk(appear, el)); } }
+    }
+    function run() { var k; for (k = 0; k < todo.length; k++) { try { todo[k](); } catch (e) {} } }
+    if (delay) setTimeout(run, delay); else run();
   }
   function empty(a, b) { return '<div class="emp"><div class="e1">' + a + '</div><div class="e2">' + b + '</div></div>'; }
 
@@ -125,10 +144,14 @@
     var a = D.today.split('-'), y = +a[0] + (+a[1] >= 11 ? 1 : 0); $('ttl').innerHTML = 'Gelukkig ' + y + '!';
     // nieuw klaar: even laten oplichten
     var cur = {}, t = new Date().getTime();
-    for (i = 0; i < D.ready.length; i++) { cur[D.ready[i].n] = 1; if (prev && !prev[D.ready[i].n]) newUntil[D.ready[i].n] = t + 30000; }
+    for (i = 0; i < D.ready.length; i++) { cur[D.ready[i].n] = 1; if (prev && !prev[D.ready[i].n]) newUntil[D.ready[i].n] = t + inst().nieuw * 1000; }
     prev = cur;
     var nw = []; for (i = 0; i < D.ready.length; i++) if (newUntil[D.ready[i].n] > t) nw.push(D.ready[i].n);
     var rst = D.ready.length ? '' : (D.open.length ? 'wachten' : 'leeg');
+    // een wijziging in de nummers: een melding over het scherm gaat meteen weg, zodat de animatie te zien is
+    var lists = JSON.stringify([D.open, D.ready]), changed = lastLists !== null && lastLists !== lists, ovWas = vbShown;
+    lastLists = lists;
+    if (changed) { holdUntil = t + inst().pauze * 1000; if (vbShown) vbHide(true); }
     var s = JSON.stringify([D.open, D.ready, nw, rst]);
     if (s === sig) return; sig = s;
     $('bs').hidden = !D.open.length; $('busy').className = 'chips' + (D.open.length ? '' : ' c'); $('rdy').className = 'chips' + (rst ? ' c' : '');
@@ -140,7 +163,7 @@
     $('rs').hidden = !!rst;
     $('rdy').innerHTML = !rst ? chips(D.ready, true) : '<div class="rw"><svg class="ob big"><use xlink:href="#ob"/></svg>' + (nd ? nd.innerHTML : '<div class="e1">' + (rst === 'leeg' ? 'Geen wachtrij!' : 'Hier verschijnt uw nummer') + '</div><div class="e2">' + (rst === 'leeg' ? 'Bestel nu, uw oliebollen zijn zo klaar' : 'zodra uw bestelling uit de pan komt') + '</div>') + '</div>';
     fit($('busy'), $('bm')); fit($('rdy'), $('rm'));
-    if (before) { try { animate(before); } catch (e) {} } // een fout in de animatie mag het scherm nooit stoppen
+    if (before && changed) { try { animate(before, ovWas ? 450 : 0); } catch (e) {} } // een fout in de animatie mag het scherm nooit stoppen
   }
 
   // confetti: een paar blokjes die langzaam naar beneden vallen
@@ -149,8 +172,8 @@
     for (i = 0; i < 18; i++) { e = document.createElement('i'); e.style.left = (3 + i * 5.4) + '%'; e.style.background = col[i % col.length]; e.style.animationDelay = e.style.webkitAnimationDelay = (-(i * 1.7) % 9) + 's'; e.style.animationDuration = e.style.webkitAnimationDuration = (7 + (i % 5)) + 's'; c.appendChild(e); }
   })();
   $('tick').innerHTML = esc(TICK[0]);
-  setInterval(function () { ti = (ti + 1) % TICK.length; $('tick').innerHTML = esc(TICK[ti]); }, 7000);
+  (function tickLoop() { setTimeout(function () { ti = (ti + 1) % TICK.length; $('tick').innerHTML = esc(TICK[ti]); tickLoop(); }, inst().wissel * 1000); })();
   setInterval(vbCheck, 1000);
   window.onresize = function () { sig = ''; draw(); };
-  get(); setInterval(get, 5000); setInterval(function () { if (D) draw(); }, 5000);
+  get(); setInterval(function () { if (D) draw(); }, 5000);
 })();
