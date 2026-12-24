@@ -1,10 +1,12 @@
 """Basistests zonder printer en zonder internet: python -m unittest discover -s tests"""
+import io
 import os
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import label_api  # noqa: E402
 import label_config  # noqa: E402
 import label_core  # noqa: E402
 import label_render  # noqa: E402
@@ -68,3 +70,73 @@ class Basis(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LogoOphalen(unittest.TestCase):
+    """Logo van een andere website: browser-agent, foutmeldingen en geen foutpagina in de cache."""
+
+    def setUp(self):
+        import http.server
+        import threading
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGBA", (200, 80), (200, 0, 0, 255)).save(buf, "PNG")
+        png = buf.getvalue()
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                ua = self.headers.get("User-Agent", "")
+                if self.path == "/logo.png":
+                    ok = ua.startswith("Mozilla/")  # weigert alles wat geen browser lijkt
+                    self.send_response(200 if ok else 403)
+                    self.send_header("Content-Type", "image/png")
+                    self.end_headers()
+                    self.wfile.write(png if ok else b"nee")
+                elif self.path == "/pagina.png":  # 200 met een webpagina (bijvoorbeeld een beveiligingscontrole)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html")
+                    self.end_headers()
+                    self.wfile.write(b"<html>even controleren</html>")
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        self.srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:%d" % self.srv.server_port
+        self.map = tempfile.mkdtemp()
+
+    def tearDown(self):
+        self.srv.shutdown()
+
+    def test_browser_agent_werkt(self):
+        logo, reden = label_api.haal_logo(self.base + "/logo.png", self.map)
+        self.assertIsNotNone(logo, reden)
+        self.assertEqual(reden, "")
+
+    def test_webpagina_komt_niet_in_de_cache(self):
+        logo, reden = label_api.haal_logo(self.base + "/pagina.png", self.map)
+        self.assertIsNone(logo)
+        self.assertIn("webpagina", reden)
+        self.assertFalse(os.path.exists(os.path.join(self.map, "logo.img")))
+
+    def test_oude_foutpagina_in_de_cache_wordt_vervangen(self):
+        url = self.base + "/logo.png"
+        open(os.path.join(self.map, "logo.img"), "wb").write(b"<html>oude foutpagina</html>")
+        open(os.path.join(self.map, "logo.img.url"), "w").write(url)
+        logo, reden = label_api.haal_logo(url, self.map)
+        self.assertIsNotNone(logo, reden)
+
+    def test_foutcode_in_de_melding(self):
+        logo, reden = label_api.haal_logo(self.base + "/bestaat-niet.png", self.map)
+        self.assertIsNone(logo)
+        self.assertIn("404", reden)
+
+    def test_oude_cache_blijft_bruikbaar_als_de_site_even_weg_is(self):
+        label_api.haal_logo(self.base + "/logo.png", self.map)
+        os.utime(os.path.join(self.map, "logo.img"), (1, 1))  # oud: er wordt opnieuw geprobeerd
+        self.srv.shutdown()
+        logo, reden = label_api.haal_logo(self.base + "/logo.png", self.map)
+        self.assertIsNotNone(logo)

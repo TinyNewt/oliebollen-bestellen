@@ -74,28 +74,52 @@ def laad_logo_bestand(pad):
         return None
 
 
-def laad_logo(url, cache_map):
-    """Haalt het logo op (een keer per dag, daarna uit de cache) en maakt er zwart-wit van. None als er geen bruikbaar logo is."""
+BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+
+def haal_logo(url, cache_map):
+    """Haalt het logo op (hoogstens een keer per dag, daarna uit de cache) en maakt er zwart-wit van. Geeft (logo, reden): bij mislukken (None, uitleg waarom)."""
     if not url:
-        return None
+        return None, "er is geen logo-adres"
     cache = os.path.join(cache_map, "logo.img")
+    fout = ""
     try:
         vers = os.path.exists(cache) and os.path.exists(cache + ".url") and open(cache + ".url").read() == url and time.time() - os.path.getmtime(cache) < 86400
-        if not vers:
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "oliebollen-labelprinter/1.0"})
-                with urllib.request.urlopen(req, timeout=15) as r:
-                    data = r.read(3_000_000)
+        if vers and open(cache, "rb").read(64).lstrip()[:1] == b"<":
+            vers = False  # een foutpagina uit een eerdere versie van dit programma: opnieuw proberen
+    except OSError:
+        vers = False
+    if not vers:
+        try:
+            # als een browser vragen: veel websites (WordPress-beveiliging, Cloudflare) weigeren programma's die zich niet zo gedragen
+            req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept": "image/avif,image/webp,image/png,image/*;q=0.8,*/*;q=0.5", "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.5"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = r.read(3_000_000)
+            if data.lstrip()[:1] == b"<":
+                fout = "de website gaf een webpagina of een SVG in plaats van een PNG of JPG"
+            else:
+                Image.open(io.BytesIO(data)).load()  # alleen bewaren als het echt een afbeelding is (anders blijft een foutpagina een dag in de cache)
                 os.makedirs(cache_map, exist_ok=True)
                 open(cache, "wb").write(data)
                 open(cache + ".url", "w").write(url)
-            except Exception:  # geen internet of logo weg: liever de oude cache dan geen logo
-                pass
+        except urllib.error.HTTPError as e:
+            fout = "de website antwoordt met fout %s%s" % (e.code, " (de website weigert dit programma)" if e.code in (401, 403, 406, 429) else "")
+        except urllib.error.URLError as e:
+            fout = "geen verbinding met die website (%s)" % (getattr(e, "reason", None) or e)
+        except Exception as e:
+            fout = "het gedownloade bestand is geen bruikbare afbeelding (%s)" % (str(e)[:60] or e.__class__.__name__)
+    try:
         raw = open(cache, "rb").read() if os.path.exists(cache) else b""
-        if not raw or raw.lstrip()[:1] == b"<":  # leeg, of een SVG (kan niet geprint worden)
-            return None
+        if not raw:
+            return None, fout or "het logo is leeg"
+        if raw.lstrip()[:1] == b"<":
+            return None, fout or "het logo is een SVG: dat kan niet geprint worden"
         im = Image.open(io.BytesIO(raw))
         im.load()
-        return zwart_wit(im)
-    except Exception:
-        return None
+        return zwart_wit(im), ""  # ook als verversen mislukte: dan het logo uit de cache
+    except Exception as e:
+        return None, "het logo kan niet gelezen worden (%s)" % (str(e)[:60] or e.__class__.__name__)
+
+
+def laad_logo(url, cache_map):
+    return haal_logo(url, cache_map)[0]

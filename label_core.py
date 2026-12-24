@@ -29,9 +29,9 @@ def zoek_logo(data):
     url = (data or {}).get("logo") or ""
     if not url:
         return None, "Er is geen logo: de site geeft er geen op (LOGO_URL in config.php, een PNG of JPG) en er is geen eigen logo gekozen (Instellingen > Logo kiezen)."
-    logo = label_api.laad_logo(url, label_config.map_pad())
+    logo, reden = label_api.haal_logo(url, label_config.map_pad())
     if logo is None:
-        return None, "Het logo van de site (%s) kan niet geladen worden, of is een SVG. Kies een eigen logo (Instellingen > Logo kiezen)." % url
+        return None, "Het logo van de site (%s) kan niet geladen worden: %s.\n\nU kunt zelf een logo kiezen bij Instellingen > Kies logo." % (url, reden)
     return logo, ""
 
 
