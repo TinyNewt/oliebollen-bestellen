@@ -1,0 +1,31 @@
+# Bonnenprinter voor bestellingen aan de kraam
+
+Bij elke bestelling die u op `/kraam` invoert kan automatisch een bon geprint worden voor de wachtende klant, op een Brother QL-570 met DK-22205-etiket (62 mm) aan een Raspberry Pi. De Pi-software staat in een **aparte repo**: [oliebollen-bonprinter](https://github.com/TinyNewt/oliebollen-bonprinter). Dit document beschrijft de kant van de bestelsite.
+
+<p align="center"><img src="bon-voorbeeld.png" alt="Voorbeeldbon" width="280"></p>
+
+Op de bon staan het nummer (K12), de producten, de betaalstatus (Betaald of Nog afrekenen) en de tijd. Er staan geen bedragen op: het is een wachtnummer, geen kassabon.
+
+## Hoe het werkt
+
+De Pi vraagt elke paar seconden aan de bestelsite of er een nieuwe bon is (`GET api/bon/next`), print die en meldt dat het gelukt is (`POST api/bon/done`). De Pi belt dus uit; de website hoeft de Pi nooit te kunnen bereiken en er hoeft geen poort open.
+
+- Een bon blijft in de wachtrij tot de Pi meldt dat hij geprint is. Valt het internet even weg, dan komen de bonnen daarna alsnog.
+- Een bestelling die al is meegegeven of verwijderd, wordt niet meer geprint.
+- De knop **Bon** bij een bestelling op `/kraam` print de bon opnieuw.
+- Is de Pi niet verbonden, of meldt de printer een fout (papier op), dan staat er een rode melding boven aan `/kraam`.
+
+## Instellen
+
+1. Verzin een eigen sleutel van minimaal 16 tekens en zet die in `config.php`:
+   ```php
+   const PRINT_KEY = 'uw-eigen-lange-sleutel';
+   ```
+   Zonder `PRINT_KEY` staat de bonnenfunctie uit en zijn de endpoints dicht.
+2. Zet dezelfde sleutel als `BON_KEY` op de Pi (zie de README van de Pi-repo).
+
+De sleutel geeft alleen toegang tot de wachtrij met nummers, producten en betaalstatus van vandaag, zonder namen. De Pi stuurt hem mee in de header `X-Print-Key`, zodat hij niet in logbestanden van de webserver komt.
+
+## Gegevens
+
+Tabel `walkin_print` (alleen een teller per bestelling: hoe vaak een bon is gevraagd en hoe vaak de printer dat heeft afgehandeld). Oude regels worden samen met de kraambestellingen na 30 dagen opgeruimd.

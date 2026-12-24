@@ -6,6 +6,7 @@ if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van
 if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
 if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
+if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
 if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
@@ -49,6 +50,7 @@ $db->exec("create table if not exists refunds(id integer primary key autoincreme
 $db->exec("create table if not exists links(token text primary key, date text, slot text, label text, created integer)"); // eenmalige bestel-links met vaste datum/tijd
 foreach (['message text', 'email text', 'sent integer', 'dtype text', 'dval integer', 'cashmode text', 'choose integer default 0', 'caps integer default 0', 'cdates text', 'cslots text', 'closing integer default 0'] as $c) { try { $db->exec("alter table links add column $c"); } catch (Exception $e) {} }
 $db->exec("create table if not exists pickup_scans(order_id integer, bag integer, total integer, ts integer, primary key(order_id, bag))"); // gescande overzakken per bestelling
+$db->exec("create table if not exists walkin_print(wid integer primary key, req integer default 1, done_req integer default 0)"); // wachtrij voor de bonnenprinter: req = aantal keer dat een bon is gevraagd, done_req = hoeveel daarvan de printer heeft afgehandeld
 $db->exec("create table if not exists walkin(id integer primary key autoincrement,day text,nr integer,items text,paid integer default 0,status text default 'open',created integer,ready_at integer,done_at integer)"); // bestellingen aan de kraam (wachtrij naast de voorbestellingen; geen bedragen, de kassa blijft in Zettle)
 $db->exec("update orders set token=lower(hex(randomblob(12))) where token is null or token=''");
 
@@ -754,7 +756,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'pickup/paid') $a = ['Contant betaald gezet ' . $n, ''];
     elseif ($path === 'pickup/done') $a = ['Afgehaald ' . $n, ''];
     elseif ($path === 'pickup/reset') $a = ['Overzakken gereset ' . $n, ''];
-    elseif (strpos($path, 'kraam/') === 0 && $path !== 'kraam/data') { $w = !empty($b['id']) ? (string)q("select nr from walkin where id=?", [(int)$b['id']])->fetchColumn() : ''; $a = ['Kraambestelling ' . ['kraam/add' => 'aangemaakt', 'kraam/ready' => 'klaar', 'kraam/done' => 'meegegeven', 'kraam/remove' => 'verwijderd', 'kraam/restore' => 'teruggezet', 'kraam/back' => 'terug naar te maken', 'kraam/paid' => 'betaalstatus gewijzigd'][$path] . ($w !== '' ? ' K' . $w : ''), $path === 'kraam/add' ? mb_substr(implode(', ', array_map(function ($x) { return (int)($x['qty'] ?? 0) . ' ' . (string)($x['id'] ?? ''); }, (array)($b['items'] ?? []))), 0, 200) : '']; }
+    elseif (strpos($path, 'kraam/') === 0 && $path !== 'kraam/data') { $w = !empty($b['id']) ? (string)q("select nr from walkin where id=?", [(int)$b['id']])->fetchColumn() : ''; $a = ['Kraambestelling ' . ['kraam/add' => 'aangemaakt', 'kraam/ready' => 'klaar', 'kraam/done' => 'meegegeven', 'kraam/remove' => 'verwijderd', 'kraam/restore' => 'teruggezet', 'kraam/back' => 'terug naar te maken', 'kraam/paid' => 'betaalstatus gewijzigd', 'kraam/print' => 'bon opnieuw gevraagd'][$path] . ($w !== '' ? ' K' . $w : ''), $path === 'kraam/add' ? mb_substr(implode(', ', array_map(function ($x) { return (int)($x['qty'] ?? 0) . ' ' . (string)($x['id'] ?? ''); }, (array)($b['items'] ?? []))), 0, 200) : '']; }
     elseif ($path === 'prep/pack') $a = [(!array_key_exists('packed', $b) || $b['packed']) ? 'Ingepakt ' . $n : 'Inpakken ongedaan ' . $n, ''];
     else return;
     audit($a[0], $a[1]);
@@ -1094,6 +1096,20 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
 
+function printOn() { return strlen(PRINT_KEY) >= 16; }
+if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'POST')) { // bonnenprinter (Raspberry Pi) haalt zelf op: de Pi belt uit, de server hoeft de Pi nooit te bereiken
+    header('Cache-Control: no-store');
+    $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? ($_GET['key'] ?? ''));
+    if (!printOn() || !hash_equals(PRINT_KEY, $given)) { usleep(400000); out(['err' => printOn() ? 'Geen toegang: controleer de sleutel.' : 'Bonnen staan uit. Zet PRINT_KEY (minimaal 16 tekens) in config.php.'], 403); }
+    if ($path === 'bon/done') { q("update walkin_print set done_req=? where wid=? and done_req<?", [(int)($body['req'] ?? 1), (int)($body['id'] ?? 0), (int)($body['req'] ?? 1)]); out(['ok' => true]); }
+    $lp = (int)q("select v from settings where k='printpoll'")->fetchColumn(); // levensteken van de printer, voor de melding op /kraam
+    if (time() - $lp >= 10) q("insert or replace into settings(k,v) values('printpoll',?)", [(string)time()]);
+    q("insert or replace into settings(k,v) values('printerr',?)", [mb_substr(trim((string)($_GET['err'] ?? '')), 0, 80)]);
+    $jobs = [];
+    foreach (q("select w.*,p.req from walkin_print p join walkin w on w.id=p.wid where p.req>p.done_req and w.day=? and w.status in ('open','ready') order by w.id limit 5", [date('Y-m-d')])->fetchAll(PDO::FETCH_ASSOC) as $r)
+        $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'jobs' => $jobs]);
+}
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van voorbestellingen, voorraad en administratie.
     authPickup();
     $today = date('Y-m-d');
@@ -1107,7 +1123,7 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
             $qs = array_values(array_unique(array_filter(array_map(function ($d) { return (int)($d['qty'] ?? 0); }, (array)($p['deals'] ?? [])), function ($x) { return $x > 1; })));
             if (!$qs && (int)($p['bagcap'] ?? 0) > 1) $qs = [(int)$p['bagcap']];
             sort($qs); return ['id' => $p['id'], 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3)]; }, $s['products']);
-        out(['now' => time(), 'tzoff' => (int)date('Z'), 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
+        out(['now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
     }
     if ($path === 'kraam/add') {
         $pm = []; foreach (getS()['products'] as $p) $pm[(string)$p['id']] = $p['name'];
@@ -1119,8 +1135,10 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
         }
         if (!$its) out(['err' => 'Kies minimaal een product.'], 400);
         q("delete from walkin where day < ?", [date('Y-m-d', strtotime('-30 days'))]); // oude regels opruimen
+        q("delete from walkin_print where wid not in (select id from walkin)");
         q("insert into walkin(day,nr,items,paid,status,created) select ?,coalesce(max(nr),0)+1,?,?,'open',? from walkin where day=?", [$today, json_encode(array_values($its)), !empty($body['paid']) ? 1 : 0, time(), $today]); // nummer per dag, in een keer toegekend
         $r = q("select * from walkin where id=?", [(int)$db->lastInsertId()])->fetch(PDO::FETCH_ASSOC);
+        if (printOn()) q("insert or replace into walkin_print(wid,req,done_req) values(?,1,0)", [(int)$r['id']]); // bon in de wachtrij
         out(['ok' => true, 'order' => $row($r)]);
     }
     $r = isset($body['id']) ? q("select * from walkin where id=? and day=?", [(int)$body['id'], $today])->fetch(PDO::FETCH_ASSOC) : false;
@@ -1131,6 +1149,7 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
     elseif ($path === 'kraam/remove') { if (in_array($r['status'], ['open', 'ready'], true)) q("update walkin set status='removed', done_at=? where id=?", [$t, $r['id']]); }
     elseif ($path === 'kraam/restore') { if (in_array($r['status'], ['done', 'removed'], true)) q("update walkin set status=?, done_at=null where id=?", [$r['ready_at'] ? 'ready' : 'open', $r['id']]); }
     elseif ($path === 'kraam/back') { if ($r['status'] === 'ready') q("update walkin set status='open', ready_at=null where id=?", [$r['id']]); } // per ongeluk op Klaar getikt
+    elseif ($path === 'kraam/print') { if (!printOn()) out(['err' => 'Bonnen staan uit (PRINT_KEY ontbreekt in config.php).'], 400); q("insert or ignore into walkin_print(wid,req,done_req) values(?,0,0)", [(int)$r['id']]); q("update walkin_print set req=req+1 where wid=?", [(int)$r['id']]); } // bon nog een keer
     elseif ($path === 'kraam/paid') q("update walkin set paid=? where id=?", [!empty($body['paid']) ? 1 : 0, $r['id']]);
     else out(['err' => 'Niet gevonden'], 404);
     out(['ok' => true, 'order' => $row(q("select * from walkin where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC))]);

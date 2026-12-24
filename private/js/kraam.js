@@ -38,7 +38,7 @@ async function save(){
   try{
     const r=await api('add',{items,paid});beep();
     cart={};paid=0;upd();
-    say('',`<div class="ok2"><div class="t">Opgeslagen. Geef de klant het nummer:</div><div class="n">K${r.order.nr}</div><div class="t">${itemsTxt(r.order.items)} · ${r.order.paid?'betaald':'nog afrekenen'}</div></div>`);
+    say('',`<div class="ok2"><div class="t">Opgeslagen. Geef de klant het nummer:</div><div class="n">K${r.order.nr}</div><div class="t">${itemsTxt(r.order.items)} · ${r.order.paid?'betaald':'nog afrekenen'}</div>${D.print?'<div class="t">De bon wordt geprint.</div>':''}</div>`);
     await load();
   }catch(e){say(e.message);$('save').disabled=false}
   finally{busy=false}
@@ -49,8 +49,12 @@ function card(o){
     <button type="button" class="bd p${o.paid}" data-onclick="togglePaid(${o.id},${o.paid?0:1})">${o.paid?'Betaald':'Nog afrekenen'}</button></div>
     <div class="it">${itemsTxt(o.items)}</div>
     <div class="mt ${!rd&&mins(o.created)>=10?'late':''}">${rd?'Klaar sinds '+hm(o.ready_at)+' ('+mins(o.ready_at)+' min)':'Besteld om '+hm(o.created)+' · wacht '+mins(o.created)+' min'}</div>
-    <div class="bt">${rd?`<button type="button" class="go" data-onclick="act('done',${o.id})">Meegegeven</button><button type="button" class="sec" data-onclick="act('back',${o.id})">Terug</button>`
+    <div class="bt">${D.print?`<button type="button" class="sec" data-onclick="bon(${o.id},${o.nr})">Bon</button>`:''}${rd?`<button type="button" class="go" data-onclick="act('done',${o.id})">Meegegeven</button><button type="button" class="sec" data-onclick="act('back',${o.id})">Terug</button>`
       :`<button type="button" class="go" data-onclick="act('ready',${o.id})">Klaar</button><button type="button" class="sec" data-onclick="rm(${o.id},${o.nr})">Verwijderen</button>`}</div></div>`;
+}
+function drawPrint(){
+  const e=$('pw');if(!e)return;
+  e.innerHTML=D.print&&!D.print_ok?'<div class="ban red">De bonnenprinter is niet verbonden. Controleer of de Raspberry Pi aan staat en internet heeft. Bestellingen invoeren kan gewoon, de bonnen komen later.</div>':D.print&&D.print_err?`<div class="ban red">Bonnenprinter meldt: ${esc(D.print_err)}</div>`:'';
 }
 function drawList(){
   const l=D.orders,open=l.filter(o=>o.st==='open'),rd=l.filter(o=>o.st==='ready');
@@ -59,15 +63,16 @@ function drawList(){
   $('recent').innerHTML=D.recent.length?D.recent.map(o=>`<div class="rc"><span><span class="rn">K${o.nr}</span>${itemsTxt(o.items)} <span class="muted">${o.st==='removed'?'(verwijderd)':'(meegegeven '+hm(o.done_at)+')'}</span></span><button type="button" class="sec" data-onclick="act('restore',${o.id})">Terugzetten</button></div>`).join(''):'<div class="empty2">Nog niets afgerond vandaag.</div>';
 }
 async function load(){
-  try{D=await api('data');got=Date.now();if(!$('prods').firstChild||D.products.length!==$('prods').children.length)drawProds();drawList();$('upd').textContent='Bijgewerkt '+hm(D.now)}
+  try{D=await api('data');got=Date.now();if(!$('prods').firstChild||D.products.length!==$('prods').children.length)drawProds();drawList();drawPrint();$('upd').textContent='Bijgewerkt '+hm(D.now)}
   catch(e){say(e.message)}
 }
 async function act(a,id){
   if(busy)return;busy=true;
   try{await api(a,{id});beep();say('');await load()}catch(e){say(e.message)}finally{busy=false}
 }
+async function bon(id,nr){if(busy)return;busy=true;try{await api('print',{id});say('',`<div class="ok2"><div class="t">Bon van K${nr} wordt opnieuw geprint.</div></div>`)}catch(e){say(e.message)}finally{busy=false}}
 async function togglePaid(id,v){if(busy)return;busy=true;try{await api('paid',{id,paid:v});await load()}catch(e){say(e.message)}finally{busy=false}}
 async function rm(id,nr){if(await UI.confirm('K'+nr+' verwijderen?\n\nDe bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.',{ok:'Ja, verwijderen'}))act('remove',id)}
-UI.reg({chg,setPaid,clearCart,save,act,rm,togglePaid});
+UI.reg({chg,setPaid,clearCart,save,act,rm,togglePaid,bon});
 load();setInterval(()=>{if(!busy&&!document.hidden)load()},8000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
