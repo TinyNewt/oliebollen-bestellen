@@ -8,7 +8,7 @@ Per bestelling worden standaard twee etiketten geprint: een **bon** voor de klan
 
 <p align="center"><img src="sticker-voorbeeld.png" alt="Voorbeeldsticker" width="280"></p>
 
-Op de sticker komt ook het logo van de bestelsite (`LOGO_URL` in `config.php`), als daar een PNG of JPG is ingesteld. De Pi haalt het zelf op. Een SVG-logo kan niet geprint worden.
+Op de sticker komt ook het logo. De bestelsite zoekt het in deze volgorde: `LOGO_URL` in `config.php`, dan `INVOICE_LOGO`, dan een bestand `logo.png` (of `.jpg`, `.jpeg`, `.webp`) in de map van `api.php`, hetzelfde bestand dat de factuur gebruikt. De Pi haalt het zelf op. Een SVG-logo kan niet geprint worden en wordt overgeslagen.
 
 Op de bon staan het nummer (K12), de producten, de betaalstatus (Betaald of Nog afrekenen) en de tijd. Er staan geen bedragen op: het is een wachtnummer, geen kassabon.
 

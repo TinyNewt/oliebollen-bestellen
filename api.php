@@ -1096,6 +1096,11 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
 
+function bonLogoUrl() { // logo voor de sticker (moet PNG, JPG of WebP zijn, een SVG kan niet geprint worden): LOGO_URL, anders INVOICE_LOGO, anders logo.png/jpg in de map van api.php (hetzelfde bestand als voor de factuur)
+    foreach ([brandUrl(LOGO_URL), brandUrl(INVOICE_LOGO)] as $u) if ($u !== '' && !preg_match('/\.svg(\?|$)/i', $u)) return $u;
+    foreach (['png', 'jpg', 'jpeg', 'webp'] as $ext) if (is_file(__DIR__ . '/logo.' . $ext)) return rtrim(BASE_URL, '/') . '/logo.' . $ext . '?v=' . filemtime(__DIR__ . '/logo.' . $ext);
+    return '';
+}
 function printOn() { return strlen(PRINT_KEY) >= 16; }
 if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'POST')) { // bonnenprinter (Raspberry Pi) haalt zelf op: de Pi belt uit, de server hoeft de Pi nooit te bereiken
     header('Cache-Control: no-store');
@@ -1108,7 +1113,7 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
     $jobs = [];
     foreach (q("select w.*,p.req from walkin_print p join walkin w on w.id=p.wid where p.req>p.done_req and w.day=? and w.status in ('open','ready') order by w.id limit 5", [date('Y-m-d')])->fetchAll(PDO::FETCH_ASSOC) as $r)
         $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => brandUrl(LOGO_URL), 'jobs' => $jobs]);
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'jobs' => $jobs]);
 }
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van voorbestellingen, voorraad en administratie.
     authPickup();
