@@ -22,6 +22,16 @@ class Basis(unittest.TestCase):
         self.assertEqual(kort.size[0], 696)
         self.assertGreater(lang.size[1], kort.size[1])
 
+    def test_volledige_bestelling_op_elk_label(self):
+        o, l = label_render.voorbeeld_order(), label_render.voorbeeld_label()
+        tot = label_render.volledige_bestelling(o, l)
+        self.assertEqual({i["name"]: i["qty"] for i in tot}, {"Oliebol": 30, "Krenten/rozijnenbol": 12, "Appelbeignet": 8})
+        een = dict(o, labels=[l])  # een zak: gewoon wat erin zit
+        self.assertEqual(label_render.volledige_bestelling(een, l), l["items"])
+        a = label_render.teken_label(o, o["labels"][0], "Test")
+        b = label_render.teken_label(o, o["labels"][2], "Test")
+        self.assertEqual(a.size[1], b.size[1])  # zelfde inhoud, dus even lang; alleen het zaknummer verschilt
+
     def test_volgorde_blijft_die_van_de_server(self):
         data = {"orders": [{"id": 9, "labels": [{"n": 1}, {"n": 2}]}, {"id": 2, "labels": [{"n": 1}]}]}
         self.assertEqual([(o["id"], lb["n"]) for o, lb in label_core.paren(data)], [(9, 1), (9, 2), (2, 1)])

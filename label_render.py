@@ -160,6 +160,18 @@ def _pen(d, x, y):
     d.polygon([(x, y + 34), (x + 8, y + 40), (x - 4, y + 46)], fill=0)
 
 
+def volledige_bestelling(order, label):
+    """Op elk label staat de hele bestelling (alle overzakken bij elkaar), niet alleen wat in deze zak zit. Het zaknummer (1/3) blijft staan."""
+    labels = order.get("labels") or []
+    if len(labels) <= 1:
+        return label["items"]
+    totaal = {}
+    for lb in labels:
+        for it in lb["items"]:
+            totaal[it["name"]] = totaal.get(it["name"], 0) + it["qty"]
+    return [{"name": n, "qty": q} for n, q in totaal.items()]
+
+
 def teken_label(order, label, brand="", logo=None, tip=STANDAARD_TIP, groet=STANDAARD_GROET, jaar=None):
     """order: dict van de server (id, name, date, slot, paid, note, wishes); label: {n, of, items, qr}. Geeft een L-afbeelding van BREEDTE breed."""
     b = BREEDTE
@@ -207,7 +219,7 @@ def teken_label(order, label, brand="", logo=None, tip=STANDAARD_TIP, groet=STAN
     x0, x1, pad = RAND, b - RAND, 16
     top = y
     y += pad
-    for it in label["items"]:
+    for it in volledige_bestelling(order, label):
         tekst = "%d x %s" % (it["qty"], it["name"])
         f = pas(d, tekst, "smal", 54, 42, x1 - x0 - 2 * pad)
         for r in omwikkel(d, tekst, f, x1 - x0 - 2 * pad):
@@ -327,7 +339,10 @@ def teken_label(order, label, brand="", logo=None, tip=STANDAARD_TIP, groet=STAN
 
 def voorbeeld_order():
     return {"id": 17, "name": "Jane Doe", "date": "%d-12-31" % _date.today().year, "slot": "20:00 - 20:30", "paid": 1,
-            "note": "Graag niet te donker gebakken, bedankt!", "wishes": ["Oliebol: 6 per zakje"]}
+            "note": "Graag niet te donker gebakken, bedankt!", "wishes": ["Oliebol: 6 per zakje"],
+            "labels": [{"n": 1, "of": 3, "qr": "https://voorbeeld.nl/?o=0123456789abcdef01234567&b=1&z=1&n=3", "items": [{"name": "Oliebol", "qty": 12}, {"name": "Krenten/rozijnenbol", "qty": 12}, {"name": "Appelbeignet", "qty": 5}]},
+                       {"n": 2, "of": 3, "qr": "https://voorbeeld.nl/?o=0123456789abcdef01234567&b=1&z=2&n=3", "items": [{"name": "Oliebol", "qty": 12}, {"name": "Appelbeignet", "qty": 3}]},
+                       {"n": 3, "of": 3, "qr": "https://voorbeeld.nl/?o=0123456789abcdef01234567&b=1&z=3&n=3", "items": [{"name": "Oliebol", "qty": 6}]}]}
 
 
 def voorbeeld_label():
