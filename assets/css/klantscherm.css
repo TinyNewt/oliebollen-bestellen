@@ -176,6 +176,12 @@ svg{display:block}
 .wcc{width:28vw;margin:0 1vw;padding:2vh 1.6vw 2.4vh;background:#fff8e6;color:#3a1230;border-radius:3vh;border:.8vh dashed #ffb84d;box-shadow:0 1vh 0 rgba(0,0,0,.3);-webkit-animation:wpop .6s ease-out both;animation:wpop .6s ease-out both}
 .wc2{border-color:#ff8fb3;-webkit-animation-delay:.5s;animation-delay:.5s}.wc3{border-color:#6fd6ff;-webkit-animation-delay:1s;animation-delay:1s}
 .wcc svg{width:100%;height:19vh}.wcn{font-size:8.6vh;font-weight:800;line-height:1.1;color:#c2264f}.wct{font-size:3.1vh;line-height:1.22}
+/* opwarmtip: dezelfde kaarten als bij de cijfers */
+.w9{background:#2a0d10;background:-webkit-radial-gradient(50% 50%,circle,rgba(255,160,60,.36),rgba(255,160,60,0) 60%),-webkit-linear-gradient(top,#7a2a0c,#2a0d10);background:radial-gradient(circle at 50% 50%,rgba(255,160,60,.36),rgba(255,160,60,0) 60%),linear-gradient(to bottom,#7a2a0c,#2a0d10)}
+.w9 .vb1{margin-bottom:.6vh;font-size:7.6vh}.wos{font-size:3.6vh;color:#ffe3c2;margin-bottom:2.6vh}
+.wow{font-size:4vh;font-weight:800;margin-top:1vh}.wcn small{font-size:.5em}.w9 .wcn{font-size:5vw;white-space:nowrap}.wog{display:inline-block;white-space:nowrap;font-size:1.9vw;font-weight:800;background:#ffd24d;border-radius:3vh;padding:.4vh 2vh;margin-top:.6vh}
+.wom{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;-webkit-box-align:center;-webkit-align-items:center;align-items:center;margin-top:3vh;font-size:4.2vh}.wom svg{width:11vh;height:7.7vh;margin-right:2vh}.wom b{color:#ffd77a}
+.wfan{-webkit-animation:wspin 1.6s linear infinite;animation:wspin 1.6s linear infinite}
 /* beweging in de tekeningen: alles draait om 0,0 van de eigen groep, dat werkt ook in oude browsers */
 .mu1{color:#e0503c}.mu2{color:#2f9e8f}.mu3{color:#4a7fe0}
 .wbo{-webkit-animation:hop .8s ease-in-out infinite alternate;animation:hop .8s ease-in-out infinite alternate}.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}
@@ -215,5 +221,6 @@ svg{display:block}
   .wj{margin-bottom:2vh}.wjb{width:11vh;font-size:2.7vh;padding:1.5vh 0;margin-right:1.8vh;border-radius:1.8vh}.wjt,.wjx{font-size:2.6vh;text-align:left}.wjx{text-align:center}.wbr{font-size:1.6vh;margin-top:2vh}
   .wk b{font-size:4.6vh}.wk span{font-size:1.6vh}.wbs{-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}.wbl{font-size:1.6vh}.wbn{font-size:3vh}.wbv{font-size:2vh}
   .wx.wc{padding-top:12vh}.w6 .vb1{margin-bottom:5vh}.wv{width:42vw}.wv1 svg{width:26vh;height:26vh}.wv2 svg{width:19vh;height:19vh}.wvm{font-size:3.6vh;padding:0 1vw 12vh}.wvp{font-size:7vh}.wvl{font-size:2.4vh}.wbar{width:88vw;margin-top:4vh}.wvt{font-size:2.8vh;margin-top:3vh}
-  .w8.wc{padding-top:7vh}.wcs{display:block}.wcc{width:88vw;margin:0 auto 1.8vh;padding:1vh 4vw}.wcc svg{height:8.4vh}.wcn{font-size:4.8vh}.wct{font-size:2.3vh}
+  .w9.wc{padding-top:3vh}.w9 .vb1{font-size:3.5vh;margin-bottom:.4vh}.w9 .wcn{font-size:4.6vh}.w9 .wcc{padding:.8vh 4vw 1.2vh}.wos{font-size:2.3vh;margin-bottom:1.6vh}.wow{font-size:2.8vh;margin-top:.4vh}.wog{font-size:2.2vh}.wom{font-size:2.7vh;margin-top:1.6vh}.wom svg{width:7vh;height:5vh}
+  .w8.wc{padding-top:7vh}.wcs{display:block}.wcc{width:88vw;margin:0 auto 1.8vh;padding:1vh 4vw}.wcc svg{height:8.4vh}.w9 .wcc svg{height:7.4vh}.wcn{font-size:4.8vh}.wct{font-size:2.3vh}
 }
