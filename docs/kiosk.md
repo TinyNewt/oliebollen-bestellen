@@ -17,7 +17,7 @@ Meegeteld worden betaalde bestellingen en bestellingen die bij het afhalen worde
 
 ## Bestellingen aan de kraam (`/kraam`)
 
-Naast de voorbestellingen komen er klanten aan de kraam die iets willen wat er nog niet is. Die zet u op `/kraam` in een aparte wachtrij, die ook op het kijkscherm komt. Betalen blijft in uw kassa (bijvoorbeeld Zettle): dit systeem bewaart geen bedragen en raakt facturen, voorraad, tijdblokken en de CSV niet.
+Naast de online bestellingen komen er klanten aan de kraam die iets willen wat er nog niet is. Die zet u op `/kraam` in een aparte wachtrij, die ook op het kijkscherm komt. Betalen blijft in uw kassa (bijvoorbeeld Zettle): dit systeem bewaart geen bedragen en raakt facturen, voorraad, tijdblokken en de CSV niet.
 
 **Invoeren (op een telefoon):**
 1. Tik op de producten (de knoppen +6, +12 enz. komen uit uw staffels) en kies **Nog afrekenen** of **Betaald**.
@@ -25,7 +25,7 @@ Naast de voorbestellingen komen er klanten aan de kraam die iets willen wat er n
 3. Is de bestelling gemaakt, tik dan op **Klaar**. Geeft u hem mee, tik dan op **Meegegeven**. Daarna verdwijnt hij van het scherm.
 4. Vergissing? **Terug** zet een klaar-bestelling terug naar "te maken". Onder "Laatst afgerond" staat **Terugzetten** voor de laatste vijf. **Verwijderen** gebruikt u als de klant weggelopen is. Rekent de klant toch eerder af, tik dan op het label "Nog afrekenen" om het op "Betaald" te zetten.
 
-**Op het kijkscherm** staat rechts een aparte teal kolom **Aan de kraam** met het opschrift "geen voorbestelling". De nummers hebben de voorletter **K** (voorbestellingen hebben `#`), zodat u ze nooit verwart. Daaronder staan eerst de bestellingen die nog gemaakt moeten worden, met hoe lang ze wachten (oranje na 10 minuten), en daarna de groene kaarten **Klaar - meegeven**. In het totaal links ("Nog te gaan, incl. kraam") staat het kraamdeel apart vermeld ("waarvan 18 kraam"). Bestellingen die al klaar zijn tellen daar niet meer mee, want die zijn gemaakt.
+**Op het kijkscherm** staat rechts een aparte teal kolom **Aan de kraam** met het opschrift "geen online bestelling". De nummers hebben de voorletter **K** (online bestellingen hebben `#`), zodat u ze nooit verwart. Daaronder staan eerst de bestellingen die nog gemaakt moeten worden, met hoe lang ze wachten (oranje na 10 minuten), en daarna de groene kaarten **Klaar - meegeven**. In het totaal links ("Nog te gaan, incl. kraam") staat het kraamdeel apart vermeld ("waarvan 18 kraam"). Bestellingen die al klaar zijn tellen daar niet meer mee, want die zijn gemaakt.
 
 Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder bedragen of namen. In het logboek staat wie wat deed.
 
@@ -33,13 +33,13 @@ Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraa
 
 Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, confetti en oliebollen. Het laat alleen **nummers** zien, geen namen en geen producten:
 
-- **Wordt gebakken:** de bestellingen die nog gemaakt worden. Aan de kraam bestelde nummers staan als **K7**, voorbestellingen als **#21**. Voorbestellingen staan hier normaal niet op: ze verschijnen pas als ze **te laat** zijn, dus als het afhaalblok al is begonnen en de bestelling nog niet is ingepakt.
-- **Klaar! Kom ze halen:** kraambestellingen die op **Klaar** staan, in het groen. Een voorbestelling die te laat was en daarna alsnog is ingepakt, komt hier ook te staan, zodat de wachtende klant het ziet. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
+- **Wordt gebakken:** de bestellingen die nog gemaakt worden. Aan de kraam bestelde nummers staan als **K7**, online bestellingen als **#21**. Online bestellingen staan hier normaal niet op: ze verschijnen pas als ze **te laat** zijn, dus als het afhaalblok al is begonnen en de bestelling nog niet is ingepakt.
+- **Klaar! Kom ze halen:** kraambestellingen die op **Klaar** staan, in het groen. Een online bestelling die te laat was en daarna alsnog is ingepakt, komt hier ook te staan, zodat de wachtende klant het ziet. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
-- **Melding voor voorbestellingen:** een keer per minuut verdwijnt het hele scherm tien seconden achter een melding met een pijl: "Voorbestelling afhalen? Dat kan aan de linkerkant van de kraam".
-- Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = voorbestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
+- **Melding voor online bestellingen:** een keer per minuut verdwijnt het hele scherm tien seconden achter een melding met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam".
+- Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = online bestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
 
-<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor voorbestellingen" width="520"></p>
+<p align="center"><img src="klantscherm.png" alt="Het klantscherm met testgegevens" width="520"> <img src="klantscherm-rustig.png" alt="Rechts: geen wachtrij" width="520"><br><img src="klantscherm-melding.png" alt="De melding voor online bestellingen" width="520"></p>
 
 ### Teksten aanpassen (templates)
 

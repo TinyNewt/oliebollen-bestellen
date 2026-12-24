@@ -34,7 +34,7 @@
     if (errMsg && !D) { v.fatal = errMsg; return v; }
     if (errMsg || (new Date().getTime() - lastOk) > 40000) v.off = 'Geen verbinding' + (lastOk ? ' - gegevens van ' + hhmm(new Date((D.now + D.tzoff + (lastOk - got) / 1000) * 1000)) : '');
     v.clock = hhmm(now);
-    // bestellingen aan de kraam (geen voorbestelling): te maken en klaar
+    // bestellingen aan de kraam (geen online bestelling): te maken en klaar
     var wk = D.walkin || [], kq = {}, w, n;
     v.kr = { o: [], r: [] };
     for (i = 0; i < wk.length; i++) { w = wk[i]; (w.st === 'ready' ? v.kr.r : v.kr.o).push({ nr: w.nr, paid: w.paid, c: w.created, items: w.items }); if (w.st !== 'ready') for (n = 0; n < w.items.length; n++) kq[w.items[n].name] = (kq[w.items[n].name] || 0) + w.items[n].qty; }
@@ -42,7 +42,7 @@
     for (i = 0; i < all.length; i++) if (days.indexOf(all[i].date) < 0) days.push(all[i].date);
     days.sort();
     var day = !days.length || days.indexOf(today) >= 0 ? today : days[0]; v.day = day === today ? dayName(day) : 'Eerstvolgende afhaaldag: ' + dayName(day);
-    if (!days.length) v.empty = 'Geen voorbestellingen meer';
+    if (!days.length) v.empty = 'Geen online bestellingen meer';
     var os = [], open = [];
     for (i = 0; i < all.length; i++) { o = all[i]; if (o.date !== day) continue; os.push(o); if (!o.packed) open.push(o); }
     v.total = os.length; v.left = open.length;
@@ -127,7 +127,7 @@
     krShown = show; e.hidden = !show;
     if (!show) { krSig = ''; return ch; }
     if (s !== krSig) {
-      krSig = s; h = '<div class="lbl">Aan de kraam</div><div class="ks">geen voorbestelling</div><div id="krl">';
+      krSig = s; h = '<div class="lbl">Aan de kraam</div><div class="ks">geen online bestelling</div><div id="krl">';
       for (i = 0; i < k.o.length; i++) h += '<div class="kc"><div class="kh"><span class="kn">K' + k.o[i].nr + '</span>' + krBadge(k.o[i].paid) + '</div><ul>' + krItems(k.o[i].items) + '</ul><div class="w" data-c="' + k.o[i].c + '"></div></div>';
       if (k.r.length) {
         h += '<div class="lbl kl2">Klaar - meegeven</div>';

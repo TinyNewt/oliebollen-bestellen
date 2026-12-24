@@ -1,4 +1,4 @@
-// Bestellingen aan de kraam: invoeren, klaar zetten en meegeven. Los van de voorbestellingen en de administratie.
+// Bestellingen aan de kraam: invoeren, klaar zetten en meegeven. Los van de online bestellingen en de administratie.
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(p,b){

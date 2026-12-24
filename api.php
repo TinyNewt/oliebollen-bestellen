@@ -51,7 +51,7 @@ $db->exec("create table if not exists links(token text primary key, date text, s
 foreach (['message text', 'email text', 'sent integer', 'dtype text', 'dval integer', 'cashmode text', 'choose integer default 0', 'caps integer default 0', 'cdates text', 'cslots text', 'closing integer default 0'] as $c) { try { $db->exec("alter table links add column $c"); } catch (Exception $e) {} }
 $db->exec("create table if not exists pickup_scans(order_id integer, bag integer, total integer, ts integer, primary key(order_id, bag))"); // gescande overzakken per bestelling
 $db->exec("create table if not exists walkin_print(wid integer primary key, req integer default 1, done_req integer default 0)"); // wachtrij voor de bonnenprinter: req = aantal keer dat een bon is gevraagd, done_req = hoeveel daarvan de printer heeft afgehandeld
-$db->exec("create table if not exists walkin(id integer primary key autoincrement,day text,nr integer,items text,paid integer default 0,status text default 'open',created integer,ready_at integer,done_at integer)"); // bestellingen aan de kraam (wachtrij naast de voorbestellingen; geen bedragen, de kassa blijft in Zettle)
+$db->exec("create table if not exists walkin(id integer primary key autoincrement,day text,nr integer,items text,paid integer default 0,status text default 'open',created integer,ready_at integer,done_at integer)"); // bestellingen aan de kraam (wachtrij naast de online bestellingen; geen bedragen, de kassa blijft in Zettle)
 $db->exec("update orders set token=lower(hex(randomblob(12))) where token is null or token=''");
 
 // Standaardinstellingen (prijzen in cent). Producten met dezelfde 'group' tellen samen voor de staffel.
@@ -801,11 +801,11 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
         if ($r['status'] === 'ready') $ready[] = [(int)$r['ready_at'], ['n' => 'K' . $r['nr'], 't' => 'k']]; else $open[] = [0, (int)$r['created'], ['n' => 'K' . $r['nr'], 't' => 'k']];
     }
     $po = [];
-    foreach (q("select id,slot,status,packed_at,paypick from orders where date=? and done=0 and status in ('paid','unpaid') order by id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // voorbestellingen: #-nummer
+    foreach (q("select id,slot,status,packed_at,paypick from orders where date=? and done=0 and status in ('paid','unpaid') order by id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // online bestellingen: #-nummer
         if ($r['status'] === 'unpaid' && !payAtPick($r)) continue;
         $st = preg_match('/(\d{1,2})[.:](\d{2})/', (string)$r['slot'], $x) ? (int)$x[1] * 60 + (int)$x[2] : 0;
         $startTs = strtotime($today . ' ' . sprintf('%02d:%02d', intdiv($st, 60), $st % 60)); // begin van het afhaalblok
-        // Voorbestellingen horen niet op dit scherm, behalve als ze te laat zijn: blok is begonnen en nog niet ingepakt. Zodra zo'n bestelling alsnog is ingepakt, staat hij bij 'Klaar' tot hij is afgehaald.
+        // Online bestellingen horen niet op dit scherm, behalve als ze te laat zijn: blok is begonnen en nog niet ingepakt. Zodra zo'n bestelling alsnog is ingepakt, staat hij bij 'Klaar' tot hij is afgehaald.
         if ($r['packed_at']) { if ((int)$r['packed_at'] >= $startTs) $ready[] = [(int)$r['packed_at'], ['n' => '#' . $r['id'], 't' => 'p']]; continue; }
         if ($st <= $nowMin) $po[] = [$st, (int)$r['id'], ['n' => '#' . $r['id'], 't' => 'p']];
     }
@@ -1117,7 +1117,7 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
         $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'jobs' => $jobs]);
 }
-if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van voorbestellingen, voorraad en administratie.
+if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van online bestellingen, voorraad en administratie.
     authPickup();
     $today = date('Y-m-d');
     $row = function ($r) { return ['id' => (int)$r['id'], 'nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'ready_at' => (int)($r['ready_at'] ?? 0), 'done_at' => (int)($r['done_at'] ?? 0),

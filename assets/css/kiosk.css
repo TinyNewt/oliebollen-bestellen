@@ -49,7 +49,7 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .ok .b{font-size:18vh;line-height:1}
 .ok .t{font-size:6vh;font-weight:800}.ok .t.w{color:#fff;font-size:4vh}
 .ok .s{font-size:3vh;color:#e8d9c4;margin-top:1vh}
-/* kolom 'Aan de kraam': bestellingen zonder voorbestelling, met K-nummer en eigen kleur */
+/* kolom 'Aan de kraam': bestellingen zonder online bestelling, met K-nummer en eigen kleur */
 .kr{-webkit-flex:0 0 25%;flex:0 0 25%;background:#0d3235;border-left:.5vh solid #150c07;padding:1.6vh 1.2vw;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
 .kr .lbl{color:#6fe0e3}
 .kr .ks{font-size:2.2vh;color:#a8d8da;margin:.2vh 0 1vh}
