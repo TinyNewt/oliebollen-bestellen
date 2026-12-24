@@ -3,7 +3,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
-  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, firstDraw = true, lastLists = null, holdUntil = 0;
+  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
   function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20 }; } // timing komt uit config.php
@@ -47,21 +47,28 @@
     if (key !== vbKey) { vbKey = key; vbList = t.meldingen || []; if (!vbList.length && vbShown) vbHide(true); }
   }
   // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
+  // er zijn twee lagen (vb en vb2), zodat de ene melding in de andere kan overvloeien zonder dat het gewone scherm doorschemert
   function vbShow(idx) {
-    vbShown = true; vbIdx = idx; clearTimeout(vbT); $('vb').innerHTML = vbList[idx]; $('vb').className = 'vbw'; $('vb').hidden = false;
-    vbT = setTimeout(function () { $('vb').className = 'vbw on'; }, 40);
+    var e = $(vbEl[vbCur]), o = $(vbEl[1 - vbCur]);
+    vbShown = true; vbIdx = idx; clearTimeout(vbT); clearTimeout(vbT2);
+    o.hidden = true; o.className = 'vbw';
+    e.innerHTML = vbList[idx]; e.className = 'vbw'; e.hidden = false;
+    vbT = setTimeout(function () { e.className = 'vbw on'; }, 40);
   }
   function vbHide(fast) {
-    vbShown = false; clearTimeout(vbT); $('vb').className = fast ? 'vbw fast' : 'vbw';
-    vbT = setTimeout(function () { $('vb').hidden = true; }, fast ? 320 : 900);
+    var cls = fast ? 'vbw fast' : 'vbw';
+    vbShown = false; clearTimeout(vbT); clearTimeout(vbT2);
+    $('vb').className = cls; $('vb2').className = cls;
+    vbT = setTimeout(function () { $('vb').hidden = true; $('vb2').hidden = true; }, fast ? 320 : 900);
   }
-  // van de ene melding naar de volgende zonder het gewone scherm ertussen (alleen als de wachtrij leeg is)
+  // van de ene melding naar de volgende: de nieuwe laag vloeit over de oude heen (alleen als de wachtrij leeg is)
   function vbSwap(idx) {
-    vbIdx = idx; clearTimeout(vbT); $('vb').className = 'vbw fast';
-    vbT = setTimeout(function () {
-      $('vb').innerHTML = vbList[idx]; $('vb').className = 'vbw';
-      vbT = setTimeout(function () { $('vb').className = 'vbw on'; }, 40);
-    }, 300);
+    var n = $(vbEl[1 - vbCur]), o = $(vbEl[vbCur]);
+    vbIdx = idx; clearTimeout(vbT); clearTimeout(vbT2);
+    o.className = 'vbw on out';                                  // eerst verdwijnt de inhoud van de oude melding, de achtergrond blijft staan
+    n.innerHTML = vbList[idx]; n.className = 'vbw top'; n.hidden = false;
+    vbT = setTimeout(function () { n.className = 'vbw top on'; }, 350);   // dan vloeit de nieuwe erover
+    vbT2 = setTimeout(function () { o.hidden = true; o.className = 'vbw'; n.className = 'vbw on'; vbCur = 1 - vbCur; }, 1400);
   }
   function vbCheck() {
     var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs;
