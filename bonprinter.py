@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 BREEDTE = 696  # afdrukbare breedte van een 62 mm etiket (DK-22205) in stippen (300 dpi)
 FONT_VET = os.environ.get("BON_FONT_BOLD", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
@@ -137,7 +137,50 @@ def teken_bon(job, merk, voet):
     return im.crop((0, 0, b, y))
 
 
-def teken_sticker(job):
+def laad_logo(url):
+    """Haalt het logo van de bestelsite op (een keer per dag, daarna uit de cache) en maakt er zwart-wit van. Geeft None als er geen bruikbaar logo is."""
+    if env("BON_LOGO", "1") == "0":
+        return None
+    bestand = env("BON_LOGO_FILE")
+    cache = os.path.join(os.path.dirname(env("BON_STATE", "/var/lib/bonprinter/geprint.json")), "logo.img")
+    try:
+        if bestand:
+            raw = open(bestand, "rb").read()
+        elif url:
+            vers = os.path.exists(cache) and os.path.exists(cache + ".url") and open(cache + ".url").read() == url and time.time() - os.path.getmtime(cache) < 86400
+            if not vers:
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": "bonprinter/1.0"})
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        data = r.read(3_000_000)
+                    os.makedirs(os.path.dirname(cache), exist_ok=True)
+                    open(cache, "wb").write(data)
+                    open(cache + ".url", "w").write(url)
+                except Exception as e:  # geen internet of logo weg: liever de oude cache dan geen logo
+                    log("logo ophalen mislukt:", e)
+            raw = open(cache, "rb").read() if os.path.exists(cache) else b""
+        else:
+            return None
+        if not raw:
+            return None
+        import io
+        if raw.lstrip()[:1] == b"<":
+            log("logo is een SVG: dat kan niet geprint worden, zet een PNG of JPG als logo op de bestelsite (of BON_LOGO_FILE)")
+            return None
+        im = Image.open(io.BytesIO(raw))
+        im.load()
+        if im.mode in ("RGBA", "LA", "P"):  # doorzichtig wordt wit
+            im = im.convert("RGBA")
+            achter = Image.new("RGBA", im.size, (255, 255, 255, 255))
+            im = Image.alpha_composite(achter, im)
+        g = ImageOps.autocontrast(im.convert("L"), cutoff=1)
+        return g.convert("1")  # rasteren (dither): ook gekleurde en grijze logo's blijven leesbaar op een zwart-wit printer
+    except Exception as e:  # bijvoorbeeld een SVG of een kapot bestand: de sticker werkt gewoon zonder logo
+        log("logo niet bruikbaar:", e)
+        return None
+
+
+def teken_sticker(job, logo=None):
     """Compacte sticker om op de zak of doos te plakken: groot nummer links, betaalstatus en producten rechts."""
     b, rand = BREEDTE, 24
     zone = 230  # breedte van het nummer-vak links
@@ -151,6 +194,12 @@ def teken_sticker(job):
         f_nr = font(FONT_VET, gr)
         box = d.textbbox((0, 0), job["nr"], font=f_nr)
     nr_h = box[3] - box[1]
+    lg = None
+    if logo is not None:  # logo boven het nummer, past in het vak links
+        lh = 100
+        lg = logo.copy()
+        lg.thumbnail((zone, lh), Image.LANCZOS)
+        lg = lg.convert("1", dither=Image.NONE) if lg.mode != "1" else lg
 
     x0 = rand + zone + 36  # rechterkant begint na het nummer en een streep
     breed_r = b - rand - x0
@@ -193,19 +242,23 @@ def teken_sticker(job):
     f_k = font(FONT_NORMAAL, 28)
     d.text((x0, y + 4), t.strftime("%H:%M"), font=f_k, fill=0)
     y += 44
-    hoogte = max(y, nr_h + 60, 190) + 8
-    d.text((rand - box[0], (hoogte - nr_h) / 2 - box[1]), job["nr"], font=f_nr, fill=0)
+    lg_h = (lg.size[1] + 14) if lg is not None else 0
+    hoogte = max(y, nr_h + 60 + lg_h, 190 + lg_h) + 8
+    nr_y = lg_h + (hoogte - lg_h - nr_h) / 2
+    d.text((rand - box[0], nr_y - box[1]), job["nr"], font=f_nr, fill=0)
+    if lg is not None:
+        im.paste(lg.convert("L"), (rand + (zone - lg.size[0]) // 2, 22))
     d.line([(rand + zone + 18, 22), (rand + zone + 18, hoogte - 22)], fill=0, width=3)
     return im.crop((0, 0, b, hoogte))
 
 
-def maak_afdrukken(job, merk, voet, indeling, kopieen=1):
+def maak_afdrukken(job, merk, voet, indeling, kopieen=1, logo_url=""):
     """Lijst met afbeeldingen voor een bestelling: de bon voor de klant, de sticker voor op de bestelling, of beide."""
     ims = []
     if indeling in ("bon", "beide"):
         ims += [teken_bon(job, merk, voet)] * max(1, kopieen)
     if indeling in ("sticker", "beide"):
-        ims.append(teken_sticker(job))
+        ims.append(teken_sticker(job, laad_logo(logo_url)))
     return ims
 
 
@@ -296,7 +349,7 @@ def ronde(basis, sleutel, geprint, laatste_fout):
             api("bon/done", sleutel, basis, {"id": job["id"], "req": job["req"]})
             continue
         try:
-            stuur_naar_printer(maak_afdrukken(job, data.get("brand") or "Bon", voet(), indeling(), int(env("BON_COPIES", "1"))))
+            stuur_naar_printer(maak_afdrukken(job, data.get("brand") or "Bon", voet(), indeling(), int(env("BON_COPIES", "1")), data.get("logo") or ""))
         except Exception as e:  # printer uit, papier op, klep open ...
             fout = str(e)[:80] or e.__class__.__name__
             log("printen van", job["nr"], "mislukt:", fout)
@@ -313,10 +366,10 @@ def main():
     if a[:1] == ["--preview"]:  # tekent bon en sticker naar PNG, bijvoorbeeld bon.png en bon-sticker.png
         naam = a[1] if len(a) > 1 else "bon-voorbeeld.png"
         teken_bon(voorbeeld(), merk, voet()).save(naam)
-        teken_sticker(voorbeeld()).save(os.path.splitext(naam)[0] + "-sticker.png")
+        teken_sticker(voorbeeld(), laad_logo(env("BON_LOGO_URL"))).save(os.path.splitext(naam)[0] + "-sticker.png")
         return
     if a[:1] == ["--test-print"]:
-        stuur_naar_printer(maak_afdrukken(voorbeeld(), merk, voet(), indeling()))
+        stuur_naar_printer(maak_afdrukken(voorbeeld(), merk, voet(), indeling(), 1, env("BON_LOGO_URL")))
         log("testbon geprint (%s)" % indeling())
         return
     basis, sleutel = env("BON_URL"), env("BON_KEY")
