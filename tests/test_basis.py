@@ -1,5 +1,4 @@
 """Basistests zonder printer en zonder internet: python -m unittest discover -s tests"""
-import io
 import os
 import sys
 import tempfile

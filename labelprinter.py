@@ -57,6 +57,8 @@ def cli(a):
     try:
         if a.bestelling:
             data = label_api.haal(url, sleutel, id=a.bestelling)
+        elif a.zoek:
+            data = label_api.haal(url, sleutel, q=a.zoek)
         elif a.dag:
             data = label_api.haal(url, sleutel, date=a.dag)
         else:
@@ -94,6 +96,7 @@ class Venster:
         self.root.title("Oliebollen labelprinter %s" % VERSIE)
         self.root.geometry("760x600")
         self.q = queue.Queue()
+        self.zoekmodus = False
         self.cfg = label_config.laad()
         self.data = None
         self.dagen = []
@@ -119,11 +122,12 @@ class Venster:
 
         mid = ttk.Frame(self.root, padding=(8, 0))
         mid.pack(fill="both", expand=True)
-        kol = ("tijd", "nr", "naam", "zakken", "betaald")
+        kol = ("dag", "tijd", "nr", "naam", "zakken", "betaald")
         self.lijst = ttk.Treeview(mid, columns=kol, show="headings", selectmode="extended")
-        for k, t, w in (("tijd", "Tijdblok", 120), ("nr", "Nr", 60), ("naam", "Naam", 300), ("zakken", "Overzakken", 90), ("betaald", "Betaling", 110)):
+        for k, t, w in (("dag", "Dag", 90), ("tijd", "Tijdblok", 110), ("nr", "Nr", 50), ("naam", "Naam", 250), ("zakken", "Overzakken", 85), ("betaald", "Betaling", 110)):
             self.lijst.heading(k, text=t)
             self.lijst.column(k, width=w, anchor="w")
+        self.lijst.bind("<Double-1>", lambda e: self.druk_selectie())
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.lijst.yview)
         self.lijst.configure(yscrollcommand=sb.set)
         self.lijst.pack(side="left", fill="both", expand=True)
@@ -139,11 +143,11 @@ class Venster:
 
         een = ttk.Frame(self.root, padding=(8, 0, 8, 4))
         een.pack(fill="x")
-        ttk.Label(een, text="Losse bestelling, nummer:").pack(side="left")
-        self.nr = ttk.Entry(een, width=8)
+        ttk.Label(een, text="Bestelling zoeken (nummer, naam of telefoon):").pack(side="left")
+        self.nr = ttk.Entry(een, width=22)
         self.nr.pack(side="left", padx=6)
-        self.nr.bind("<Return>", lambda e: self.druk_nummer())
-        ttk.Button(een, text="Afdrukken", command=self.druk_nummer).pack(side="left")
+        self.nr.bind("<Return>", lambda e: self.zoek())
+        ttk.Button(een, text="Zoeken", command=self.zoek).pack(side="left")
         ttk.Button(een, text="Testlabel", command=self.test).pack(side="right")
         ttk.Button(een, text="Teksten aanpassen", command=self.open_map).pack(side="right", padx=6)
 
@@ -215,13 +219,22 @@ class Venster:
         data["_logomelding"] = label_core.zoek_logo(data)[1]  # in de achtergrond: het logo kan van internet komen
         return data
 
-    def toon(self, data):
+    def toon(self, data, zoektekst=None):
         self.data = data
+        self.zoekmodus = zoektekst is not None
+        self.b_alles.state(["disabled"] if self.zoekmodus else ["!disabled"])
         self.lijst.delete(*self.lijst.get_children())
         for o in data.get("orders", []):
-            self.lijst.insert("", "end", iid=str(o["id"]), values=(label_render.tijd_tekst(o["slot"]), "#%s" % o["id"], o["name"], len(o.get("labels", [])), "Betaald" if o.get("paid") else "Nog te betalen"))
+            st = "Al meegegeven" if o.get("done") else ("Betaald" if o.get("paid") else "Nog te betalen")
+            self.lijst.insert("", "end", iid=str(o["id"]), values=(label_render.dag_tekst(o["date"]), label_render.tijd_tekst(o["slot"]), "#%s" % o["id"], o["name"], len(o.get("labels", [])), st))
         n = sum(len(o.get("labels", [])) for o in data.get("orders", []))
-        self.zet("%s, %s. Ze worden afgedrukt op volgorde van afhalen." % (label_core.meervoud(len(data.get("orders", [])), "bestelling", "bestellingen"), label_core.meervoud(n, "label", "labels")) + ("  LET OP: geen logo! Zie Instellingen > Logo kiezen." if data.get("_logomelding") else ""))
+        aantal = label_core.meervoud(len(data.get("orders", [])), "bestelling", "bestellingen")
+        if self.zoekmodus:
+            if len(data.get("orders", [])) == 1:
+                self.lijst.selection_set(self.lijst.get_children())
+            self.zet("%s gevonden voor '%s'. Klik de bestelling aan en druk af (of dubbelklik). Wis het zoekveld en druk op Zoeken om terug te gaan naar de dagen." % (aantal, zoektekst))
+        else:
+            self.zet("%s, %s. Ze worden afgedrukt op volgorde van afhalen." % (aantal, label_core.meervoud(n, "label", "labels")) + ("  LET OP: geen logo! Zie Instellingen > Logo kiezen." if data.get("_logomelding") else ""))
         if data.get("_logomelding") and not getattr(self, "_logo_gemeld", False):
             self._logo_gemeld = True
             self.mb.showwarning("Geen logo", data["_logomelding"])
@@ -256,7 +269,7 @@ class Venster:
         self.thread(werk, klaar, "Bezig met tekenen en afdrukken ...")
 
     def druk_alles(self):
-        if not self.data:
+        if not self.data or self.zoekmodus:
             return
         self.druk(label_core.paren(self.data), self.data, self.dag.get().split(" (")[0] or "deze dag")
 
@@ -269,15 +282,22 @@ class Venster:
             return
         self.druk(label_core.paren(self.data, ids), self.data, label_core.meervoud(len(ids), "bestelling", "bestellingen"))
 
-    def druk_nummer(self):
-        t = self.nr.get().strip().lstrip("#")
-        if not t.isdigit():
-            self.mb.showinfo("Nummer", "Vul een bestelnummer in, bijvoorbeeld 17.")
-            return
+    def zoek(self):
+        t = self.nr.get().strip()
+        if not t:
+            return self.laad_dag() if self.dagen else self.ververs()
         if self.bezig:
             return
-        self.thread(lambda: label_api.haal(self.cfg["url"], self.cfg["sleutel"], id=int(t)),
-                    lambda r, f: self.fout(f) if f else self.druk(label_core.paren(r), r, "bestelling #%s" % t), "Bezig met ophalen ...")
+
+        def klaar(r, f):
+            if f:
+                return self.fout(f)
+            if not r.get("orders"):
+                self.zet("Niets gevonden voor '%s'." % t)
+                self.mb.showinfo("Zoeken", "Geen bestelling gevonden voor '%s'.\nZoek op bestelnummer, naam of (deel van het) telefoonnummer. Alleen betaalde bestellingen hebben een label." % t)
+                return
+            self.toon(r, t)
+        self.thread(lambda: self.haal_met_logo(q=t), klaar, "Bezig met zoeken ...")
 
     def voorbeeld(self):
         from PIL import ImageTk
@@ -413,9 +433,10 @@ def main(argv=None):
     p.add_argument("--testlabel", action="store_true")
     p.add_argument("--dag", metavar="JJJJ-MM-DD")
     p.add_argument("--bestelling", type=int)
+    p.add_argument("--zoek", metavar="TEKST", help="zoek op nummer, naam of telefoon en druk alle gevonden bestellingen af")
     p.add_argument("--naar-map", metavar="MAP", help="sla de labels op als PNG in plaats van te printen")
     a = p.parse_args(argv)
-    if any([a.lijst_printers, a.voorbeeld, a.testlabel, a.dag, a.bestelling, a.logo, a.logo_weg]):
+    if any([a.lijst_printers, a.voorbeeld, a.testlabel, a.dag, a.bestelling, a.zoek, a.logo, a.logo_weg]):
         return cli(a)
     Venster().start()
     return 0
