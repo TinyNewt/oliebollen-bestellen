@@ -1,6 +1,6 @@
 # Oliebollen bestellen
 
-Online voorbestellen voor een oliebollenkraam (Arnolds Fun & Foods): klanten bestellen vooraf, kiezen een afhaalmoment en betalen online of contant bij de kraam. Vervangt het papieren bestelformulier. Draait op gewone shared hosting: puur PHP en SQLite, zonder WordPress en zonder externe diensten behalve Mollie voor betalingen.
+Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods, maar met eigen naam en logo in te stellen): klanten bestellen vooraf, kiezen een afhaalmoment en betalen online of contant bij de kraam. Vervangt het papieren bestelformulier. Draait op gewone shared hosting: puur PHP en SQLite, zonder WordPress en zonder externe diensten behalve Mollie voor betalingen.
 
 <p align="center"><img src="docs/bestelformulier.png" alt="Bestelformulier op een telefoon" width="320"><br><sub>Het bestelformulier (voorbeeldproducten en -prijzen)</sub></p>
 
@@ -10,6 +10,7 @@ Online voorbestellen voor een oliebollenkraam (Arnolds Fun & Foods): klanten bes
 - Bestelformulier met staffelkortingen, afhaaldag en tijdvak, online betalen via Mollie (iDEAL e.a.) of contant bij de kraam
 - Bon per e-mail en online, met QR-code
 - Zakelijke bestellingen met factuur (pdf)
+- Eigen naam, logo, pictogram en voettekst via `config.php`, geen aanpassing van de code nodig
 - Eenmalige bestellinks die u zelf aan een klant mailt
 
 **Voor de kraam**
@@ -18,7 +19,7 @@ Online voorbestellen voor een oliebollenkraam (Arnolds Fun & Foods): klanten bes
 - `/prep`: overzicht voor het inpakken en bakken
 
 **Beveiliging**
-- Strikte Content-Security-Policy (geen inline scripts of stijlen)
+- Strikte Content-Security-Policy (geen inline scripts of stijlen). Afbeeldingen mogen van `https:` komen, zodat een logo van een andere site werkt. Staat uw logo op uw eigen site, dan kunt u `https:` in `img-src` (`.htaccess`, nginx-config) weghalen.
 - Eigen, onzichtbare botcontrole bij bestellingen (honeypot, rekenopdracht, limiet per IP), zonder Google of Cloudflare
 - Ondertekende sessiecookie, rollen, inlogblokkade per gebruikersnaam
 - Geen database of configuratie in de repository
@@ -32,7 +33,7 @@ Online voorbestellen voor een oliebollenkraam (Arnolds Fun & Foods): klanten bes
 ## Installeren
 
 1. Zet de bestanden in een map op uw hosting.
-2. Kopieer `config.example.php` naar `config.php` en vul het in: Mollie-sleutel, wachtwoorden, `BASE_URL`, `MAIL_FROM`, bedrijfsgegevens (KvK, BTW, adres), afhaallocatie.
+2. Kopieer `config.example.php` naar `config.php` en vul het in: Mollie-sleutel, wachtwoorden, `BASE_URL`, `MAIL_FROM`, bedrijfsnaam en -gegevens (KvK, BTW, adres), afhaallocatie, logo (`LOGO_URL`) en pictogram (`ICON_URL`). Een logo of pictogram kunt u als pad opgeven (bijvoorbeeld `assets/logo.png`, bestand in uw eigen map) of als `https://`-adres.
 3. Zorg dat de map `data/` schrijfbaar is voor PHP. Daarin wordt `orders.sqlite` aangemaakt. Die map is afgeschermd met `.htaccess`.
 4. Open `https://uwdomein.nl/admin` en stel producten, dagen en tijdvakken in.
 
@@ -77,13 +78,9 @@ Dit programma is vrije software onder de **GNU Affero General Public License, ve
 
 ### Merk en logo
 
-De licentie geldt voor de broncode. Niet meegeleverd onder deze licentie, en dus niet vrij te gebruiken:
+De licentie geldt voor de broncode. Naam, logo en pictogram zijn **geen onderdeel van de code**: ze staan in `config.php` (`COMPANY_NAME`, `LOGO_URL`, `ICON_URL`, `FOOTER_PHONE`, `FOOTER_URL`) en de repository bevat geen logo of pictogram.
 
-- de naam, het merk en het logo van **Arnolds Fun & Foods**
-- de favicons en afbeeldingen die vanaf `arnoldsfunenfoods.nl` worden geladen
-- de teksten, producten, prijzen en contactgegevens van die onderneming
-
-Gebruikt u de code voor een eigen kraam, vervang dan het logo en de favicons (zie `index.html`, `admin.html`, `pickup.html`, `prep.html`, `login.html` en `templates/site/favicons.html`), de bedrijfsnaam en alle gegevens in `config.php`, en de afbeeldingsbron in de beveiligingsheaders (`.htaccess`, `api.php`, nginx-config).
+De naam, het merk en het logo van **Arnolds Fun & Foods**, en de bijbehorende teksten, producten, prijzen en contactgegevens, blijven eigendom van die onderneming. Ze vallen niet onder de AGPL en mogen niet gebruikt worden om een eigen dienst als die van Arnolds Fun & Foods te laten lijken. Wie de code voor een eigen kraam gebruikt, vult in `config.php` de eigen naam, het eigen logo en de eigen gegevens in.
 
 ### Onderdelen van derden
 

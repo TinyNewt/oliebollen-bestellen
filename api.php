@@ -5,9 +5,11 @@ require __DIR__ . '/config.php';
 if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van Rosenburgweg 108'); // afhaaladres zoals klanten het zien
 if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
-if (!defined('STOP_URL')) define('STOP_URL', 'https://arnoldsfunenfoods.nl'); // waar klanten heen gaan als het seizoen gestopt is
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
+if (!defined('LOGO_URL')) define('LOGO_URL', ''); // logo bovenaan de bestelpagina: https://... of een pad t.o.v. BASE_URL, bijv. assets/logo.png (leeg = geen logo)
+if (!defined('ICON_URL')) define('ICON_URL', ''); // pictogram voor het tabblad en het beginscherm (leeg = geen)
+if (!defined('STOP_URL')) define('STOP_URL', FOOTER_URL); // waar klanten heen gaan als het seizoen gestopt is (standaard de website uit de voettekst; leeg = niet doorsturen)
 if (!defined('STOP_SECS')) define('STOP_SECS', 20);
 if (!defined('ORDER_BOT_CHECK')) define('ORDER_BOT_CHECK', true); // onzichtbare controle bij elke bestelling die een klant zelf plaatst (contant of online, ook via een eenmalige link; niet bij bestellingen die u in het beheer invoert)
 if (!defined('ORDER_CHECK_BITS')) define('ORDER_CHECK_BITS', 16); // moeilijkheid van de rekenopdracht; 16 = ongeveer een halve seconde. Elke +1 is dubbel zo zwaar (maximaal 20)
@@ -116,7 +118,7 @@ function usedPieces($d, $t) {
 }
 // Beveiligingsheaders voor alle antwoorden van de app (de .htaccess zet dezelfde headers voor losse bestanden zoals index.html)
 function securityHeaders() {
-    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://arnoldsfunenfoods.nl; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src " . imgSrc() . "; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'");
     header('X-Frame-Options: SAMEORIGIN');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
@@ -288,7 +290,7 @@ function pageGate($roles) { // beveiligde pagina: zonder (voldoende) sessie volg
     global $ME;
     $w = whoAmI();
     if ($w && in_array($w[1], $roles, true)) { $ME = $w; return; }
-    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); readfile(__DIR__ . '/login.html'); exit;
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('login.html'); exit;
 }
 function auth($roles = ['admin', 'staff', 'readonly']) { login($roles); }
 function authAdmin() { login(['admin']); }
@@ -334,6 +336,23 @@ function price($s, $qty) {
     return ['lines' => $lines, 'total' => $total, 'discount' => $single - $total];
 }
 function vatOf($total, $rate) { return (int)round($total * $rate / (100 + $rate)); }
+// Merk: logo en pictogram uit config.php. Een pad zonder https:// wordt gelezen t.o.v. BASE_URL.
+function brandUrl($u) {
+    $u = trim((string)$u);
+    if (preg_match('#^https?://[^\s"<>\'\\\\]+$#i', $u)) return $u;
+    if (preg_match('#^[A-Za-z0-9_./-]+$#', $u) && strpos($u, '..') === false) return rtrim(BASE_URL, '/') . '/' . ltrim($u, '/');
+    return '';
+}
+function faviconTags() { $i = brandUrl(ICON_URL); return $i === '' ? '' : tpl('site/favicons', ['icon' => h($i)]); }
+function brandInfo() { return ['name' => COMPANY_NAME, 'logo' => brandUrl(LOGO_URL), 'icon' => brandUrl(ICON_URL)]; }
+function imgSrc() { // toegestane afbeeldingsbronnen in de Content-Security-Policy: eigen site plus de host van logo en pictogram
+    $o = ["'self'"];
+    foreach ([brandUrl(LOGO_URL), brandUrl(ICON_URL)] as $u) if (preg_match('#^(https?://[^/]+)#i', $u, $m) && !in_array($m[1], $o, true)) $o[] = $m[1];
+    return implode(' ', $o);
+}
+function servePage($f) { // beheerpagina's: pictogrammen en bedrijfsnaam uit config.php invullen
+    echo strtr((string)file_get_contents(__DIR__ . '/' . $f), ['<!--ICONS-->' => faviconTags(), '{{bedrijf}}' => h(COMPANY_NAME)]);
+}
 function footerInfo() { // gegevens voor de voettekst van de bestelpagina (uit config.php)
     $p = trim(FOOTER_PHONE); $d = preg_replace('/[^0-9+]/', '', $p);
     if (preg_match('/^0[1-9]/', $d)) $d = '+31' . substr($d, 1); elseif (strpos($d, '00') === 0) $d = '+' . substr($d, 2); // 06-... wordt +316...
@@ -390,10 +409,11 @@ function sendMail($to, $subject, $html, $imgs = []) {
 function tpl($name, $vars = []) {
     $f = __DIR__ . '/templates/' . $name . '.html';
     if (!is_file($f)) return '';
+    $vars += ['bedrijf' => h(COMPANY_NAME), 'bedrijf_tekst' => COMPANY_NAME]; // {{bedrijf}} voor html, {{bedrijf_tekst}} voor onderwerpregels
     return preg_replace_callback('/\{\{(\w+)\}\}/', function ($m) use ($vars) { return (string)($vars[$m[1]] ?? ''); }, rtrim(file_get_contents($f), "\r\n"));
 }
 // Gezamenlijke afsluiting van de mails die niet uit een sjabloon komen (zelfde als in de sjablonen)
-function mailEnd() { return '<p>Met vriendelijke groet,<br>Team Arnolds fun &amp; foods</p>'; }
+function mailEnd() { return '<p>Met vriendelijke groet,<br>Team ' . h(COMPANY_NAME) . '</p>'; }
 function tplMail($name, $vars) { // geeft [onderwerp, html]
     $t = tpl($name, $vars);
     if (preg_match('/^Onderwerp:[ \t]*(.*?)\r?\n\r?\n?(.*)$/s', $t, $m)) return [trim($m[1]), $m[2]];
@@ -742,7 +762,7 @@ function forceBaseRedirect($page) {
 }
 if ($path === 'privacy' && $m === 'GET') { // privacyverklaring (openbaar)
     header('Content-Type: text/html; charset=utf-8');
-    echo tpl('site/privacy', ['favicons' => tpl('site/favicons'), 'bedrijf' => h(COMPANY_NAME), 'kvk' => COMPANY_KVK ? ' (KvK ' . h(COMPANY_KVK) . ')' : '', 'mail' => h(PRIVACY_EMAIL), 'css' => h(BASE_URL . '/assets/css/index.css'), 'terug' => h(BASE_URL . '/'), 'datum' => '23 december 2026']); exit;
+    echo tpl('site/privacy', ['favicons' => faviconTags(), 'bedrijf' => h(COMPANY_NAME), 'kvk' => COMPANY_KVK ? ' (KvK ' . h(COMPANY_KVK) . ')' : '', 'mail' => h(PRIVACY_EMAIL), 'css' => h(BASE_URL . '/assets/css/index.css'), 'terug' => h(BASE_URL . '/'), 'datum' => '23 december 2026']); exit;
 }
 if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: staat het uit in het beheer, dan tijdelijk (302, niet te cachen) door naar het gewone formulier
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache');
@@ -750,15 +770,15 @@ if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: st
         $base = preg_replace('#/voorrang/?$#', '/', strtok($_SERVER['REQUEST_URI'] ?? '/voorrang', '?'));
         header('Location: ' . $base, true, 302); exit;
     }
-    header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/index.html'); exit;
+    header('Content-Type: text/html; charset=utf-8'); servePage('index.html'); exit;
 }
 if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpagina's: alleen met het juiste wachtwoord
     $n = substr($path, 6);
     if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); else out(['err' => 'Niet gevonden'], 404);
     header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
 }
-if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/prep.html'); exit; }
-if ($path === 'pickup-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/pickup.html'); exit; }
+if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
+if ($path === 'pickup-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('pickup.html'); exit; }
 if ($path === 'login' && $m === 'POST') {
     $u = trim((string)($body['username'] ?? '')); $k = lockKey($u); $left = lockLeft($k);
     $wait = function ($sec) { return 'Te veel foute pogingen. Probeer het over ' . max(1, (int)ceil($sec / 60)) . ' minuut/minuten opnieuw, of vraag een beheerder de blokkade op te heffen.'; };
@@ -776,7 +796,7 @@ if ($path === 'login' && $m === 'POST') {
 }
 if ($path === 'logout') { sessClear(); out(['ok' => true]); }
 if ($path === 'me') { $w = whoAmI(); out($w ? ['name' => $w[0], 'role' => $w[1], 'roleName' => ROLES[$w[1]] ?? ''] : ['name' => null]); }
-if ($path === 'admin-page') { pageGate(['admin', 'staff', 'readonly']); header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/admin.html'); exit; }
+if ($path === 'admin-page') { pageGate(['admin', 'staff', 'readonly']); header('Content-Type: text/html; charset=utf-8'); servePage('admin.html'); exit; }
 // ---- Factuur voor zakelijke bestellingen: eigen nummer (JJJJ-NNNN) zodra de factuur voor het eerst wordt opgevraagd ----
 // Volgend factuurnummer (JJJJ-NNNN); alleen aanroepen binnen een lopende transactie
 function invSeqNext() {
@@ -889,7 +909,7 @@ function invoicePage($token) {
     if (INVOICE_LOGO !== '') $logo = '<img src="' . h(INVOICE_LOGO) . '" alt="' . h(COMPANY_NAME) . '" style="max-height:80px;max-width:240px">';
     else // logo: zet logo.png (of .jpg, .jpeg, .webp, .svg) in dezelfde map als api.php
     foreach (['png', 'jpg', 'jpeg', 'webp', 'svg'] as $ext) if (is_file(__DIR__ . '/logo.' . $ext)) { $logo = '<img src="' . h(rtrim(BASE_URL, '/') . '/logo.' . $ext) . '?v=' . filemtime(__DIR__ . '/logo.' . $ext) . '" alt="' . h(COMPANY_NAME) . '" style="max-height:80px;max-width:240px">'; break; }
-    echo tpl('site/factuur', ['favicons' => tpl('site/favicons'), 'titel' => $titel, 'docs' => $nav, 'factuurnummer' => h($no), 'factuurdatum' => date('d-m-Y', $ts), 'bestelnr' => $S['orderId'], 'afhaaldag' => nl($S['date']), 'tijdblok' => h(fslot($S['slot'])),
+    echo tpl('site/factuur', ['favicons' => faviconTags(), 'titel' => $titel, 'docs' => $nav, 'factuurnummer' => h($no), 'factuurdatum' => date('d-m-Y', $ts), 'bestelnr' => $S['orderId'], 'afhaaldag' => nl($S['date']), 'tijdblok' => h(fslot($S['slot'])),
         'qr' => $qrBlok, 'logo' => $logo, 'verkoper' => $verk, 'koper' => $koper, 'referentie' => $z['ref'] !== '' ? 'Uw referentie: <b>' . h($z['ref']) . '</b><br>' : '',
         'regels' => $regels, 'kortingen' => $kort, 'excl' => $m($S['excl']), 'btw_percentage' => $S['vatRate'], 'btw' => $m($S['vat']), 'totaal' => $m($S['total']), 'betaalstatus' => $statHtml]);
     exit;
@@ -904,7 +924,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
-    out($s + ['footer' => footerInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>']) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
+    out($s + ['footer' => footerInfo(), 'brand' => brandInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['doorsturen' => STOP_URL === '' ? '' : tpl('site/seizoen-doorsturen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>'])]) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
     $r = price(getS(), $body['items'] ?? []); $adj = 0;

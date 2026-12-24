@@ -459,7 +459,7 @@ function addP(p){const id=p?p.id:'n'+Date.now(), r=$('pt').insertRow();r.dataset
 function seasTxt(){stopTxt();const t=cfg.seasonStart;const op=orders.filter(o=>inSeason(o)&&(o.status==='unpaid'||o.status==='pending')).length,pd=orders.filter(o=>inSeason(o)&&o.status==='paid'&&!o.done).length;$('seasopen').textContent=op;$('seaspaid').textContent=pd;$('seasd').textContent=t?new Date(t*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'}):'het begin (alle bestellingen)'}
 function stopTxt(){const s=!!cfg.seasonStopped;$('stopst').innerHTML=s?'<b data-style="color:#c0392b">— nu gestopt</b>':'<span data-style="color:#176b2c">— formulier is open</span>';$('stopbtn').textContent=s?'Seizoen weer openen':'Seizoen stoppen'}
 async function stopSeason(){const s=!cfg.seasonStopped;
-  if(!await UI.confirm(s?'Seizoen stoppen?\n\nHet bestelformulier toont dat het seizoen afgelopen is en stuurt klanten na 20 seconden door naar arnoldsfunenfoods.nl. Bestellen via het formulier is niet meer mogelijk.':'Seizoen weer openen?\n\nHet bestelformulier werkt dan weer.',{ok:s?'Seizoen stoppen':'Seizoen weer openen'}))return;
+  if(!await UI.confirm(s?'Seizoen stoppen?\n\nHet bestelformulier toont dat het seizoen afgelopen is en stuurt klanten na 20 seconden door naar uw website. Bestellen via het formulier is niet meer mogelijk.':'Seizoen weer openen?\n\nHet bestelformulier werkt dan weer.',{ok:s?'Seizoen stoppen':'Seizoen weer openen'}))return;
   const j=await api('api/admin/season/stop','POST',{stopped:s});if(j.err)return UI.alert(j.err);cfg.seasonStopped=j.stopped;stopTxt()}
 async function newSeason(){
   if($('seasin').value.trim()!=='NIEUW SEIZOEN')return;

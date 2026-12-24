@@ -1,7 +1,8 @@
 DirectoryIndex index.html
-# Beveiligingsheaders voor losse bestanden (index.html, scripts); api.php stuurt dezelfde headers zelf mee
+# Beveiligingsheaders voor losse bestanden (index.html, scripts); api.php stuurt zelf headers mee.
+# img-src https: laat een logo van een andere site toe. Staat uw logo op deze site (LOGO_URL met pad), dan mag https: weg.
 <IfModule mod_headers.c>
-  Header always setifempty Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://arnoldsfunenfoods.nl; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'"
+  Header always setifempty Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'"
   Header always setifempty X-Frame-Options "SAMEORIGIN"
   Header always setifempty X-Content-Type-Options "nosniff"
   Header always setifempty Referrer-Policy "strict-origin-when-cross-origin"

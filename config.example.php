@@ -4,15 +4,17 @@ const MOLLIE_KEY = '';                              // test_xxx of live_xxx; lee
 const ADMIN_PASS = 'kies-een-sterk-wachtwoord';     // wachtwoord voor /admin (gebruikersnaam mag leeg)
 const BASE_URL   = 'https://www.jouwdomein.nl/bestellen'; // adres van deze map, zonder slash aan het eind
 const PICKUP_PASS = 'kies-een-ander-wachtwoord';  // wachtwoord voor /pickup (personeel aan de kraam, mag alleen afhalen)
-const PICKUP_LOCATION = 'Praxis Nijmegen, Van Rosenburgweg 108'; // afhaaladres zoals klanten het zien (bestelpagina, bon, mail, factuur)
+const PICKUP_LOCATION = 'Straatnaam 1, Plaats'; // afhaaladres zoals klanten het zien (bestelpagina, bon, mail, factuur)
 // const PRIVACY_EMAIL = 'info@jouwdomein.nl'; // optioneel: adres voor privacyvragen (standaard het adres uit MAIL_FROM)
-const MAPS_URL   = 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'; // link naar de afhaallocatie (op de bestelpagina, bon en mail)
+const MAPS_URL   = 'https://maps.app.goo.gl/uw-kaartlink'; // link naar de afhaallocatie (op de bestelpagina, bon en mail)
+const LOGO_URL     = '';   // logo bovenaan de bestelpagina: pad t.o.v. BASE_URL, bijv. 'assets/logo.png' (bestand in uw map zetten), of https://... (leeg = geen logo)
+const ICON_URL     = '';   // pictogram voor het tabblad en het beginscherm, vierkant, minstens 192x192, bijv. 'assets/icoon.png' (leeg = geen)
 const FOOTER_PHONE = '06-12345678';                  // telefoonnummer in de voettekst van de bestelpagina (leeg laten = niet tonen)
 const FOOTER_URL   = 'https://www.jouwdomein.nl';   // website in de voettekst, met https:// (leeg laten = niet tonen)
-const MAIL_FROM   = 'Arnolds fun & foods <bestel@jouwdomein.nl>'; // afzender bevestigingsmails (adres op je eigen domein)
+const MAIL_FROM   = 'Mijn Oliebollenkraam <bestel@jouwdomein.nl>'; // afzender bevestigingsmails (adres op je eigen domein)
 
 // Bedrijfsgegevens voor op de bon (BTW). Vul KvK en BTW-nummer in; controleer het BTW-percentage met je boekhouder.
-const COMPANY_NAME    = 'Arnolds Fun & Foods';
+const COMPANY_NAME    = 'Mijn Oliebollenkraam'; // naam in titels, mails, bon en factuur
 const COMPANY_KVK     = '';   // KvK-nummer
 const COMPANY_BTW     = '';   // BTW-identificatienummer (NL…B01)
 const INVOICE_PREFIX  = 'OB-';  // voorvoegsel factuurnummer, bijv. OB-2026-0001 (voorkomt dubbele nummers met uw boekhoudpakket)

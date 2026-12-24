@@ -9,11 +9,15 @@ const fs=s=>{s=String(s).replace(/(\d{1,2})\.(\d{2})/g,'$1:$2');return /^\d{1,2}
 const OVRP=/\/voorrang\/?$/.test(location.pathname);let OVR=false,LINK=null,LINKK='',FREE=false; // OVR: alleen actief als de pagina /voorrang is én het in het beheer aanstaat; /voorrang: tijdblokken en productlimieten worden genegeerd
 let EXT=PAGE; // extra velden: via de link onder het formulier, of direct via .../opmerking
 const showExt=()=>{EXT=true;document.body.classList.add('ext')};
+const skin=()=>{const b=(cfg&&cfg.brand)||{}; // naam, logo en pictogram uit config.php
+  if(b.name)document.title='Bestel oliebollen - '+b.name;
+  if(b.icon&&!document.querySelector('link[rel~=icon]'))[['icon','32x32'],['icon','192x192'],['apple-touch-icon','']].forEach(([r,z])=>{const l=document.createElement('link');l.rel=r;l.href=b.icon;if(z)l.sizes=z;document.head.appendChild(l)});
+  const h=document.querySelector('header');if(b.logo&&h&&!$('lg')){const i=new Image();i.id='lg';i.alt=b.name||'';i.addEventListener('error',()=>i.remove());i.src=b.logo;h.prepend(i)}};
 const foot=()=>{const f=(cfg&&cfg.footer)||{},x=$('ftx');if(!x)return;const p=[];if(f.name)p.push(esc(f.name));if(f.phone)p.push(f.tel?`<a href="tel:${esc(f.tel)}">${esc(f.phone)}</a>`:esc(f.phone));if(f.url)p.push(`<a href="${esc(f.url)}">${esc(f.site)}</a>`);x.innerHTML=p.length?p.join(' &middot; ')+' &middot; ':''}; // voettekst uit config.php
 async function init(){
   const o=new URLSearchParams(location.search).get('o');
   if(o!==null)return result(o);
-  cfg=await api('api/config');foot();{const ml=$('maplnk');if(ml){if(cfg.maps)ml.href=cfg.maps;if(cfg.pickup)ml.textContent=cfg.pickup}}
+  cfg=await api('api/config');foot();skin();{const ml=$('maplnk');if(ml){if(cfg.maps)ml.href=cfg.maps;if(cfg.pickup){ml.textContent=cfg.pickup;$('pk').hidden=false}}}
   try{ // doorsturen naar het hoofdadres (instelling in het beheer; ?nobase=1 slaat over)
     if(cfg.forceBase&&cfg.base&&!/[?&]nobase=/.test(location.search)){const b=new URL(cfg.base);
       if(b.origin!==location.origin){const m=location.pathname.match(/\/(opmerking|voorrang)\/?$/);location.replace(cfg.base.replace(/\/$/,'')+(m?'/'+m[1]:'/')+location.search+location.hash);return}}
@@ -28,7 +32,7 @@ async function init(){
   if(cfg.seasonStopped&&!LINK&&!OVR){ // seizoen gestopt: alleen een melding en na 20 seconden door naar de website (eenmalige links en /voorrang blijven werken)
     const URLW=cfg.stopUrl;let n=cfg.stopSecs;
     $('app').innerHTML='<div class="card" data-style="text-align:center">'+UI.ns(cfg.stopHtml)+'</div>';
-    window.RD=setInterval(()=>{n--;if($('cd'))$('cd').textContent=n;if(n<=0){clearInterval(window.RD);location.href=URLW}},1000);
+    if(URLW)window.RD=setInterval(()=>{n--;if($('cd'))$('cd').textContent=n;if(n<=0){clearInterval(window.RD);location.href=URLW}},1000);
     return}
   if(LINK?LINK.closed:cfg.closed)return $('app').innerHTML=UI.ns(cfg.closedHtml)||'<p class="err"><b>Online bestellen is gesloten.</b></p>';
   const deals=p=>{const g=p.group||p.id,d={};cfg.products.filter(x=>(x.group||x.id)===g).forEach(x=>(x.deals||[]).forEach(e=>d[e.qty]=d[e.qty]||e.price));
@@ -160,7 +164,7 @@ async function send(e){
 async function payNow(t){const j=await api('api/pay/'+encodeURIComponent(t),'POST');if(j.checkoutUrl)location.href=j.checkoutUrl;else UI.alert(j.err||'Online betalen lukt nu niet.')}
 async function result(o){
   $('app').innerHTML='<p>Even controleren…</p>';
-  if(!cfg)cfg=await api('api/config').catch(()=>({}));foot(); // bon openen via ?o=...: de instellingen (kaartlink, afhaaladres) zijn dan nog niet geladen
+  if(!cfg)cfg=await api('api/config').catch(()=>({}));foot();skin(); // bon openen via ?o=...: de instellingen (kaartlink, afhaaladres) zijn dan nog niet geladen
   for(let i=0;i<5;i++){
     const j=await api('api/order/'+encodeURIComponent(o));
     if(j.state==='checking'){await new Promise(r=>setTimeout(r,2000));continue}
