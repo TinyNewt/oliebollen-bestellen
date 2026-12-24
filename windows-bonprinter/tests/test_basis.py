@@ -17,7 +17,7 @@ class Basis(unittest.TestCase):
     def _migratie(self, platform, oud, nieuw):
         """De oude labelprinter-instellingenmap wordt overgenomen onder de nieuwe naam"""
         with tempfile.TemporaryDirectory() as t:
-            env = {"HOME": t, "APPDATA": os.path.join(t, "AppData")}
+            env = {"HOME": t, "USERPROFILE": t, "APPDATA": os.path.join(t, "AppData")}
             os.makedirs(os.path.join(t, oud))
             with open(os.path.join(t, oud, "config.json"), "w", encoding="utf-8") as f:
                 f.write('{"url": "https://voorbeeld.nl"}')

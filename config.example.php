@@ -12,7 +12,7 @@ const ICON_URL     = '';   // pictogram voor het tabblad en het beginscherm, vie
 const FOOTER_PHONE = '06-12345678';                  // telefoonnummer in de voettekst van de bestelpagina (leeg laten = niet tonen)
 const FOOTER_URL   = 'https://www.jouwdomein.nl';   // website in de voettekst, met https:// (leeg laten = niet tonen)
 // const KLANT_KEY = '';   // optioneel: scherm voor klanten aan de kraam /klantscherm (alleen nummers: wordt gebakken en klaar). Eigen sleutel van minimaal 16 tekens; open /klantscherm?key=DEZE_SLEUTEL. Een KIOSK_KEY werkt hier ook.
-// const PRINT_KEY = '';   // optioneel: bonnenprinter voor bestellingen aan de kraam (aparte Pi-software, zie docs/bonprinter.md). Eigen sleutel van minimaal 16 tekens; leeg = geen bonnen. Dezelfde sleutel gebruikt ook het Windows-programma voor de overzak-labels (api/labels).
+// const PRINT_KEY = '';   // optioneel: bonnenprinter voor bestellingen aan de kraam (aparte Pi-software, zie docs/linux-bonprinter.md). Eigen sleutel van minimaal 16 tekens; leeg = geen bonnen. Dezelfde sleutel gebruikt ook het Windows-programma voor de overzak-labels (api/labels).
 // const KIOSK_KEY = '';   // optioneel: kijkscherm /kiosk voor een tablet zonder aanraking. Bedenk een lange willekeurige sleutel (minimaal 16 tekens, bijv. 'php -r "echo bin2hex(random_bytes(16));"') en open op de tablet: /kiosk?key=DEZE_SLEUTEL
 const MAIL_FROM   = 'Mijn Oliebollenkraam <bestel@jouwdomein.nl>'; // afzender bevestigingsmails (adres op je eigen domein)
 
