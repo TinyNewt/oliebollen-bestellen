@@ -37,7 +37,7 @@ Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, conf
 - **Klaar! Kom ze halen:** kraambestellingen die op **Klaar** staan, in het groen. Een online bestelling die te laat was en daarna alsnog is ingepakt, komt hier ook te staan, zodat de wachtende klant het ziet. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
 - **Animatie:** zodra een bestelling klaar is, vliegt het nummer van "Wordt gebakken" naar "Klaar" (en kleurt onderweg groen). Een nieuw nummer ploft erin. Is de bestelling afgehaald of meegegeven, dan ploft het nummer uiteen als vuurwerk. Als de animatie om wat voor reden ook niet kan, werkt het scherm gewoon door zonder.
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
-- **Meldingen over het hele scherm:** af en toe verdwijnt het scherm een paar seconden achter een melding, bijvoorbeeld met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam". U kunt zoveel meldingen maken als u wilt; ze komen om de beurt. Heeft u er geen, dan komt er nooit een melding. Verandert er iets in de nummers, dan verdwijnt een melding meteen, zodat u de animatie ziet.
+- **Meldingen over het hele scherm:** af en toe verdwijnt het scherm een paar seconden achter een melding, bijvoorbeeld met een pijl: "Online besteld? Afhalen kan aan de linkerkant van de kraam". U kunt zoveel meldingen maken als u wilt; ze komen om de beurt. Heeft u er geen, dan komt er nooit een melding. Is de wachtrij helemaal leeg, dan ziet u alleen de meldingen, de een na de ander. Komt er een bestelling bij, dan verdwijnt de melding meteen en ziet u het gewone scherm. Verandert er iets in de nummers, dan verdwijnt een melding ook meteen, zodat u de animatie ziet.
 - **Animatie:** zodra een bestelling klaar is, vliegt het nummer van "Wordt gebakken" naar "Klaar" (en kleurt onderweg groen). Is de bestelling afgehaald of meegegeven, dan ploft het nummer uiteen als vuurwerk. Als de animatie om wat voor reden ook niet kan, werkt het scherm gewoon door zonder.
 - **Is er niets klaar?** Dan staat er rechts geen "niets klaar" maar een vrolijke tekst met een grote oliebol: "Bijna klaar, hier verschijnt uw nummer" als er wel besteld is, en "Geen wachtrij, bestel nu" als het rustig is.
 - Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = online bestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
@@ -65,11 +65,13 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | Instelling | Standaard | Betekenis |
 |---|---|---|
 | `KLANT_VERVERS` | 5 | hoe vaak het scherm de nummers ophaalt (2 tot 60) |
-| `KLANT_MELDING_ELKE` | 60 | om de hoeveel seconden een melding komt (0 = nooit een melding) |
+| `KLANT_MELDING_ELKE` | 60 | om de hoeveel seconden een melding komt (0 = nooit een melding, ook niet bij een lege wachtrij) |
 | `KLANT_MELDING_DUUR` | 10 | hoe lang een melding blijft staan |
 | `KLANT_MELDING_PAUZE` | 15 | na een wijziging in de nummers komt er zoveel seconden geen melding |
 | `KLANT_TEKST_WISSEL` | 7 | de tekst onderaan wisselt om de zoveel seconden |
 | `KLANT_NIEUW_DUUR` | 30 | een nummer dat net klaar is, pulseert zoveel seconden (0 = niet) |
+| `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon om de `KLANT_MELDING_ELKE` seconden) |
+| `KLANT_LEEG_DUUR` | 20 | bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300) |
 
 Voorbeeld: `const KLANT_MELDING_ELKE = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.
 

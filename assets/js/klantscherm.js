@@ -3,10 +3,10 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
-  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbT = 0, firstDraw = true, lastLists = null, holdUntil = 0;
+  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
-  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw }; } // timing komt uit config.php
+  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20 }; } // timing komt uit config.php
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function serverNow() { return D ? new Date((D.now + D.tzoff + (new Date().getTime() - got) / 1000) * 1000) : null; }
@@ -48,20 +48,34 @@
   }
   // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
   function vbShow(idx) {
-    vbShown = true; clearTimeout(vbT); $('vb').innerHTML = vbList[idx]; $('vb').className = 'vbw'; $('vb').hidden = false;
+    vbShown = true; vbIdx = idx; clearTimeout(vbT); $('vb').innerHTML = vbList[idx]; $('vb').className = 'vbw'; $('vb').hidden = false;
     vbT = setTimeout(function () { $('vb').className = 'vbw on'; }, 40);
   }
   function vbHide(fast) {
     vbShown = false; clearTimeout(vbT); $('vb').className = fast ? 'vbw fast' : 'vbw';
     vbT = setTimeout(function () { $('vb').hidden = true; }, fast ? 320 : 900);
   }
+  // van de ene melding naar de volgende zonder het gewone scherm ertussen (alleen als de wachtrij leeg is)
+  function vbSwap(idx) {
+    vbIdx = idx; clearTimeout(vbT); $('vb').className = 'vbw fast';
+    vbT = setTimeout(function () {
+      $('vb').innerHTML = vbList[idx]; $('vb').className = 'vbw';
+      vbT = setTimeout(function () { $('vb').className = 'vbw on'; }, 40);
+    }, 300);
+  }
   function vbCheck() {
     var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs;
     if (per > 0 && vbList.length && now >= holdUntil) {
-      du = Math.max(1, Math.min(I.duur, per - 1)); secs = Math.floor((now - START) / 1000);
-      on = secs % per >= per - du; idx = Math.floor(secs / per) % vbList.length;
+      secs = Math.floor((now - START) / 1000);
+      if (I.leeg && D && !D.open.length && !D.ready.length) {
+        // niets in de wachtrij: alleen de meldingen, steeds de volgende
+        du = Math.max(3, I.leegduur); on = true; idx = Math.floor(secs / du) % vbList.length;
+      } else {
+        du = Math.max(1, Math.min(I.duur, per - 1));
+        on = secs % per >= per - du; idx = Math.floor(secs / per) % vbList.length;
+      }
     }
-    if (on && !vbShown) vbShow(idx); else if (!on && vbShown) vbHide(false);
+    if (on && !vbShown) vbShow(idx); else if (on && idx !== vbIdx) vbSwap(idx); else if (!on && vbShown) vbHide(false);
   }
   function state(name) { var n = $('tr').querySelector('[data-staat="' + name + '"]'); return n; }
   // Animatie: een nummer dat klaar is vliegt van 'Wordt gebakken' naar 'Klaar'; een nummer dat is afgehaald ploft als vuurwerk uiteen.
