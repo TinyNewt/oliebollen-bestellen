@@ -49,6 +49,10 @@ De map `deploy/` bevat voorbeeldconfiguraties voor als de site niet op Apache dr
 
 De voorbeelden zijn niet op een draaiende server getest; controleer ze met `nginx -t` en `docker compose config`.
 
+## Documentatie
+
+- [CSV, QR-codes, voorbereiden en afhalen](docs/csv-en-qr-codes.md): wat er in de CSV staat, hoe de zakken en labels werken, en hoe `/prep` en `/pickup` scannen.
+
 ## Mappen
 
 | Pad | Inhoud |
