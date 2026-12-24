@@ -34,6 +34,7 @@ const VAT_RATE        = 9;    // BTW-percentage op oliebollen e.d. (laag tarief)
 // const KLANT_VERVERS       = 5;   // hoe vaak het scherm de nummers ophaalt (2 tot 60)
 // const KLANT_MELDING_ELKE  = 60;  // om de hoeveel seconden een melding over het hele scherm komt (0 = nooit een melding)
 // const KLANT_MELDING_DUUR  = 10;  // hoe lang een melding blijft staan
+// const KLANT_OVERZICHT_DUUR = 45; // hoe lang het overzicht met de nummers blijft staan tussen twee meldingen. Vult u dit in, dan telt KLANT_MELDING_ELKE niet meer mee (behalve 0 = nooit een melding)
 // const KLANT_MELDING_PAUZE = 15;  // na een wijziging (nieuw nummer, klaar, afgehaald) komt er zoveel seconden geen melding
 // const KLANT_TEKST_WISSEL  = 7;   // de tekst onderaan wisselt om de zoveel seconden
 // const KLANT_NIEUW_DUUR    = 30;  // een nummer dat net klaar is, pulseert zoveel seconden (0 = niet)

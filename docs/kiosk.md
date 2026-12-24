@@ -89,8 +89,9 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | Instelling | Standaard | Betekenis |
 |---|---|---|
 | `KLANT_VERVERS` | 5 | hoe vaak het scherm de nummers ophaalt (2 tot 60) |
-| `KLANT_MELDING_ELKE` | 60 | om de hoeveel seconden een melding komt (0 = nooit een melding, ook niet bij een lege wachtrij) |
+| `KLANT_MELDING_ELKE` | 60 | om de hoeveel seconden een melding komt, geteld van begin tot begin (0 = nooit een melding, ook niet bij een lege wachtrij) |
 | `KLANT_MELDING_DUUR` | 10 | hoe lang een melding blijft staan |
+| `KLANT_OVERZICHT_DUUR` | uit | hoe lang het overzicht met de nummers blijft staan tussen twee meldingen (3 tot 3600). Zonder deze instelling is dat `KLANT_MELDING_ELKE` min `KLANT_MELDING_DUUR`. Vult u hem in, dan telt `KLANT_MELDING_ELKE` niet meer mee (behalve 0 = nooit een melding) |
 | `KLANT_MELDING_PAUZE` | 15 | na een wijziging in de nummers komt er zoveel seconden geen melding |
 | `KLANT_TEKST_WISSEL` | 7 | de tekst onderaan wisselt om de zoveel seconden |
 | `KLANT_NIEUW_DUUR` | 30 | een nummer dat net klaar is, pulseert zoveel seconden (0 = niet) |
