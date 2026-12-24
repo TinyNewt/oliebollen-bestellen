@@ -1,75 +1,98 @@
-.nw{margin-top:0}
-.pr2{display:flex;align-items:center;gap:8px;padding:6px 0 10px;border-bottom:1px solid #dde6ef;flex-wrap:wrap}
-.pr2 .pn{flex:0 0 100%;font-weight:700;font-size:18px}
-.pr2 .st{display:flex;align-items:center;gap:6px}
-.pr2 .st .v{min-width:44px;text-align:center;font-size:26px;font-weight:800}
+/* Kraamscherm: ook voor een oude tablet. Geen CSS-variabelen, geen grid, geen gap; met -webkit- voorvoegsels voor oudere Android-browsers. */
+html{-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+*{-webkit-box-sizing:border-box;box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,sans-serif;background:#eef3f8;color:#2a1a10}
+header{background:#1f5f8b;color:#fff;padding:10px 14px;display:-webkit-box;display:-webkit-flex;display:flex;justify-content:space-between;align-items:center;position:-webkit-sticky;position:sticky;top:0;z-index:20}
+header b{font-size:19px}
+header #upd{font-size:14px}
+a.nav{color:#fff;text-decoration:none;border:2px solid #fff;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px;white-space:nowrap}
+main{max-width:900px;margin:0 auto;padding:12px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:#1f5f8b;color:#fff;font-weight:700;cursor:pointer;-ms-touch-action:manipulation;touch-action:manipulation;-webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-user-select:none;user-select:none}
+button.sec{background:#fff;color:#1f5f8b;border:2px solid #1f5f8b}
+button:active{-webkit-transform:scale(.96);transform:scale(.96);-webkit-filter:brightness(.9);filter:brightness(.9)}
+button:disabled{opacity:.4}
+.card{background:#fff;border:2px solid #c3d5e6;border-radius:12px;padding:12px;margin-top:0}
+.ban{border-radius:12px;padding:12px 14px;margin-bottom:10px;font-weight:700;font-size:18px;color:#fff}
+.red{background:#c0141c}
+.muted{color:#6b5a48;font-size:14px}
+.foot{text-align:center;margin:28px 0 12px;clear:both}
+button.out{background:none;border:0;color:#777;text-decoration:underline;font-weight:400;font-size:14px;padding:8px 12px}
+.kgrid:after{content:"";display:block;clear:both}
+.pr2{padding:6px 0 10px;border-bottom:1px solid #dde6ef;overflow:hidden}
+.pr2 .pn{font-weight:700;font-size:18px;margin-bottom:6px}
+.pr2 .st{float:left;white-space:nowrap}
+.pr2 .st .v{display:inline-block;min-width:44px;text-align:center;font-size:26px;font-weight:800;vertical-align:middle}
 .pr2 .st .v.z{color:#9aa9b8}
+.pr2 .st button{margin-right:6px;vertical-align:middle}
+.pr2 .st button+.v+button{margin-left:6px}
 .pr2 button{min-width:52px;min-height:52px;font-size:22px;padding:6px 10px}
-.pr2 .qk button{font-size:17px;min-width:56px}
-.pr2 .qk{display:flex;gap:6px;margin-left:auto}
-.pay{display:flex;margin-top:12px}
-.pay .pb{flex:1;background:#fff;color:#1f5f8b;border:2px solid #1f5f8b;border-radius:0;font-size:18px;padding:14px 8px}
+.pr2 .qk{float:right;white-space:nowrap}
+.pr2 .qk button{font-size:17px;min-width:56px;margin-left:6px}
+.pay{display:-webkit-box;display:-webkit-flex;display:flex;margin-top:12px}
+.pay .pb{-webkit-box-flex:1;-webkit-flex:1;flex:1;background:#fff;color:#1f5f8b;border:2px solid #1f5f8b;border-radius:0;font-size:18px;padding:14px 8px}
 .pay .pb:first-child{border-radius:10px 0 0 10px}.pay .pb:last-child{border-radius:0 10px 10px 0;border-left:0}
 .pay .pb.on{background:#1f5f8b;color:#fff}
 .pay .pb#p0.on{background:#e07b10;border-color:#e07b10;color:#fff}
 .pay .pb#p1.on{background:#2a8a3a;border-color:#2a8a3a;color:#fff}
-.act{display:flex;gap:8px;margin-top:12px}
-.act .big{flex:1;font-size:22px;padding:16px}
-.act button:disabled{opacity:.4}
-.sec3{margin:18px 0 0;color:#1f5f8b}
+.act{display:-webkit-box;display:-webkit-flex;display:flex;margin-top:12px;background:#fff}
+.act .big{-webkit-box-flex:1;-webkit-flex:1;flex:1;font-size:22px;padding:16px;margin-right:8px}
+.sec3{margin:18px 0 0;color:#1f5f8b;font-size:18px}
 .ok2{background:#2a8a3a;color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px;text-align:center}
 .ok2 .n{font-size:54px;font-weight:800;line-height:1.05}
 .ok2 .t{font-size:16px}
 .ko{border:2px solid #17898c;border-left-width:10px;border-radius:10px;background:#fff;padding:10px;margin-top:8px}
 .ko.rd{border-color:#2a8a3a;background:#e6f4e8}
-.ko .h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.ko .kn{font-size:34px;font-weight:800;color:#0f6f72;line-height:1}
+.ko .h .kn{font-size:34px;font-weight:800;color:#0f6f72;line-height:1;margin-right:10px;vertical-align:middle}
 .ko.rd .kn{color:#1c6a29}
 .ko .it{margin:4px 0;font-size:17px}
 .ko .it b{color:#a8161b}
 .ko .mt{font-size:14px;color:#6b5a48}
 .ko .mt.late{color:#c0141c;font-weight:700}
-.ko .bt{display:flex;gap:8px;margin-top:8px}
-.ko .bt .go{flex:1;font-size:18px;padding:14px}
-.bd{display:inline-block;border:0;border-radius:8px;padding:4px 10px;font-size:14px;font-weight:700;cursor:pointer;min-height:0}
+.ko .bt{display:-webkit-box;display:-webkit-flex;display:flex;margin-top:8px}
+.ko .bt button{margin-right:8px}
+.ko .bt button:last-child{margin-right:0}
+.ko .bt .go{-webkit-box-flex:1;-webkit-flex:1;flex:1;font-size:18px;padding:14px}
+.bd{display:inline-block;border:0;border-radius:8px;padding:4px 10px;font-size:14px;font-weight:700;cursor:pointer;min-height:0;vertical-align:middle}
 .bd.p0{background:#e07b10;color:#fff}.bd.p1{background:#2a8a3a;color:#fff}
-.rc{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #c3d5e6;border-radius:10px;background:#fff;padding:8px 10px;margin-top:6px;font-size:15px}
+.rc{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;border:1px solid #c3d5e6;border-radius:10px;background:#fff;padding:8px 10px;margin-top:6px;font-size:15px}
+.rc>span{-webkit-box-flex:1;-webkit-flex:1;flex:1;margin-right:8px}
 .rc .rn{font-weight:800;color:#0f6f72;margin-right:6px}
 .rc button{padding:8px 12px}
 .empty2{color:#6b5a48;padding:10px 0}
-
-/* snel werken op een tablet: geen dubbeltik-zoom of vertraging, duidelijke aanraakreactie */
-button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-button:active{transform:scale(.96);filter:brightness(.9)}
-/* tablet (liggend en staand): links een nieuwe bestelling invoeren, rechts alles wat loopt, zonder scrollen heen en weer */
+/* eigen bevestigingsvenster */
+.dlgback{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;padding:14px;z-index:10000}
+.dlgbox{background:#fff;color:#2a1a10;border-radius:12px;max-width:460px;width:100%;padding:18px;-webkit-box-shadow:0 8px 30px rgba(0,0,0,.4);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.dlgbox h3{margin:0 0 8px;font-size:19px}
+.dlgbox p{margin:6px 0 14px}
+.dlgbox button{display:block;width:100%;min-height:52px;margin-top:8px;font-size:17px;border:1px solid #888;background:#f3f3f3;color:#2a1a10}
+.dlgbox button.pri{background:#a8161b;border-color:#a8161b;color:#fff}
+.dlgbox button.dlgx{background:#fff;border-color:#ccc;color:#444}
+@media (max-width:600px){
+ body{font-size:15px}main{padding:8px}
+ header{padding:8px 10px}header b{font-size:17px}
+ .card{padding:9px}
+}
+/* tablet (liggend en staand): links een nieuwe bestelling invoeren, rechts alles wat loopt */
 @media (min-width:740px){
  main{max-width:1280px}
- .kgrid{display:grid;grid-template-columns:minmax(340px,44%) 1fr;gap:16px;align-items:start}
- .kleft{position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;-webkit-overflow-scrolling:touch}
- .kleft .card{margin-top:0}
+ .kleft{float:left;width:44%;position:-webkit-sticky;position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+ .kright{float:right;width:54%}
  .kright .sec3:first-child{margin-top:0}
- #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
- #list .ko,#list .empty2{margin-top:0}
- #list .empty2{grid-column:1/-1}
- .pr2 button{min-width:62px;min-height:60px;font-size:26px}
+ .pr2{padding:4px 0 8px}
+ .pr2 .pn{font-size:17px;margin-bottom:4px}
+ .pr2 button{min-width:62px;min-height:56px;font-size:26px}
  .pr2 .qk button{font-size:20px;min-width:68px}
  .pr2 .st .v{min-width:52px;font-size:30px}
  .pay .pb{padding:18px 8px;font-size:20px}
- .act{position:sticky;bottom:0;background:#fff;padding-top:8px}
+ .act{position:-webkit-sticky;position:sticky;bottom:0;padding-top:8px}
  .act .big{padding:20px;font-size:24px}
  .act .sec{padding:0 22px;font-size:18px}
- .ko .kn{font-size:40px}
+ .ko .h .kn{font-size:40px}
  .ko .it{font-size:18px}
  .ko .bt .go{padding:20px 12px;font-size:21px}
  .ko .bt .sec{padding:10px 14px;font-size:16px}
  .bd{padding:8px 14px;font-size:16px}
  .rc button{padding:12px 16px;font-size:16px}
 }
-@media (min-width:980px){
- .kgrid{grid-template-columns:minmax(440px,46%) 1fr}
-}
-@media (min-width:740px) and (max-height:820px){
- .pr2{padding:4px 0 8px;gap:6px 8px}
- .pr2 .pn{font-size:17px}
- .pr2 button{min-height:54px}
-}
+@media (min-width:980px){.kleft{width:46%}.kright{width:52%}}
