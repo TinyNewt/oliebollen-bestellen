@@ -13,7 +13,7 @@ RewriteEngine On
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule ^api/(.*)$ api.php?path=$1 [QSA,L]
 # Doorverwijzingen met het volledige pad uit het verzoek zelf (werkt in elke submap en lekt geen serverpad)
-RewriteCond %{REQUEST_URI} ^(.*)/(admin|prep|pickup|kraam|kiosk|opmerking|voorrang)/$
+RewriteCond %{REQUEST_URI} ^(.*)/(admin|prep|pickup|kraam|kiosk|klantscherm|opmerking|voorrang)/$
 RewriteRule ^ %1/%2 [R=301,L]
 RewriteCond %{REQUEST_URI} ^(.*)/opmerkingen/?$
 RewriteRule ^ %1/opmerking [R=301,L]
@@ -24,7 +24,8 @@ RewriteRule ^prep$ api.php?path=prep-page [QSA,L]
 RewriteRule ^pickup$ api.php?path=pickup-page [QSA,L]
 RewriteRule ^kraam$ api.php?path=kraam-page [QSA,L]
 RewriteRule ^kiosk$ api.php?path=kiosk-page [QSA,L]
-<FilesMatch "^(config\.php|admin\.html|pickup\.html|prep\.html|kraam\.html|kiosk\.html)$">
+RewriteRule ^klantscherm$ api.php?path=klantscherm-page [QSA,L]
+<FilesMatch "^(config\.php|admin\.html|pickup\.html|prep\.html|kraam\.html|kiosk\.html|klantscherm\.html)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

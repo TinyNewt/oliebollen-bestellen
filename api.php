@@ -5,6 +5,7 @@ require __DIR__ . '/config.php';
 if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van Rosenburgweg 108'); // afhaaladres zoals klanten het zien
 if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
+if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
 if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
@@ -787,6 +788,28 @@ if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpag
 }
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
 if ($path === 'kraam-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
+if ($path === 'klantscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('klantscherm.html'); exit; } // geen inlog: de pagina bevat geen gegevens
+if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIOSK_KEY in de link, of een ingelogde medewerker.
+    header('Cache-Control: no-store');
+    $w = whoAmI(); $given = (string)($_GET['key'] ?? ''); $keyOk = false;
+    foreach ([KLANT_KEY, KIOSK_KEY] as $k) if (strlen($k) >= 16 && hash_equals($k, $given)) $keyOk = true;
+    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => (strlen(KLANT_KEY) < 16 && strlen(KIOSK_KEY) < 16) ? 'Het klantscherm staat uit. Zet KLANT_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
+    $today = date('Y-m-d'); $nowMin = (int)date('G') * 60 + (int)date('i'); $open = []; $ready = [];
+    foreach (q("select nr,status,created,ready_at from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // aan de kraam besteld: K-nummer
+        if ($r['status'] === 'ready') $ready[] = [(int)$r['ready_at'], ['n' => 'K' . $r['nr'], 't' => 'k']]; else $open[] = [0, (int)$r['created'], ['n' => 'K' . $r['nr'], 't' => 'k']];
+    }
+    $po = [];
+    foreach (q("select id,slot,status,packed_at,paypick from orders where date=? and done=0 and status in ('paid','unpaid') order by id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // voorbestellingen: #-nummer
+        if ($r['status'] === 'unpaid' && !payAtPick($r)) continue;
+        if ($r['packed_at']) { $ready[] = [(int)$r['packed_at'], ['n' => '#' . $r['id'], 't' => 'p']]; continue; } // ingepakt, nog niet afgehaald
+        $st = preg_match('/(\d{1,2})[.:](\d{2})/', (string)$r['slot'], $x) ? (int)$x[1] * 60 + (int)$x[2] : 0;
+        if ($st <= $nowMin + 30) $po[] = [$st, (int)$r['id'], ['n' => '#' . $r['id'], 't' => 'p']]; // alleen blokken die binnen een half uur beginnen (of al begonnen zijn)
+    }
+    usort($po, function ($a, $b) { return [$a[0], $a[1]] <=> [$b[0], $b[1]]; });
+    usort($ready, function ($a, $b) { return $a[0] <=> $b[0]; });
+    $out = array_merge(array_map(function ($x) { return $x[2]; }, $open), array_map(function ($x) { return $x[2]; }, $po));
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
+}
 if ($path === 'kiosk-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kiosk.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kiosk/data
 if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIOSK_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.
     header('Cache-Control: no-store');

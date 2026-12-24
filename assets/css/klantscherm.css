@@ -1,0 +1,69 @@
+/* Scherm voor klanten aan de kraam: oud-en-nieuw. Zonder CSS-variabelen of grid, met -webkit- voorvoegsels voor oudere Android-browsers. */
+html,body{height:100%;margin:0;padding:0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:#0a0e2b;background:-webkit-linear-gradient(top,#060a22 0%,#17104a 65%,#2c1a62 100%);background:linear-gradient(to bottom,#060a22 0%,#17104a 65%,#2c1a62 100%);color:#fff;font-family:"Trebuchet MS",Verdana,Roboto,Arial,sans-serif;overflow:hidden;cursor:none;-webkit-user-select:none;user-select:none}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+#sky{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;z-index:0}
+#k{position:relative;z-index:1;height:100%;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
+svg{display:block}
+/* vuurwerk */
+.fw{position:absolute;width:30vh;height:30vh;opacity:0;-webkit-animation:burst 4.6s ease-out infinite;animation:burst 4.6s ease-out infinite}
+.f1{left:17%;top:-6%;color:#ff6b9a}.f2{right:15%;top:-8%;color:#ffd24d;-webkit-animation-delay:1.5s;animation-delay:1.5s}
+.f3{left:2%;top:36%;color:#5fd3ff;-webkit-animation-delay:2.8s;animation-delay:2.8s}.f4{right:1%;top:44%;color:#a6ff8a;-webkit-animation-delay:.8s;animation-delay:.8s}
+@-webkit-keyframes burst{0%{-webkit-transform:scale(.1);opacity:0}12%{opacity:1}100%{-webkit-transform:scale(1.15);opacity:0}}
+@keyframes burst{0%{transform:scale(.1);opacity:0}12%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+/* sterren */
+.st{position:absolute;width:2.2vh;height:2.2vh;opacity:.3;-webkit-animation:tw 2.6s ease-in-out infinite;animation:tw 2.6s ease-in-out infinite}
+.s1{left:12%;top:9%;color:#fff}.s2{left:30%;top:20%;color:#ffe9a8;-webkit-animation-delay:.6s;animation-delay:.6s}.s3{left:55%;top:8%;color:#fff;-webkit-animation-delay:1.2s;animation-delay:1.2s}
+.s4{left:71%;top:22%;color:#ffe9a8;-webkit-animation-delay:1.8s;animation-delay:1.8s}.s5{left:88%;top:6%;color:#fff;-webkit-animation-delay:.3s;animation-delay:.3s}.s6{left:46%;top:30%;color:#ffe9a8;-webkit-animation-delay:2.1s;animation-delay:2.1s}
+@-webkit-keyframes tw{0%,100%{opacity:.15}50%{opacity:1}}
+@keyframes tw{0%,100%{opacity:.15}50%{opacity:1}}
+/* confetti (blokjes worden door het script gemaakt) */
+#conf i{position:absolute;top:-3vh;width:1.1vh;height:1.8vh;opacity:.85;-webkit-animation:fall 9s linear infinite;animation:fall 9s linear infinite}
+@-webkit-keyframes fall{0%{-webkit-transform:translateY(0) rotate(0deg)}100%{-webkit-transform:translateY(112vh) rotate(540deg)}}
+@keyframes fall{0%{transform:translateY(0) rotate(0deg)}100%{transform:translateY(112vh) rotate(540deg)}}
+/* kop */
+.top{-webkit-flex:0 0 auto;flex:0 0 auto;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:1.4vh 2.4vw}
+.brand{-webkit-flex:1 1 0;flex:1 1 0;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;font-size:2.8vh;font-weight:700;color:#ffd77a}
+.brand span{margin-left:1vw}
+.ob.bs{width:6.4vh;height:6.4vh}.ob.ps{width:5.4vh;height:5.4vh;margin-right:1vw;-webkit-flex:0 0 auto;flex:0 0 auto}
+.ttl{-webkit-flex:2 1 0;flex:2 1 0;text-align:center;font-size:7.4vh;font-weight:800;font-style:italic;color:#ffd24d;text-shadow:0 0 2vh rgba(255,200,60,.65),0 .4vh 0 #8a5a00;letter-spacing:.02em}
+.clock{-webkit-flex:1 1 0;flex:1 1 0;text-align:right;font-size:4.2vh;font-weight:800;color:#fff}
+.off{-webkit-flex:0 0 auto;flex:0 0 auto;background:#c0141c;color:#fff;font-size:2.4vh;font-weight:700;text-align:center;padding:.6vh 2vw}
+/* twee vlakken */
+.main{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;display:-webkit-box;display:-webkit-flex;display:flex;padding:0 2vw}
+.pn{background:rgba(255,255,255,.08);border:.5vh solid rgba(255,215,120,.4);border-radius:2.4vh;padding:1.4vh 1.6vw 1vh;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;min-width:0}
+.pn.busy{-webkit-flex:4 1 0;flex:4 1 0;margin-right:1.6vw}
+.pn.rdy{-webkit-flex:6 1 0;flex:6 1 0;border-color:#5fe08a;box-shadow:0 0 3.4vh rgba(95,224,138,.4);background:rgba(40,160,90,.12)}
+.ph{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center}
+.pt{font-size:4.4vh;font-weight:800;color:#ffd77a;-webkit-flex:1 1 auto;flex:1 1 auto}
+.rdy .pt{color:#7dffa8}
+.pm{font-size:2.6vh;font-weight:700;color:#ffd77a}
+.sb{font-size:2.3vh;color:#cfd3f5;margin:.2vh 0 1vh}
+.chips{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;overflow:hidden;position:relative;font-size:60px;line-height:1.1;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:flex-start;align-content:flex-start}
+.ch{display:block;margin:0 .22em .22em 0;padding:.04em .3em .08em;border-radius:.3em;font-weight:800;background:#f4c04e;color:#3a2200;box-shadow:0 .06em 0 rgba(0,0,0,.35)}
+.ch.k{background:#46d0d3;color:#05282a}
+.rdy .ch{background:#5fe08a;color:#052a14}
+.ch:nth-child(odd){-webkit-transform:rotate(-1.6deg);transform:rotate(-1.6deg)}
+.ch:nth-child(even){-webkit-transform:rotate(1.6deg);transform:rotate(1.6deg)}
+.ch.new{-webkit-animation:pu 1.2s ease-in-out infinite;animation:pu 1.2s ease-in-out infinite;box-shadow:0 0 .5em #fff}
+@-webkit-keyframes pu{0%,100%{-webkit-transform:scale(1)}50%{-webkit-transform:scale(1.12)}}
+@keyframes pu{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.emp{width:100%;text-align:center;margin:auto;padding:0 1vw}
+.emp .e1{font-size:5.4vh;font-weight:800;color:#ffd77a}.emp .e2{font-size:3vh;color:#cfd3f5;margin-top:1vh}
+.rdy .emp .e1{color:#7dffa8}
+/* voet */
+.foot{-webkit-flex:0 0 auto;flex:0 0 auto;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:1.2vh 2.4vw 1.6vh;min-height:8vh}
+.tick{-webkit-flex:1 1 auto;flex:1 1 auto;text-align:center;font-size:3.4vh;font-weight:700;color:#ffe9a8;padding:0 14vh}
+.lg{position:absolute;right:2.4vw;bottom:.6vh;font-size:1.9vh;color:#aab0e8}
+.fo{position:absolute;bottom:.6vh;width:9vh;height:9vh;-webkit-animation:fl 3.2s ease-in-out infinite;animation:fl 3.2s ease-in-out infinite}
+.f-a{left:2vw}.f-b{left:10vh;bottom:.2vh;width:6.6vh;height:6.6vh;-webkit-animation-delay:.9s;animation-delay:.9s}.f-c{right:2vw;bottom:3.6vh;-webkit-animation-delay:1.7s;animation-delay:1.7s}
+@-webkit-keyframes fl{0%,100%{-webkit-transform:translateY(0) rotate(-6deg)}50%{-webkit-transform:translateY(-1.6vh) rotate(6deg)}}
+@keyframes fl{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-1.6vh) rotate(6deg)}}
+@media (orientation:portrait){
+  .main{-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
+  .pn.busy{margin:0 0 1.4vh;-webkit-flex:4 1 0;flex:4 1 0}.pn.rdy{-webkit-flex:6 1 0;flex:6 1 0}
+  .ttl{font-size:4.6vh}.brand{font-size:2.2vh}.ob.bs{width:5vh;height:5vh}.clock{font-size:3vh}
+  .tick{font-size:2.6vh}.lg{display:none}
+}

@@ -1,4 +1,4 @@
-# Kijkscherm `/kiosk`
+# Kijkscherm `/kiosk`, kraambestellingen `/kraam` en klantscherm `/klantscherm`
 
 Een scherm voor in de kraam (bijvoorbeeld een oude tablet) dat laat zien wat er nog ingepakt en gemaakt moet worden. Zonder aanraking: instellen en vergeten.
 
@@ -28,6 +28,18 @@ Naast de voorbestellingen komen er klanten aan de kraam die iets willen wat er n
 **Op het kijkscherm** staat rechts een aparte teal kolom **Aan de kraam** met het opschrift "geen voorbestelling". De nummers hebben de voorletter **K** (voorbestellingen hebben `#`), zodat u ze nooit verwart. Daaronder staan eerst de bestellingen die nog gemaakt moeten worden, met hoe lang ze wachten (oranje na 10 minuten), en daarna de groene kaarten **Klaar - meegeven**. In het totaal links ("Nog te gaan, incl. kraam") staat het kraamdeel apart vermeld ("waarvan 18 kraam"). Bestellingen die al klaar zijn tellen daar niet meer mee, want die zijn gemaakt.
 
 Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder bedragen of namen. In het logboek staat wie wat deed.
+
+## Scherm voor klanten (`/klantscherm`)
+
+Een vrolijk oud-en-nieuw-scherm voor de klanten aan de kraam, met vuurwerk, confetti en oliebollen. Het laat alleen **nummers** zien, geen namen en geen producten:
+
+- **Wordt gebakken:** de bestellingen die nog gemaakt of ingepakt worden. Aan de kraam bestelde nummers staan als **K7**, voorbestellingen als **#21**. Van voorbestellingen verschijnen alleen de blokken die binnen een half uur beginnen (of al begonnen zijn).
+- **Klaar! Kom ze halen:** ingepakte voorbestellingen en kraambestellingen die op **Klaar** staan, in het groen. Een nummer dat net klaar is, pulseert een halve minuut. Zodra een bestelling is afgehaald (`/pickup`) of meegegeven (`/kraam`), verdwijnt het nummer.
+- Onderaan wisselen vrolijke teksten en staat de uitleg "K = aan de kraam besteld, # = voorbestelling". De titel is "Gelukkig *jaartal*!" (vanaf november het volgende jaar).
+
+![Het klantscherm met testgegevens](klantscherm.png)
+
+**Instellen:** zet in `config.php` een eigen sleutel van minimaal 16 tekens (`const KLANT_KEY = '...';`) en open op het scherm `https://uw-site.nl/klantscherm?key=...`. Een `KIOSK_KEY` werkt hier ook, maar dan geeft de link van het klantscherm ook toegang tot het personeelsscherm. Gebruik dus liever een aparte sleutel. De pagina werkt op dezelfde manier als het kijkscherm: zonder aanraking, voor oude tablets, en ze vernieuwt zichzelf elke 5 seconden.
 
 ## Instellen
 
