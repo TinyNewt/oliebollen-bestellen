@@ -39,4 +39,5 @@ const VAT_RATE        = 9;    // BTW-percentage op oliebollen e.d. (laag tarief)
 // const KLANT_NIEUW_DUUR    = 30;  // een nummer dat net klaar is, pulseert zoveel seconden (0 = niet)
 // const KLANT_LEEG_MELDINGEN = true; // staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af, elk KLANT_LEEG_DUUR seconden (false = gewoon om de KLANT_MELDING_ELKE seconden)
 // const KLANT_LEEG_DUUR       = 20;  // bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300)
-// const KLANT_MELDING_1_ELKE  = 3;   // melding 1 (afhalen voor online bestellingen) komt op elke zoveelste beurt, de andere meldingen daartussen om de beurt (2 tot 20; 0 = gewoon om de beurt)
+// const KLANT_MELDING_1_ELKE  = 3;   // melding 1 (afhalen voor online bestellingen) komt op elke derde beurt terug (2 tot 100; 0 = gewoon om de beurt)
+// const KLANT_MELDING_5_ELKE  = 5;   // dit kan voor elke melding: gebruik het nummer uit de bestandsnaam, hier melding 5 (opwarmen) op elke vijfde beurt

@@ -818,11 +818,18 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $mel = []; // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
     foreach (glob(__DIR__ . '/templates/site/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
     sort($mel, SORT_NATURAL); // op nummer: 10 komt na 9
-    $meldingen = array_values(array_filter(array_map(function ($b) { return trim(tpl('site/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)])); }, array_slice($mel, 0, 20)), function ($x) { return $x !== ''; }));
+    $meldingen = []; $beurt = []; // beurt: welke meldingen vaker terugkomen, als [plaats in de lijst, elke zoveelste beurt] (KLANT_MELDING_<nummer>_ELKE in config.php)
+    foreach (array_slice($mel, 0, 20) as $b) {
+        $h = trim(tpl('site/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)]));
+        if ($h === '') continue;
+        $c = preg_match('/^klantscherm-melding-0*(\d+)-/', $b, $x) ? 'KLANT_MELDING_' . $x[1] . '_ELKE' : '';
+        $k = $c !== '' && defined($c) ? (int)constant($c) : 0;
+        if ($k >= 2) $beurt[] = [count($meldingen), min(100, $k)];
+        $meldingen[] = $h;
+    }
     $cl = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
     $elke = $cl(KLANT_MELDING_ELKE, 0, 3600);
-    $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300), 'leeg' => KLANT_LEEG_MELDINGEN ? 1 : 0, 'leegduur' => $cl(KLANT_LEEG_DUUR, 3, 300),
-        'vaak' => ($mel && preg_match('/^klantscherm-melding-0*1-/', $mel[0]) && trim(tpl('site/' . $mel[0])) !== '' && (int)KLANT_MELDING_1_ELKE >= 2) ? $cl(KLANT_MELDING_1_ELKE, 2, 20) : 0]; // melding 1 (afhalen) komt vaker terug dan de rest
+    $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300), 'leeg' => KLANT_LEEG_MELDINGEN ? 1 : 0, 'leegduur' => $cl(KLANT_LEEG_DUUR, 3, 300), 'beurt' => $beurt];
     $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('site/klantscherm-rechts'), 'meldingen' => $meldingen];
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
 }

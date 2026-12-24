@@ -96,7 +96,8 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | `KLANT_NIEUW_DUUR` | 30 | een nummer dat net klaar is, pulseert zoveel seconden (0 = niet) |
 | `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon om de `KLANT_MELDING_ELKE` seconden) |
 | `KLANT_LEEG_DUUR` | 20 | bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300) |
-| `KLANT_MELDING_1_ELKE` | 3 | melding 1 (afhalen) komt op elke zoveelste beurt terug; daartussen komen de andere meldingen om de beurt (2 tot 20, 0 = gewoon om de beurt) |
+| `KLANT_MELDING_1_ELKE` | 3 | melding 1 (afhalen) komt op elke derde beurt terug (2 tot 100, 0 = gewoon om de beurt) |
+| `KLANT_MELDING_5_ELKE` enz. | uit | hetzelfde voor elke andere melding, met het nummer uit de bestandsnaam. Een beurt duurt `KLANT_MELDING_ELKE` seconden, of `KLANT_LEEG_DUUR` bij een lege wachtrij. Vallen twee meldingen op dezelfde beurt, dan schuift er een op. Na twee zulke meldingen achter elkaar komt altijd eerst een gewone, zodat de rest ook aan bod komt |
 
 Voorbeeld: `const KLANT_MELDING_ELKE = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.
 

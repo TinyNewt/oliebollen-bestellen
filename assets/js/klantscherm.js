@@ -11,7 +11,7 @@
     if (h) { el.style.height = h + 'px'; el.style.lineHeight = h + 'px'; el.style.padding = '0 2vw'; el.style.overflow = 'hidden'; el.style.whiteSpace = 'nowrap'; }
   }
 
-  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20, vaak: i.vaak || 0 }; } // timing komt uit config.php
+  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20, beurt: i.beurt || [] }; } // timing komt uit config.php
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function serverNow() { return D ? new Date((D.now + D.tzoff + (new Date().getTime() - got) / 1000) * 1000) : null; }
@@ -75,11 +75,26 @@
     vbT = setTimeout(function () { n.className = 'vbw top on'; }, 350);   // dan vloeit de nieuwe erover
     vbT2 = setTimeout(function () { o.hidden = true; o.className = 'vbw'; n.className = 'vbw on'; vbCur = 1 - vbCur; }, 1400);
   }
-  // welke melding hoort bij beurt n: gewoon om de beurt, of (vaak = 3) melding 1 op elke derde beurt en daartussen steeds de volgende van de rest
-  function vbPick(n, k) {
-    var len = vbList.length;
-    if (k < 2 || len < 3) return n % len;
-    return n % k === 0 ? 0 : 1 + (n - Math.floor(n / k) - 1) % (len - 1);
+  // welke melding hoort bij beurt n. Meldingen uit 'beurt' ([plaats, k]) komen op elke k-de beurt terug, de rest vult de beurten daartussen om de beurt.
+  // Willen er twee tegelijk, dan schuift de ene een beurt op. Na twee vaste meldingen achter elkaar komt altijd eerst een van de rest.
+  var pk = null;
+  function vbPick(n, list) {
+    var len = vbList.length, key = len + JSON.stringify(list), i, j, f, rest, own;
+    if (!list.length) return n % len;
+    if (!pk || pk.key !== key || pk.n > n) {
+      pk = { key: key, n: -1, idx: 0, row: 0, ri: 0, f: [], rest: [] }; own = {};
+      for (i = 0; i < list.length; i++) if (list[i][0] < len && list[i][1] >= 2) { own[list[i][0]] = 1; pk.f.push({ i: list[i][0], k: list[i][1], due: 0 }); }
+      for (j = 0; j < len; j++) if (!own[j]) pk.rest.push(j);
+    }
+    rest = pk.rest;
+    while (pk.n < n) {
+      pk.n++; f = null;
+      if (!rest.length || pk.row < 2) for (i = 0; i < pk.f.length; i++) if (pk.f[i].due <= pk.n && (!f || pk.f[i].due < f.due)) f = pk.f[i];
+      if (!f && !rest.length) { f = pk.f[0]; for (i = 1; i < pk.f.length; i++) if (pk.f[i].due < f.due) f = pk.f[i]; }
+      if (f) { f.due = Math.max(f.due + f.k, pk.n + 1); pk.idx = f.i; pk.row++; }
+      else { pk.idx = rest[pk.ri++ % rest.length]; pk.row = 0; }
+    }
+    return pk.idx;
   }
   function vbCheck() {
     var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs;
@@ -87,10 +102,10 @@
       secs = Math.floor((now - START) / 1000);
       if (I.leeg && D && !D.open.length && !D.ready.length) {
         // niets in de wachtrij: alleen de meldingen, steeds de volgende
-        du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), I.vaak);
+        du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), I.beurt);
       } else {
         du = Math.max(1, Math.min(I.duur, per - 1));
-        on = secs % per >= per - du; idx = vbPick(Math.floor(secs / per), I.vaak);
+        on = secs % per >= per - du; idx = vbPick(Math.floor(secs / per), I.beurt);
       }
     }
     if (on && !vbShown) vbShow(idx); else if (on && idx !== vbIdx) vbSwap(idx); else if (!on && vbShown) vbHide(false);
