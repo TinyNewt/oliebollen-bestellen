@@ -1,0 +1,59 @@
+# Oliebollen bestellen
+
+Online voorbestellen voor een oliebollenkraam (Arnolds Fun & Foods): klanten bestellen vooraf, kiezen een afhaalmoment en betalen online of contant bij de kraam. Vervangt het papieren bestelformulier. Draait op gewone shared hosting: puur PHP en SQLite, zonder WordPress en zonder externe diensten behalve Mollie voor betalingen.
+
+<p align="center"><img src="docs/bestelformulier.png" alt="Bestelformulier op een telefoon" width="320"><br><sub>Het bestelformulier (voorbeeldproducten en -prijzen)</sub></p>
+
+## Wat kan het?
+
+**Voor klanten**
+- Bestelformulier met staffelkortingen, afhaaldag en tijdvak, online betalen via Mollie (iDEAL e.a.) of contant bij de kraam
+- Bon per e-mail en online, met QR-code
+- Zakelijke bestellingen met factuur (pdf)
+- Eenmalige bestellinks die u zelf aan een klant mailt
+
+**Voor de kraam**
+- `/admin`: bestellingen, capaciteit per tijdvak, productlimieten, voorraad, seizoenen, terugbetalingen, creditfacturen, facturenoverzicht, gebruikersbeheer met rollen en auditlog; ververst zichzelf elke 30 seconden
+- `/pickup`: QR-scanner voor het afhalen en afrekenen aan de kraam
+- `/prep`: overzicht voor het inpakken en bakken
+
+**Beveiliging**
+- Strikte Content-Security-Policy (geen inline scripts of stijlen)
+- Eigen, onzichtbare botcontrole bij bestellingen (honeypot, rekenopdracht, limiet per IP), zonder Google of Cloudflare
+- Ondertekende sessiecookie, rollen, inlogblokkade per gebruikersnaam
+- Geen database of configuratie in de repository
+
+## Vereisten
+
+- PHP 8 met `pdo_sqlite` en `curl`, Apache met `mod_rewrite` (en bij voorkeur `mod_headers`)
+- Een Mollie-account (optioneel: zonder sleutel kan alleen contant besteld worden)
+- Een domein met HTTPS
+
+## Installeren
+
+1. Zet de bestanden in een map op uw hosting.
+2. Kopieer `config.example.php` naar `config.php` en vul het in: Mollie-sleutel, wachtwoorden, `BASE_URL`, `MAIL_FROM`, bedrijfsgegevens (KvK, BTW, adres), afhaallocatie.
+3. Zorg dat de map `data/` schrijfbaar is voor PHP. Daarin wordt `orders.sqlite` aangemaakt. Die map is afgeschermd met `.htaccess`.
+4. Open `https://uwdomein.nl/admin` en stel producten, dagen en tijdvakken in.
+
+`config.php` en alles in `data/` horen **niet** in Git (staan in `.gitignore`).
+
+## Mappen
+
+| Pad | Inhoud |
+|---|---|
+| `api.php` | Alle serverlogica en routes (`/api/...`) |
+| `index.html`, `assets/` | Bestelpagina voor klanten |
+| `admin.html`, `pickup.html`, `prep.html`, `private/js/` | Beheer, afhalen, inpakken (alleen na inloggen via `api.php`) |
+| `templates/mail/` | E-mailtemplates (bon, betalingen, links) |
+| `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
+| `lib/` | QR-code, factuur-pdf en [FPDF](http://www.fpdf.org/) |
+| `data/` | SQLite-database (niet in Git) |
+
+## Ontwikkelen en testen
+
+Er is geen build-stap. Controleer syntaxis met `php -l api.php` en `node --check` op de scripts in `assets/js/` en `private/js/`. Wijzigingen aan het databaseschema gaan als `ALTER TABLE` in de lijst in `api.php`. Gegevensmigraties horen in een apart eenmalig script met een back-up vooraf.
+
+## Licenties
+
+Zie de licentiebestanden in `lib/fpdf/` en `assets/js/qr-scanner-LICENSE.txt` voor de meegeleverde onderdelen.
