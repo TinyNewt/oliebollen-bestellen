@@ -824,6 +824,17 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('site/klantscherm-rechts'), 'meldingen' => $meldingen];
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60)]);
 }
+if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aan startscherm" een app zonder adresbalk maakt. Geen gegevens: het geeft alleen de link terug die de pagina zelf opgaf.
+    $u = (string)($_GET['u'] ?? '');
+    $pg = ['kiosk' => 'Inpakken', 'klantscherm' => 'Uw bestelling', 'kraam' => 'Kraam'];
+    $seg = basename((string)parse_url($u, PHP_URL_PATH));
+    if (!preg_match('#^/(?!/)[A-Za-z0-9/_.-]*(\?[^\s"<>\\\\\x00-\x1f]*)?$#', $u) || !isset($pg[$seg]) || strlen($u) > 300) out(['err' => 'Ongeldige link'], 400);
+    $ic = brandUrl(ICON_URL); $icons = [];
+    if ($ic !== '') $icons[] = ['src' => $ic, 'sizes' => 'any', 'type' => preg_match('#\.(jpe?g)(\?|$)#i', $ic) ? 'image/jpeg' : (preg_match('#\.webp(\?|$)#i', $ic) ? 'image/webp' : 'image/png'), 'purpose' => 'any'];
+    header('Content-Type: application/manifest+json; charset=utf-8'); header('Cache-Control: no-store');
+    echo json_encode(['name' => $pg[$seg] . ' - ' . COMPANY_NAME, 'short_name' => $pg[$seg], 'start_url' => $u, 'display' => 'fullscreen', 'display_override' => ['fullscreen', 'standalone'], 'orientation' => 'any', 'background_color' => '#1f5f8b', 'theme_color' => '#1f5f8b', 'icons' => $icons], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if ($path === 'kiosk-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kiosk.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kiosk/data
 if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIOSK_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.
     header('Cache-Control: no-store');
