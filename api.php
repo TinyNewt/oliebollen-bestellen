@@ -5,6 +5,7 @@ require __DIR__ . '/config.php';
 if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van Rosenburgweg 108'); // afhaaladres zoals klanten het zien
 if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
+if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
 if (!defined('LOGO_URL')) define('LOGO_URL', ''); // logo bovenaan de bestelpagina: https://... of een pad t.o.v. BASE_URL, bijv. assets/logo.png (leeg = geen logo)
@@ -783,6 +784,24 @@ if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpag
     header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
 }
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
+if ($path === 'kiosk-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kiosk.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kiosk/data
+if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIOSK_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.
+    header('Cache-Control: no-store');
+    $w = whoAmI(); $keyOk = strlen(KIOSK_KEY) >= 16 && hash_equals(KIOSK_KEY, (string)($_GET['key'] ?? ''));
+    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => strlen(KIOSK_KEY) < 16 ? 'De kiosk staat uit. Zet KIOSK_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
+    $s = getS(); $today = date('Y-m-d');
+    $rows = q("select id,name,date,slot,items,status,done,packed_at,note,perbag,paypick from orders where status in ('paid','unpaid') and date>=? order by date,slot,id", [$today])->fetchAll(PDO::FETCH_ASSOC);
+    $res = [];
+    foreach ($rows as $r) {
+        if ($r['status'] === 'unpaid' && !payAtPick($r)) continue; // nog niet betaald en niet 'betalen bij afhalen': nog niet inpakken
+        if ($r['done']) { $res[] = ['id' => (int)$r['id'], 'date' => $r['date'], 'slot' => $r['slot'], 'packed' => 1, 'done' => 1]; continue; } // al afgehaald: telt alleen mee voor de voortgang
+        $pb = json_decode((string)($r['perbag'] ?? ''), true) ?: [];
+        $nm = preg_split('/\s+/u', trim((string)$r['name'])); $short = $nm[0] . (count($nm) > 1 ? ' ' . mb_strtoupper(mb_substr(end($nm), 0, 1)) . '.' : ''); // 'Piet de Vries' wordt 'Piet V.'
+        $res[] = ['id' => (int)$r['id'], 'name' => $short, 'date' => $r['date'], 'slot' => $r['slot'], 'packed' => (int)!empty($r['packed_at']), 'done' => 0, 'note' => mb_substr((string)($r['note'] ?? ''), 0, 120),
+            'items' => array_map(function ($l) use ($pb) { return ['name' => $l['name'], 'qty' => (int)$l['qty'], 'bag' => (int)($pb[$l['id'] ?? ''] ?? 0)]; }, json_decode($r['items'], true) ?: [])];
+    }
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'orders' => $res, 'products' => array_values(array_map(function ($p) { return $p['name']; }, $s['products']))]);
+}
 if ($path === 'pickup-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('pickup.html'); exit; }
 if ($path === 'login' && $m === 'POST') {
     $u = trim((string)($body['username'] ?? '')); $k = lockKey($u); $left = lockLeft($k);

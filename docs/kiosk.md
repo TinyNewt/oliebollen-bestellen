@@ -1,0 +1,47 @@
+# Kijkscherm `/kiosk`
+
+Een scherm voor in de kraam (bijvoorbeeld een oude tablet) dat laat zien wat er nog ingepakt moet worden. Zonder aanraking: instellen en vergeten.
+
+## Wat het toont
+
+- **Links:** hoeveel bestellingen er vandaag nog ingepakt moeten worden, een voortgangsbalk, en per product hoeveel er nog te gaan is. Daaronder de volgende afhaalblokken.
+- **Rechts:** het eerstvolgende afhaalblok met een kaart per bestelling (nummer, voornaam en wat erin moet). Staat er een opmerking bij, dan staat die geel op de kaart.
+- Zodra een bestelling is **ingepakt** (scannen in `/prep`, of de knop daar), verdwijnt de kaart van het scherm. Is een blok klaar, dan springt het scherm naar het volgende blok.
+- **Achterstallig:** staat er nog iets open in een blok waarvan de tijd voorbij is, dan staat dat rood bovenaan.
+- Is alles ingepakt, dan staat er een groen vinkje. Is er vandaag niets, dan toont het scherm de eerstvolgende afhaaldag.
+- Past een blok niet leesbaar op het scherm, dan wisselt het scherm elke 8 seconden van pagina ("Pagina 1 van 3").
+- Het scherm ververst zichzelf elke 10 seconden. Valt de verbinding weg, dan blijven de laatste gegevens staan met een rode balk "Geen verbinding". Zodra de verbinding terug is, verdwijnt de balk vanzelf.
+
+Meegeteld worden betaalde bestellingen en bestellingen die bij het afhalen worden betaald. Niet meegeteld: nog niet betaald, geannuleerd, verlopen en al afgehaald.
+
+## Instellen
+
+1. Bedenk een lange, willekeurige sleutel (minimaal 16 tekens) en zet die in `config.php`:
+
+   ```php
+   const KIOSK_KEY = 'hier-uw-lange-willekeurige-sleutel';
+   ```
+
+   Een sleutel maakt u bijvoorbeeld met `php -r "echo bin2hex(random_bytes(16));"`.
+2. Open op de tablet: `https://uw-site.nl/kiosk?key=hier-uw-lange-willekeurige-sleutel`
+3. Zet de pagina als bladwijzer, of kies in de browser "Toevoegen aan beginscherm" (dan opent hij zonder adresbalk).
+
+Een tablet kan niet inloggen en de sessie van `/admin` en `/prep` duurt 12 uur. Daarom werkt het kijkscherm met de sleutel in de link. Ingelogde medewerkers kunnen `/kiosk` ook zonder sleutel openen.
+
+## Privacy en veiligheid
+
+- De sleutel geeft alleen **lezen** van dit scherm, niets anders. Behandel de link toch als een wachtwoord: deel hem niet en zet hem niet op een website.
+- Op het scherm staan alleen **voornamen met de beginletter van de achternaam** ("Piet V."), geen telefoonnummers, e-mailadressen of bedragen. Opmerkingen van klanten staan er wel op, omdat de inpakker die nodig heeft. Hang het scherm dus bij voorkeur zo dat alleen het personeel het ziet.
+- Een andere sleutel? Wijzig `KIOSK_KEY` in `config.php`. De oude link werkt dan niet meer.
+
+## Tips voor de tablet
+
+- **Scherm aan houden:** een oude browser kan dat niet zelf. Zet in de Android-instellingen de schermtime-out op de langste duur, of kies in de ontwikkelaarsopties "Actief blijven" (scherm blijft aan tijdens het opladen), en laat de tablet aan de lader. Een kiosk-app zoals Fully Kiosk Browser doet dit en start de pagina ook na een herstart opnieuw.
+- **Helderheid en geluid:** zet de helderheid zo dat het scherm van een afstand leesbaar is. Er komt geen geluid uit.
+- **Staand of liggend:** beide werken. Liggend is het overzichtelijkst.
+- **Zonder bediening:** de pagina verbergt de muisaanwijzer en heeft geen knoppen. Alleen de eerste keer moet u het adres intypen.
+- De pagina vernieuwt zichzelf een keer per 6 uur (alleen als de verbinding dan werkt), zodat een nieuwe versie van het systeem vanzelf wordt opgepikt.
+
+## Voor oude browsers
+
+De pagina is geschreven voor oudere Android-browsers: eenvoudig JavaScript (ES5, zonder moderne functies), geen CSS-grid of variabelen, en de tijd komt van de server in plaats van de klok van de tablet (die loopt op oude tablets vaak fout). Nieuwe browsers werken natuurlijk ook.
