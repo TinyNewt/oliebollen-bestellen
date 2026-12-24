@@ -121,6 +121,31 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
  .ko .bt .sec{padding:10px 12px;font-size:15px;min-height:52px}
  .bd{padding:8px 12px;font-size:15px}
  #list .ko{display:inline-block;vertical-align:top;width:100%}
+ #prods.d1 .pr2,#prods.d2 .pr2{display:inline-block;vertical-align:top;width:49%;margin:0 2% 8px 0;padding:6px 8px 8px;border:1px solid #cfdbe7;border-radius:10px;background:#f7fafd;overflow:visible}
+ #prods.d1 .pr2:nth-child(2n),#prods.d2 .pr2:nth-child(2n){margin-right:0}
+ #prods.d1 .pn,#prods.d2 .pn{font-size:17px;margin-bottom:4px;line-height:1.15}
+ #prods.d1 .st,#prods.d2 .st{float:none;display:block}
+ #prods.d1 .st button,#prods.d2 .st button{min-width:50px;min-height:48px;font-size:24px;padding:4px 8px}
+ #prods.d1 .st .v,#prods.d2 .st .v{min-width:38px;font-size:26px}
+ #prods.d1 .qk,#prods.d2 .qk{float:none;display:block;margin-top:6px;text-align:left}
+ #prods.d1 .qk button,#prods.d2 .qk button{min-width:50px;min-height:42px;font-size:17px;margin:0 6px 0 0;padding:4px 8px}
+ #prods.d2 .pr2{padding:3px 7px 5px;margin-bottom:6px}
+ #prods.d2 .pn{font-size:16px;margin-bottom:2px}
+ #prods.d2 .st button{min-height:44px;min-width:48px}
+ #prods.d2 .qk{margin-top:4px}
+ #prods.d2 .qk button{min-height:36px}
+ .nt .muted{display:none}
+ .kgrid.w .kleft{width:50%}
+ #prods.d3 .pr2{display:inline-block;vertical-align:top;width:32%;margin:0 2% 6px 0;padding:4px 6px 6px;border:1px solid #cfdbe7;border-radius:10px;background:#f7fafd;overflow:visible}
+ #prods.d3 .pr2:nth-child(2n){margin-right:2%}
+ #prods.d3 .pr2:nth-child(3n){margin-right:0}
+ #prods.d3 .pn{font-size:16px;margin-bottom:2px;line-height:1.15}
+ #prods.d3 .st{float:none;display:block;white-space:nowrap}
+ #prods.d3 .st button{min-width:44px;min-height:46px;font-size:24px;padding:2px 6px;margin-right:3px}
+ #prods.d3 .st button+.v+button{margin-left:3px}
+ #prods.d3 .st .v{min-width:32px;font-size:25px}
+ #prods.d3 .qk{float:none;display:block;margin-top:4px}
+ #prods.d3 .qk button{min-width:44px;min-height:38px;font-size:16px;margin:0 4px 0 0;padding:2px 6px}
 }
 @media (min-width:740px) and (max-width:999px){
  .pr2 button{min-width:54px}
@@ -131,6 +156,8 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 @media (min-width:1000px){
  .lh .cl{display:inline}.lh .cs{display:none}
  .kleft{width:40%}
- #list .ko{width:49%;margin-right:2%}
- #list .ko:nth-child(2n){margin-right:0}
+}
+@media (min-width:740px){
+ #list.two .ko{width:49%;margin-right:2%}
+ #list.two .ko:nth-child(2n){margin-right:0}
 }

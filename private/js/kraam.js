@@ -53,11 +53,20 @@
   function drawProds() {
     $('prods').innerHTML = D.products.map(function (p) {
       var q = cart[p.id] || 0;
-      return '<div class="pr2"><div class="pn">' + esc(p.name) + '</div>' +
-        '<div class="qk">' + (p.quick || []).map(function (n) { return '<button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',' + n + ')">+' + n + '</button>'; }).join('') + '</div>' +
-        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><span class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '">' + q + '</span><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer">+</button></div></div>';
+      return '<div class="pr2"><div class="pn">' + esc(p.name).replace(/\//g, '/<wbr>') + '</div>' +
+        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><span class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '">' + q + '</span><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer">+</button></div>' +
+        '<div class="qk">' + (p.quick || []).map(function (n) { return '<button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',' + n + ')">+' + n + '</button>'; }).join('') + '</div></div>';
     }).join('');
-    upd();
+    upd(); fitProds();
+  }
+  // Veel producten zonder scrollen: eerst ruim (naam boven de knoppen), past dat niet dan twee kolommen, past dat nog niet dan iets compacter.
+  function fitProds() {
+    var p = $('prods'), g = document.querySelector('.kgrid'), steps = ['', 'd1', 'd2', 'd3'], i;
+    if (!p) return; p.className = ''; if (g) g.className = 'kgrid';
+    if (!fixedMode()) return;
+    for (i = 1; i < steps.length && p.scrollHeight > p.clientHeight + 1; i++) {
+      p.className = steps[i]; if (g) g.className = 'kgrid' + (steps[i] === 'd3' ? ' w' : ''); // laatste stap: drie kolommen, het formulier wordt breder
+    }
   }
   function upd() {
     var any = false;
@@ -114,9 +123,10 @@
     var all = open.concat(rd), box = $('list'), cards = all.map(card), i, k, rows, top, bottom, H, kids, first = 0, pg = [];
     $('cnt').innerHTML = l.length ? '<span class="cl">(' + open.length + ' te maken, ' + rd.length + ' klaar)</span><span class="cs">(' + l.length + ')</span>' : '';
     if (!all.length) { box.innerHTML = '<div class="empty2">Niets openstaand.</div>'; pages = 1; page = 0; drawPager(); }
-    else if (!fixedMode()) { box.innerHTML = cards.join(''); pages = 1; page = 0; drawPager(); }
+    else if (!fixedMode()) { box.className = ''; box.innerHTML = cards.join(''); pages = 1; page = 0; drawPager(); }
     else {
       // Op de tablet scrolt de lijst niet: alles wat niet past komt op een volgende pagina. Eerst alles neerzetten om te meten, dan alleen de huidige pagina tonen.
+      box.className = box.clientWidth >= 560 ? 'two' : ''; // twee kolommen alleen als de kaarten breed genoeg blijven
       box.innerHTML = cards.join(''); kids = box.children; H = box.clientHeight; top = kids[0].offsetTop;
       for (i = 0; i < kids.length; i++) {
         bottom = kids[i].offsetTop + kids[i].offsetHeight;
@@ -204,8 +214,8 @@
     var el = target(ev.target); if (el) { ev.preventDefault(); run(el.getAttribute('data-onclick')); }
   }, false);
 
-  window.addEventListener('resize', function () { if (D) drawList(); }, false);
-  window.addEventListener('orientationchange', function () { setTimeout(function () { if (D) drawList(); }, 300); }, false);
+  window.addEventListener('resize', function () { if (D) { fitProds(); drawList(); } }, false);
+  window.addEventListener('orientationchange', function () { setTimeout(function () { if (D) { fitProds(); drawList(); } }, 300); }, false);
   load();
   setInterval(function () { if (!busy && !document.hidden) load(); }, 5000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); }, false);
