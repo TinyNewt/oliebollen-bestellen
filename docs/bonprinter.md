@@ -4,6 +4,10 @@ Bij elke bestelling die u op `/kraam` invoert kan automatisch een bon geprint wo
 
 <p align="center"><img src="bon-voorbeeld.png" alt="Voorbeeldbon" width="280"></p>
 
+Per bestelling worden standaard twee etiketten geprint: een **bon** voor de klant en een kleine **sticker** voor op de zak of doos. Wat er geprint wordt, stelt u op de Pi in (`BON_LAYOUT`: `beide`, `bon` of `sticker`).
+
+<p align="center"><img src="sticker-voorbeeld.png" alt="Voorbeeldsticker" width="280"></p>
+
 Op de bon staan het nummer (K12), de producten, de betaalstatus (Betaald of Nog afrekenen) en de tijd. Er staan geen bedragen op: het is een wachtnummer, geen kassabon.
 
 ## Hoe het werkt
