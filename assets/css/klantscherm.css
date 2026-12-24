@@ -105,6 +105,22 @@ svg{display:block}
 @keyframes steam{0%{opacity:0;transform:translateY(10px)}30%{opacity:.75}100%{opacity:0;transform:translateY(-16px)}}
 @-webkit-keyframes kfall{0%{-webkit-transform:translate(0,0)}50%{-webkit-transform:translate(2vw,55vh)}100%{-webkit-transform:translate(-1vw,108vh)}}
 @keyframes kfall{0%{transform:translate(0,0)}50%{transform:translate(2vw,55vh)}100%{transform:translate(-1vw,108vh)}}
+/* melding draaiorgel */
+.dr{background:-webkit-radial-gradient(28% 55%,circle,rgba(255,90,150,.26),rgba(255,90,150,0) 55%);background:radial-gradient(circle at 28% 55%,rgba(255,90,150,.26),rgba(255,90,150,0) 55%)}
+.fgs{position:absolute;left:0;top:0;right:0;height:5vh;overflow:hidden;white-space:nowrap;font-size:0}
+.fgs i{display:inline-block;width:0;height:0;border-left:2vh solid transparent;border-right:2vh solid transparent;border-top:4.2vh solid #ff5a6e}
+.fgs i:nth-child(4n+2){border-top-color:#ffd24d}.fgs i:nth-child(4n+3){border-top-color:#5fd0ff}.fgs i:nth-child(4n+4){border-top-color:#8ee26b}
+.bo{-webkit-animation:hop .7s ease-in-out infinite alternate;animation:hop .7s ease-in-out infinite alternate}
+.bl{-webkit-animation:bln 1s ease-in-out infinite alternate;animation:bln 1s ease-in-out infinite alternate}
+.bl.b1{-webkit-animation-delay:.5s;animation-delay:.5s}
+.nt{opacity:0;-webkit-animation:notef 3.6s ease-in-out infinite;animation:notef 3.6s ease-in-out infinite}
+.n2{-webkit-animation-delay:.9s;animation-delay:.9s}.n3{-webkit-animation-delay:1.8s;animation-delay:1.8s}.n4{-webkit-animation-delay:2.7s;animation-delay:2.7s}
+@-webkit-keyframes hop{0%{-webkit-transform:translateY(0)}100%{-webkit-transform:translateY(-6px)}}
+@keyframes hop{0%{transform:translateY(0)}100%{transform:translateY(-6px)}}
+@-webkit-keyframes bln{0%{opacity:.25}100%{opacity:1}}
+@keyframes bln{0%{opacity:.25}100%{opacity:1}}
+@-webkit-keyframes notef{0%{opacity:0;-webkit-transform:translateY(14px)}25%{opacity:1}100%{opacity:0;-webkit-transform:translateY(-34px)}}
+@keyframes notef{0%{opacity:0;transform:translateY(14px)}25%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
 @media (orientation:portrait){
   .main{-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
   .pn.busy{margin:0 0 1.4vh;-webkit-flex:4 1 0;flex:4 1 0}.pn.rdy{-webkit-flex:6 1 0;flex:6 1 0}
