@@ -70,7 +70,7 @@ Twee meldingen komen **alleen** in beeld zolang er echt vertraging is, met excus
 
 <p align="center"><img src="klantscherm-telaat-online.png" alt="Melding: online bestellingen te laat" width="520"> <img src="klantscherm-telaat-kraam.png" alt="Melding: wachttijd aan de kraam" width="520"></p>
 
-Hoe vaak ze terugkomen stelt u in `config.php` in, net als bij de andere meldingen: niet in seconden maar **op elke zoveelste beurt** (`KLANT_TELAAT_ONLINE_ELKE` en `KLANT_TELAAT_KRAAM_ELKE`, 2 tot 100, 0 = nooit). Een beurt is een melding in de rij, dus zonder aanpassing duurt een beurt een minuut: met standaard 4 en 5 komt de online-melding om de ~4 minuten en de wachttijdmelding om de ~5 minuten, zolang die situatie speelt. Ze blijven net zo lang staan als de andere meldingen (`KLANT_MELDING_DUUR`) en schuiven een beurt op als ze met een andere vaste melding samenvallen. Anders dan de gewone meldingen blijven ze ook staan als er net iets in de nummers veranderde. Zet u de meldingen helemaal uit (`KLANT_MELDING_ELKE` = 0), dan komen deze ook niet. Tekst aanpassen kan in de twee bestanden in `templates/site/`.
+Hoe vaak ze terugkomen stelt u in `config.php` in, net als bij de andere meldingen: niet in seconden maar **om de zoveel beurten** (`KLANT_TELAAT_ONLINE_BEURTEN` en `KLANT_TELAAT_KRAAM_BEURTEN`, 2 tot 100, 0 = nooit). Een beurt is een melding in de rij, dus zonder aanpassing duurt een beurt een minuut: met standaard 4 en 5 komt de online-melding om de ~4 minuten en de wachttijdmelding om de ~5 minuten, zolang die situatie speelt. Ze blijven net zo lang staan als de andere meldingen (`KLANT_MELDING_DUUR`) en schuiven een beurt op als ze met een andere vaste melding samenvallen. Anders dan de gewone meldingen blijven ze ook staan als er net iets in de nummers veranderde. Zet u de meldingen helemaal uit (`KLANT_BEURT_SEC` = 0), dan komen deze ook niet. Tekst aanpassen kan in de twee bestanden in `templates/site/`.
 
 ### Teksten aanpassen (templates)
 
@@ -101,7 +101,7 @@ De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een 
 
 **Weetjes:** de bronnen staan klein onderaan elke melding. Een weetje niet meer? Verwijder het bestand. De tekeningen (oliebol met of zonder krenten, gezichtje, muts, brood, donut, aardbol) staan in `klantscherm.html`, zodat de sjablonen klein blijven. Heeft u nog het oude bestand `klantscherm-melding-5-weetjes.html` op de server, verwijder dat dan: de inhoud zit in de nieuwe weetjes.
 
-**Maximaal 20 meldingen:** het scherm gebruikt de eerste 20 bestanden op volgorde van nummer; het zijn er nu 13. Hernoemt u een bestand, verwijder dan het oude van de server, anders ziet u de melding dubbel. Melding 1 (afhalen) komt vaker: op elke derde beurt, dus om de 3 minuten met `KLANT_MELDING_ELKE` op 60 (en elke minuut bij een lege wachtrij). De andere twaalf komen daartussen om de beurt, elk ongeveer eens in de 18 minuten. Aanpassen kan met `KLANT_MELDING_1_ELKE`. Voor de weetjes is `KLANT_MELDING_DUUR` op 15 prettiger om alles te kunnen lezen.
+**Maximaal 20 meldingen:** het scherm gebruikt de eerste 20 bestanden op volgorde van nummer; het zijn er nu 13. Hernoemt u een bestand, verwijder dan het oude van de server, anders ziet u de melding dubbel. Melding 1 (afhalen) komt vaker: op elke derde beurt, dus om de 3 minuten met `KLANT_BEURT_SEC` op 60 (en elke minuut bij een lege wachtrij). De andere twaalf komen daartussen om de beurt, elk ongeveer eens in de 18 minuten. Aanpassen kan met `KLANT_MELDING_1_BEURTEN`. Voor de weetjes is `KLANT_MELDING_DUUR` op 15 prettiger om alles te kunnen lezen.
 
 Gebruik in deze bestanden geen `style="..."`, want de beveiliging van de site blokkeert dat. Ontbreekt een bestand, dan gebruikt het scherm de standaardtekst (zonder meldingbestanden komt er geen melding).
 
@@ -112,22 +112,24 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | Instelling | Standaard | Betekenis |
 |---|---|---|
 | `KLANT_VERVERS` | 5 | hoe vaak het scherm de nummers ophaalt (2 tot 60) |
-| `KLANT_MELDING_ELKE` | 60 | om de hoeveel seconden een melding komt, geteld van begin tot begin (0 = nooit een melding, ook niet bij een lege wachtrij) |
+| `KLANT_BEURT_SEC` | 60 | de lengte van een **beurt** in seconden: elke beurt komt er een melding in beeld, geteld van begin tot begin (0 = nooit een melding, ook niet bij een lege wachtrij) |
 | `KLANT_MELDING_DUUR` | 10 | hoe lang een melding blijft staan |
-| `KLANT_OVERZICHT_DUUR` | uit | hoe lang het overzicht met de nummers blijft staan tussen twee meldingen (3 tot 3600). Zonder deze instelling is dat `KLANT_MELDING_ELKE` min `KLANT_MELDING_DUUR`. Vult u hem in, dan telt `KLANT_MELDING_ELKE` niet meer mee (behalve 0 = nooit een melding) |
+| `KLANT_OVERZICHT_DUUR` | uit | hoe lang het overzicht met de nummers blijft staan tussen twee meldingen (3 tot 3600). Zonder deze instelling is dat `KLANT_BEURT_SEC` min `KLANT_MELDING_DUUR`. Vult u hem in, dan is de beurt `KLANT_OVERZICHT_DUUR` + `KLANT_MELDING_DUUR` en telt `KLANT_BEURT_SEC` niet meer mee (behalve 0 = nooit een melding) |
 | `KLANT_MELDING_PAUZE` | 15 | na een wijziging in de nummers komt er zoveel seconden geen melding |
 | `KLANT_TEKST_WISSEL` | 7 | de tekst onderaan wisselt om de zoveel seconden |
 | `KLANT_NIEUW_DUUR` | 30 | een nummer dat net klaar is, pulseert zoveel seconden (0 = niet) |
-| `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon om de `KLANT_MELDING_ELKE` seconden) |
+| `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon een melding per beurt van `KLANT_BEURT_SEC` seconden) |
 | `KLANT_LEEG_DUUR` | 20 | bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300) |
-| `KLANT_MELDING_1_ELKE` | 3 | melding 1 (afhalen) komt op elke derde beurt terug (2 tot 100, 0 = gewoon om de beurt) |
-| `KLANT_TELAAT_ONLINE_ELKE` | 4 | de melding "online bestellingen te laat" komt op elke zoveelste beurt, zolang die situatie speelt (2 tot 100, 0 = nooit) |
+| `KLANT_MELDING_1_BEURTEN` | 3 | melding 1 (afhalen) komt om de 3 beurten terug (2 tot 100, 0 = gewoon om de beurt) |
+| `KLANT_TELAAT_ONLINE_BEURTEN` | 4 | de melding "online bestellingen te laat" komt om de 4 beurten terug, zolang die situatie speelt (2 tot 100, 0 = nooit) |
 | `KLANT_TELAAT_ONLINE_VANAF` | 1 | vanaf hoeveel te late online bestellingen die melding komt |
-| `KLANT_TELAAT_KRAAM_ELKE` | 5 | de wachttijdmelding aan de kraam komt op elke zoveelste beurt, zolang er een K-bestelling te lang openstaat (2 tot 100, 0 = nooit) |
+| `KLANT_TELAAT_KRAAM_BEURTEN` | 5 | de wachttijdmelding aan de kraam komt om de 5 beurten terug, zolang er een K-bestelling te lang openstaat (2 tot 100, 0 = nooit) |
 | `KLANT_TELAAT_KRAAM_MIN` | 15 | na hoeveel minuten een K-bestelling "te lang" openstaat |
-| `KLANT_MELDING_5_ELKE` enz. | uit | hetzelfde voor elke andere melding, met het nummer uit de bestandsnaam. Een beurt duurt `KLANT_MELDING_ELKE` seconden, of `KLANT_LEEG_DUUR` bij een lege wachtrij. Vallen twee meldingen op dezelfde beurt, dan schuift er een op. Na twee zulke meldingen achter elkaar komt altijd eerst een gewone, zodat de rest ook aan bod komt |
+| `KLANT_MELDING_5_BEURTEN` enz. | uit | hetzelfde voor elke andere melding, met het nummer uit de bestandsnaam. Een beurt duurt `KLANT_BEURT_SEC` seconden, of `KLANT_LEEG_DUUR` bij een lege wachtrij. Vallen twee meldingen op dezelfde beurt, dan schuift er een op. Na twee zulke meldingen achter elkaar komt altijd eerst een gewone, zodat de rest ook aan bod komt |
 
-Voorbeeld: `const KLANT_MELDING_ELKE = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.
+**Namen:** instellingen met `_SEC` of `_DUUR` zijn seconden, instellingen met `_BEURTEN` zijn "om de zoveel beurten". De oude namen `KLANT_MELDING_ELKE`, `KLANT_MELDING_<nummer>_ELKE` en `KLANT_TELAAT_..._ELKE` werken nog, maar gebruik liever de nieuwe.
+
+Voorbeeld: `const KLANT_BEURT_SEC = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.
 
 **Instellen:** zet in `config.php` een eigen sleutel van minimaal 16 tekens (`const KLANT_KEY = '...';`) en open op het scherm `https://uw-site.nl/klantscherm?key=...`. Een `KIOSK_KEY` werkt hier ook, maar dan geeft de link van het klantscherm ook toegang tot het personeelsscherm. Gebruik dus liever een aparte sleutel. De pagina werkt op dezelfde manier als het kijkscherm: zonder aanraking, voor oude tablets, en ze vernieuwt zichzelf elke 5 seconden.
 

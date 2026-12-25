@@ -7,7 +7,8 @@ if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/',
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
 if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
 if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/linux-bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
-foreach (['KLANT_VERVERS' => 5, 'KLANT_MELDING_ELKE' => 60, 'KLANT_MELDING_DUUR' => 10, 'KLANT_MELDING_PAUZE' => 15, 'KLANT_TEKST_WISSEL' => 7, 'KLANT_NIEUW_DUUR' => 30, 'KLANT_LEEG_MELDINGEN' => true, 'KLANT_LEEG_DUUR' => 20, 'KLANT_MELDING_1_ELKE' => 3, 'KLANT_OVERZICHT_DUUR' => 0, 'KLANT_TELAAT_ONLINE_ELKE' => 4, 'KLANT_TELAAT_ONLINE_VANAF' => 1, 'KLANT_TELAAT_KRAAM_ELKE' => 5, 'KLANT_TELAAT_KRAAM_MIN' => 15] as $k => $v) if (!defined($k)) define($k, $v); // timing van het klantscherm, zie config.example.php
+foreach (['KLANT_MELDING_ELKE' => 'KLANT_BEURT_SEC', 'KLANT_TELAAT_ONLINE_ELKE' => 'KLANT_TELAAT_ONLINE_BEURTEN', 'KLANT_TELAAT_KRAAM_ELKE' => 'KLANT_TELAAT_KRAAM_BEURTEN', 'KLANT_MELDING_1_ELKE' => 'KLANT_MELDING_1_BEURTEN'] as $old => $new) if (defined($old) && !defined($new)) define($new, constant($old)); // oude namen uit een eerdere versie blijven werken
+foreach (['KLANT_VERVERS' => 5, 'KLANT_BEURT_SEC' => 60, 'KLANT_MELDING_DUUR' => 10, 'KLANT_MELDING_PAUZE' => 15, 'KLANT_TEKST_WISSEL' => 7, 'KLANT_NIEUW_DUUR' => 30, 'KLANT_LEEG_MELDINGEN' => true, 'KLANT_LEEG_DUUR' => 20, 'KLANT_MELDING_1_BEURTEN' => 3, 'KLANT_OVERZICHT_DUUR' => 0, 'KLANT_TELAAT_ONLINE_BEURTEN' => 4, 'KLANT_TELAAT_ONLINE_VANAF' => 1, 'KLANT_TELAAT_KRAAM_BEURTEN' => 5, 'KLANT_TELAAT_KRAAM_MIN' => 15] as $k => $v) if (!defined($k)) define($k, $v); // timing van het klantscherm, zie config.example.php
 if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
@@ -836,21 +837,21 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $mel = []; // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
     foreach (glob(__DIR__ . '/templates/site/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
     sort($mel, SORT_NATURAL); // op nummer: 10 komt na 9
-    $meldingen = []; $beurt = []; // beurt: welke meldingen vaker terugkomen, als [plaats in de lijst, elke zoveelste beurt] (KLANT_MELDING_<nummer>_ELKE in config.php)
+    $meldingen = []; $beurt = []; // beurt: welke meldingen vaker terugkomen, als [plaats in de lijst, elke zoveelste beurt] (KLANT_MELDING_<nummer>_BEURTEN in config.php)
     foreach (array_slice($mel, 0, 20) as $b) {
         $h = trim(tpl('site/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)]));
         if ($h === '') continue;
-        $c = preg_match('/^klantscherm-melding-0*(\d+)-/', $b, $x) ? 'KLANT_MELDING_' . $x[1] . '_ELKE' : '';
-        $k = $c !== '' && defined($c) ? (int)constant($c) : 0;
+        $c = preg_match('/^klantscherm-melding-0*(\d+)-/', $b, $x) ? 'KLANT_MELDING_' . $x[1] . '_BEURTEN' : ''; $c0 = $c !== '' ? 'KLANT_MELDING_' . $x[1] . '_ELKE' : ''; // c0: de oude naam, werkt nog
+        $k = $c !== '' && defined($c) ? (int)constant($c) : ($c0 !== '' && defined($c0) ? (int)constant($c0) : 0);
         if ($k >= 2) $beurt[] = [count($meldingen), min(100, $k)];
         $meldingen[] = $h;
     }
     $cl = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
-    $elke = $cl(KLANT_MELDING_ELKE, 0, 3600);
-    if ($elke && (int)KLANT_OVERZICHT_DUUR > 0) $elke = $cl(KLANT_OVERZICHT_DUUR, 3, 3600) + $cl(KLANT_MELDING_DUUR, 3, 300); // vaste duur voor het overzicht: KLANT_MELDING_ELKE telt dan niet mee
+    $elke = $cl(KLANT_BEURT_SEC, 0, 3600);
+    if ($elke && (int)KLANT_OVERZICHT_DUUR > 0) $elke = $cl(KLANT_OVERZICHT_DUUR, 3, 3600) + $cl(KLANT_MELDING_DUUR, 3, 300); // vaste duur voor het overzicht: KLANT_BEURT_SEC telt dan niet mee
     $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300), 'leeg' => KLANT_LEEG_MELDINGEN ? 1 : 0, 'leegduur' => $cl(KLANT_LEEG_DUUR, 3, 300), 'beurt' => $beurt];
     // 'Te laat'-meldingen: alleen zolang het speelt. Online bestellingen te laat (staan als #nummer bij 'Wordt gebakken'), of kraambestellingen die al langer dan KLANT_TELAAT_KRAAM_MIN minuten openstaan (met de verwachte wachttijd).
-    $extra = []; $eo = (int)KLANT_TELAAT_ONLINE_ELKE; $ek = (int)KLANT_TELAAT_KRAAM_ELKE; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_ELKE
+    $extra = []; $eo = (int)KLANT_TELAAT_ONLINE_BEURTEN; $ek = (int)KLANT_TELAAT_KRAAM_BEURTEN; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_BEURTEN
     if ($eo > 0 && count($po) >= max(1, (int)KLANT_TELAAT_ONLINE_VANAF) && ($h = trim(tpl('site/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
     if ($ek > 0 && $open) {
         $now = time(); $oud = 0; foreach ($open as $x) $oud = max($oud, $now - (int)$x[1]);
