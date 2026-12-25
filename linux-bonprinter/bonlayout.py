@@ -6,7 +6,7 @@ standaard (STANDAARD hieronder, hetzelfde als de bestanden op de site).
 
 Dit bestand staat identiek in linux-bonprinter/ en windows-bonprinter/ (een test controleert dat). Pas het dus op beide plekken aan.
 
-Een sjabloon is een JSON-object: {"breedte": 696, "rand": 28, "begin": 22, "eind": 24, "blokken": [ ... ]}
+Een sjabloon kan ook een SVG-ontwerp uit Inkscape zijn ({"svg": "..."}, zie bonsvg.py en docs/bonnen-svg.md). Een JSON-sjabloon is een JSON-object: {"breedte": 696, "rand": 28, "begin": 22, "eind": 24, "blokken": [ ... ]}
 Elk blok is een object met "type" (standaard "tekst"). Blokken staan onder elkaar. Zie docs/bonnen-layout.md voor alle mogelijkheden.
 
 Copyright (C) Arnolds Fun & Foods. Licentie: AGPL-3.0.
@@ -374,6 +374,9 @@ def teken(sjabloon, data, fonts, logo=None, qr=None):
     """Tekent een sjabloon. data: dict met de waarden voor {plaatshouders} en voorwaarden (als/als_niet), plus "items" [{name, qty}].
     fonts(soort, grootte) geeft een PIL-lettertype; logo is een PIL-afbeelding of None; qr(tekst) geeft een PIL-afbeelding.
     Geeft een afbeelding (modus L) terug die precies zo breed is als het sjabloon."""
+    if isinstance(sjabloon, dict) and "svg" in sjabloon:  # een SVG-ontwerp uit Inkscape
+        import bonsvg
+        return bonsvg.teken(sjabloon["svg"], data, fonts, logo, qr)
     t = _Tekenaar(sjabloon, data, fonts, logo, qr)
     rand = int(sjabloon.get("rand", 28))
     y = t.blokken(sjabloon.get("blokken", []), rand, int(sjabloon.get("begin", 0)), t.b - 2 * rand)
@@ -383,7 +386,10 @@ def teken(sjabloon, data, fonts, logo=None, qr=None):
 
 # ---------------------------------------------------------------- sjablonen controleren, bewaren en kiezen
 def controleer(sj):
-    """True als dit er als een sjabloon uitziet (een dict met een lijst blokken)."""
+    """True als dit er als een sjabloon uitziet (een dict met een lijst blokken, of {"svg": "<svg ...>"})."""
+    if isinstance(sj, dict) and "svg" in sj:
+        import bonsvg
+        return bonsvg.controleer(sj["svg"])
     return isinstance(sj, dict) and isinstance(sj.get("blokken"), list) and all(isinstance(b, dict) for b in sj["blokken"])
 
 

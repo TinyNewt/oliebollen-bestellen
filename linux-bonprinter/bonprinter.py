@@ -51,7 +51,14 @@ def font(pad, grootte):
 
 def fonts(soort, grootte):
     """Lettertypen voor de sjablonen. Op de Pi alleen DejaVu (vet of normaal): serif en smal vallen terug op vet."""
-    return font(FONT_NORMAAL if soort in ("sans", "normaal") else FONT_VET, grootte)
+    if soort in ("sans", "normaal"):
+        return font(FONT_NORMAAL, grootte)
+    if soort in ("serif", "smal"):  # met fonts-dejavu-core (en -extra voor smal) staan deze er; anders vet sans-serif
+        pad = os.path.dirname(FONT_VET)
+        for n in (["DejaVuSerifCondensed-Bold.ttf"] if soort == "smal" else []) + ["DejaVuSerif-Bold.ttf"]:
+            if os.path.exists(os.path.join(pad, n)):
+                return font(os.path.join(pad, n), grootte)
+    return font(FONT_VET, grootte)
 
 
 def bon_data(job, merk, voet):

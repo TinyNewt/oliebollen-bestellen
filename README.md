@@ -74,7 +74,7 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 | `templates/mail/` | E-mailtemplates (bon, betalingen, links) |
 | `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
 | `templates/klantscherm/` | Teksten en slides van het klantscherm |
-| `templates/bon/` | Layout van bon, sticker en label (JSON) |
+| `templates/bon/` | Layout van bon, sticker en label (JSON of SVG uit Inkscape, met voorbeelden) |
 | `lib/` | QR-code, factuur-pdf en [FPDF](http://www.fpdf.org/) |
 | `data/` | SQLite-database (niet in Git) |
 | `deploy/` | Voorbeeldconfiguraties voor nginx en Docker/Traefik |

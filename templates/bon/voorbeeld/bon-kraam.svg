@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   width="184.15mm" height="195.26mm" viewBox="0 0 696 738" version="1.1">
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" borderopacity="1.0" inkscape:document-units="px" showgrid="false"/>
+  <g inkscape:groupmode="layer" id="layer1" inkscape:label="Ontwerp">
+<text xml:space="preserve" style="font-size:40px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="348" y="62" id="text1" inkscape:label="krimp min=24"><tspan sodipodi:role="line" x="348" y="62" id="tspan2">{bedrijf}</tspan></text>
+<rect style="fill:#000000;stroke:none;stroke-width:0" x="28" y="76" width="640" height="3" rx="0" ry="0" id="rect3"/>
+<text xml:space="preserve" style="font-size:36px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="348" y="130" id="text4"><tspan sodipodi:role="line" x="348" y="130" id="tspan5">UW NUMMER</tspan></text>
+<text xml:space="preserve" style="font-size:270px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="348" y="380" id="text6" inkscape:label="krimp min=60 breed=640"><tspan sodipodi:role="line" x="348" y="380" id="tspan7">{nr}</tspan></text>
+<g inkscape:label="als:betaald" id="g11">
+<rect style="fill:none;stroke:#000000;stroke-width:6" x="108" y="410" width="480" height="96" rx="22" ry="22" id="rect8"/>
+<text xml:space="preserve" style="font-size:58px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="348" y="474" id="text9" inkscape:label="krimp min=30 breed=420"><tspan sodipodi:role="line" x="348" y="474" id="tspan10">BETAALD</tspan></text>
+</g>
+<g inkscape:label="als_niet:betaald" id="g15">
+<rect style="fill:#000000;stroke:none;stroke-width:0" x="108" y="410" width="480" height="96" rx="22" ry="22" id="rect12"/>
+<text xml:space="preserve" style="font-size:58px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#ffffff;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="348" y="474" id="text13" inkscape:label="krimp min=30 breed=420"><tspan sodipodi:role="line" x="348" y="474" id="tspan14">NOG AFREKENEN</tspan></text>
+</g>
+<g inkscape:label="producten" id="g20">
+<text xml:space="preserve" style="font-size:50px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:start;text-align:start;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="28" y="572" id="text16" inkscape:label="breed=130"><tspan sodipodi:role="line" x="28" y="572" id="tspan17">{aantal} x</tspan></text>
+<text xml:space="preserve" style="font-size:50px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:start;text-align:start;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="170" y="572" id="text18" inkscape:label="krimp min=34"><tspan sodipodi:role="line" x="170" y="572" id="tspan19">{product}</tspan></text>
+</g>
+<rect style="fill:#000000;stroke:none;stroke-width:0" x="28" y="608" width="640" height="3" rx="0" ry="0" id="rect21"/>
+<text xml:space="preserve" style="font-size:34px;font-family:'DejaVu Sans';font-weight:normal;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Regular'" x="348" y="658" id="text22"><tspan sodipodi:role="line" x="348" y="658" id="tspan23">Besteld om {tijd}</tspan></text>
+<text xml:space="preserve" style="font-size:32px;font-family:'DejaVu Sans';font-weight:normal;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Regular'" x="348" y="708" id="text24"><tspan sodipodi:role="line" x="348" y="708" id="tspan25">{voet}</tspan></text>
+  </g>
+</svg>

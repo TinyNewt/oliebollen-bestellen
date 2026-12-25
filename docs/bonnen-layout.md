@@ -8,6 +8,8 @@ De layout van de kraambon, de sticker en het online label staat **op de bestelsi
 | `templates/bon/bon-sticker.json` | de sticker voor op de zak of doos |
 | `templates/bon/bon-label.json` | het label per overzak van een online bestelling |
 
+**Liever tekenen dan JSON schrijven?** Dat kan in Inkscape: zie [bonnen-svg.md](bonnen-svg.md). Een `bon-*.svg` op de site gaat voor op het JSON-bestand met dezelfde naam.
+
 Pas een bestand aan, upload het naar de site en klaar: elke bonprinter (Pi en Windows) merkt binnen een paar seconden dat er een nieuwe layout is, haalt die op, bewaart hem lokaal en gebruikt hem vanaf de volgende bon. Daarna blijft het ook zonder internet werken. Er hoeft niets op de Pi of de pc geinstalleerd te worden.
 
 - Ontbreekt een bestand of is het ongeldig, dan gebruikt de printer de ingebouwde layout (dezelfde als de bestanden die erbij zitten).
