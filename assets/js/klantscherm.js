@@ -5,7 +5,7 @@
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
   var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
-  var RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
+  var tickKey = '', RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
   function offBar(el) { // de melding ligt precies over de bovenbalk heen en schuift dus niets op
     var t = document.querySelector('.top'), h = t ? t.offsetHeight : 0;
     if (h) { el.style.height = h + 'px'; el.style.lineHeight = h + 'px'; el.style.padding = '0 2vw'; el.style.overflow = 'hidden'; el.style.whiteSpace = 'nowrap'; }
@@ -46,7 +46,7 @@
   // teksten uit templates/site/klantscherm-*.html (de server stuurt ze mee, dus aanpassen werkt binnen een paar seconden)
   function texts(t) {
     if (!t) return;
-    if (t.onderaan && t.onderaan.length) TICK = t.onderaan;
+    if (t.onderaan && t.onderaan.length) { var tk = JSON.stringify(t.onderaan); if (tk !== tickKey) { tickKey = tk; TICK = t.onderaan; ti = 0; $('tick').innerHTML = esc(TICK[0]); } } // andere teksten (bijv. bij te lange wachttijd): meteen tonen
     if (t.rechts !== trHtml) { trHtml = t.rechts; $('tr').innerHTML = trHtml || ''; sig = ''; }
     var key = JSON.stringify(t.meldingen || []);
     if (key !== vbKey) { vbKey = key; vbList = t.meldingen || []; if (!vbList.length && vbShown && !exs().length) vbHide(true); }

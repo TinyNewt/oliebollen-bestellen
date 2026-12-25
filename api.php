@@ -858,6 +858,7 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
             $dur = []; foreach (q("select created,ready_at from walkin where day=? and ready_at>=? and status in ('ready','done')", [$today, $now - 3600])->fetchAll(PDO::FETCH_ASSOC) as $r) if ((int)$r['ready_at'] > (int)$r['created']) $dur[] = (int)$r['ready_at'] - (int)$r['created']; // zo lang duurde het de afgelopen uur
             $wacht = max($dur ? array_sum($dur) / count($dur) : 0, $oud); // verwacht: het gemiddelde van het afgelopen uur, minstens zo lang als de oudste bestelling nu al wacht
             $min = max(5, (int)(ceil($wacht / 60 / 5) * 5)); // naar boven afgerond op 5 minuten
+            $tl = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('site/klantscherm-onderaan-telaat', ['wacht' => $min]))), function ($l) { return $l !== '' && $l[0] !== '#'; })); if ($tl) $onder = $tl; // onderaan: andere teksten zolang het te druk is
             if (($h = trim(tpl('site/klantscherm-telaat-kraam', ['wacht' => $min]))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $ek))];
         }
     }
