@@ -43,7 +43,7 @@
     for (i = 0; i < kids.length; i++) if (kids[i].offsetTop + kids[i].offsetHeight > el.clientHeight + 1) { kids[i].style.visibility = 'hidden'; hid++; }
     more.innerHTML = hid ? '+ nog ' + hid : '';
   }
-  // teksten uit templates/site/klantscherm-*.html (de server stuurt ze mee, dus aanpassen werkt binnen een paar seconden)
+  // teksten uit templates/klantscherm/klantscherm-*.html (de server stuurt ze mee, dus aanpassen werkt binnen een paar seconden)
   function texts(t) {
     if (!t) return;
     if (t.onderaan && t.onderaan.length) { var tk = JSON.stringify(t.onderaan); if (tk !== tickKey) { tickKey = tk; TICK = t.onderaan; ti = 0; $('tick').innerHTML = esc(TICK[0]); } } // andere teksten (bijv. bij te lange wachttijd): meteen tonen
@@ -51,7 +51,7 @@
     var key = JSON.stringify(t.meldingen || []);
     if (key !== vbKey) { vbKey = key; vbList = t.meldingen || []; if (!vbList.length && vbShown && !exs().length) vbHide(true); }
   }
-  // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
+  // meldingen over het hele scherm: elk bestand templates/klantscherm/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
   // er zijn twee lagen (vb en vb2), zodat de ene melding in de andere kan overvloeien zonder dat het gewone scherm doorschemert
   // 'te laat'-meldingen (D.extra, alleen aanwezig zolang de situatie speelt) staan achter de gewone meldingen in dezelfde rij en komen op elke k-de beurt terug
   function exs() { return (D && D.extra) || []; }

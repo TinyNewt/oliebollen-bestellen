@@ -835,13 +835,13 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     usort($po, function ($a, $b) { return [$a[0], $a[1]] <=> [$b[0], $b[1]]; });
     usort($ready, function ($a, $b) { return $a[0] <=> $b[0]; });
     $out = array_merge(array_map(function ($x) { return $x[2]; }, $open), array_map(function ($x) { return $x[2]; }, $po));
-    $onder = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('site/klantscherm-onderaan'))), function ($l) { return $l !== '' && $l[0] !== '#'; })); // teksten zijn aanpasbaar in templates/site/klantscherm-*.html
-    $mel = []; // meldingen over het hele scherm: elk bestand templates/site/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
-    foreach (glob(__DIR__ . '/templates/site/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
+    $onder = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('klantscherm/klantscherm-onderaan'))), function ($l) { return $l !== '' && $l[0] !== '#'; })); // teksten zijn aanpasbaar in templates/klantscherm/klantscherm-*.html
+    $mel = []; // meldingen over het hele scherm: elk bestand templates/klantscherm/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
+    foreach (glob(__DIR__ . '/templates/klantscherm/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
     sort($mel, SORT_NATURAL); // op nummer: 10 komt na 9
     $meldingen = []; $beurt = []; // beurt: welke meldingen vaker terugkomen, als [plaats in de lijst, elke zoveelste beurt] (KLANT_MELDING_<nummer>_BEURTEN in config.php)
     foreach (array_slice($mel, 0, 20) as $b) {
-        $h = trim(tpl('site/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)]));
+        $h = trim(tpl('klantscherm/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)]));
         if ($h === '') continue;
         $c = preg_match('/^klantscherm-melding-0*(\d+)-/', $b, $x) ? 'KLANT_MELDING_' . $x[1] . '_BEURTEN' : ''; $c0 = $c !== '' ? 'KLANT_MELDING_' . $x[1] . '_ELKE' : ''; // c0: de oude naam, werkt nog
         $k = $c !== '' && defined($c) ? (int)constant($c) : ($c0 !== '' && defined($c0) ? (int)constant($c0) : 0);
@@ -854,18 +854,18 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300), 'leeg' => KLANT_LEEG_MELDINGEN ? 1 : 0, 'leegduur' => $cl(KLANT_LEEG_DUUR, 3, 300), 'beurt' => $beurt];
     // 'Te laat'-meldingen: alleen zolang het speelt. Online bestellingen te laat (staan als #nummer bij 'Wordt gebakken'), of kraambestellingen die al langer dan KLANT_TELAAT_KRAAM_MIN minuten openstaan (met de verwachte wachttijd).
     $extra = []; $eo = (int)KLANT_TELAAT_ONLINE_BEURTEN; $ek = (int)KLANT_TELAAT_KRAAM_BEURTEN; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_BEURTEN
-    if ($eo > 0 && count($po) >= max(1, (int)KLANT_TELAAT_ONLINE_VANAF) && ($h = trim(tpl('site/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
+    if ($eo > 0 && count($po) >= max(1, (int)KLANT_TELAAT_ONLINE_VANAF) && ($h = trim(tpl('klantscherm/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
     if ($ek > 0 && $open) {
         $now = time(); $oud = 0; foreach ($open as $x) $oud = max($oud, $now - (int)$x[1]);
         if ($oud >= max(1, (int)KLANT_TELAAT_KRAAM_MIN) * 60) {
             $dur = []; foreach (q("select created,ready_at from walkin where day=? and ready_at>=? and status in ('ready','done')", [$today, $now - 3600])->fetchAll(PDO::FETCH_ASSOC) as $r) if ((int)$r['ready_at'] > (int)$r['created']) $dur[] = (int)$r['ready_at'] - (int)$r['created']; // zo lang duurde het de afgelopen uur
             $wacht = max($dur ? array_sum($dur) / count($dur) : 0, $oud); // verwacht: het gemiddelde van het afgelopen uur, minstens zo lang als de oudste bestelling nu al wacht
             $min = max(5, (int)(ceil($wacht / 60 / 5) * 5)); // naar boven afgerond op 5 minuten
-            $tl = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('site/klantscherm-onderaan-telaat', ['wacht' => $min]))), function ($l) { return $l !== '' && $l[0] !== '#'; })); if ($tl) $onder = $tl; // onderaan: andere teksten zolang het te druk is
-            if (($h = trim(tpl('site/klantscherm-telaat-kraam', ['wacht' => $min]))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $ek))];
+            $tl = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('klantscherm/klantscherm-onderaan-telaat', ['wacht' => $min]))), function ($l) { return $l !== '' && $l[0] !== '#'; })); if ($tl) $onder = $tl; // onderaan: andere teksten zolang het te druk is
+            if (($h = trim(tpl('klantscherm/klantscherm-telaat-kraam', ['wacht' => $min]))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $ek))];
         }
     }
-    $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('site/klantscherm-rechts'), 'meldingen' => $meldingen];
+    $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('klantscherm/klantscherm-rechts'), 'meldingen' => $meldingen];
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60), 'extra' => $extra]);
 }
 if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aan startscherm" een app zonder adresbalk maakt. Geen gegevens: het geeft alleen de link terug die de pagina zelf opgaf.

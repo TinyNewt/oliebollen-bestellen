@@ -68,7 +68,7 @@ svg{display:block}
 .rw{width:100%;margin:auto;text-align:center}
 .rw .ob.big{width:26vh;height:26vh;margin:0 auto 1.4vh;-webkit-animation:fl 3.2s ease-in-out infinite;animation:fl 3.2s ease-in-out infinite}
 .rw .e1{font-size:6vh;font-weight:800;color:#7dffa8}.rw .e2{font-size:3.4vh;color:#e4e7ff;margin-top:1vh}
-/* melding over het hele scherm (templates/site/klantscherm-voorbestelling.html) */
+/* melding over het hele scherm (templates/klantscherm/klantscherm-voorbestelling.html) */
 .vbw{position:fixed;left:0;top:0;right:0;bottom:0;z-index:50;opacity:0;-webkit-transition:opacity .8s;transition:opacity .8s;background:#0a0e2b;background:-webkit-linear-gradient(top,#0d1240 0%,#2c1a62 100%);background:linear-gradient(to bottom,#0d1240 0%,#2c1a62 100%)}
 .vbw.on{opacity:1}
 .vbw.top{z-index:51}

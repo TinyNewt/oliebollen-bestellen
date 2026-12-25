@@ -70,11 +70,11 @@ Twee meldingen komen **alleen** in beeld zolang er echt vertraging is, met excus
 
 <p align="center"><img src="klantscherm-telaat-online.png" alt="Melding: online bestellingen te laat" width="520"> <img src="klantscherm-telaat-kraam.png" alt="Melding: wachttijd aan de kraam" width="520"></p>
 
-Hoe vaak ze terugkomen stelt u in `config.php` in, net als bij de andere meldingen: niet in seconden maar **om de zoveel beurten** (`KLANT_TELAAT_ONLINE_BEURTEN` en `KLANT_TELAAT_KRAAM_BEURTEN`, 2 tot 100, 0 = nooit). Een beurt is een melding in de rij, dus zonder aanpassing duurt een beurt een minuut: met standaard 4 en 5 komt de online-melding om de ~4 minuten en de wachttijdmelding om de ~5 minuten, zolang die situatie speelt. Ze blijven net zo lang staan als de andere meldingen (`KLANT_MELDING_DUUR`) en schuiven een beurt op als ze met een andere vaste melding samenvallen. Anders dan de gewone meldingen blijven ze ook staan als er net iets in de nummers veranderde. Zet u de meldingen helemaal uit (`KLANT_BEURT_SEC` = 0), dan komen deze ook niet. Tekst aanpassen kan in de twee bestanden in `templates/site/`.
+Hoe vaak ze terugkomen stelt u in `config.php` in, net als bij de andere meldingen: niet in seconden maar **om de zoveel beurten** (`KLANT_TELAAT_ONLINE_BEURTEN` en `KLANT_TELAAT_KRAAM_BEURTEN`, 2 tot 100, 0 = nooit). Een beurt is een melding in de rij, dus zonder aanpassing duurt een beurt een minuut: met standaard 4 en 5 komt de online-melding om de ~4 minuten en de wachttijdmelding om de ~5 minuten, zolang die situatie speelt. Ze blijven net zo lang staan als de andere meldingen (`KLANT_MELDING_DUUR`) en schuiven een beurt op als ze met een andere vaste melding samenvallen. Anders dan de gewone meldingen blijven ze ook staan als er net iets in de nummers veranderde. Zet u de meldingen helemaal uit (`KLANT_BEURT_SEC` = 0), dan komen deze ook niet. Tekst aanpassen kan in de twee bestanden in `templates/klantscherm/`.
 
 ### Teksten aanpassen (templates)
 
-De teksten staan in losse bestanten in `templates/site/`. U past ze aan met een tekstverwerker en uploadt ze. Het scherm neemt een wijziging binnen een paar seconden over, zonder opnieuw laden.
+De teksten staan in losse bestanten in `templates/klantscherm/`. U past ze aan met een tekstverwerker en uploadt ze. Het scherm neemt een wijziging binnen een paar seconden over, zonder opnieuw laden.
 
 | Bestand | Wat |
 |---|---|

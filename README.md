@@ -73,6 +73,8 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 | `kiosk.html`, `assets/js/kiosk.js` | Kijkscherm (gegevens alleen met de sleutel `KIOSK_KEY` of na inloggen) |
 | `templates/mail/` | E-mailtemplates (bon, betalingen, links) |
 | `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
+| `templates/klantscherm/` | Teksten en slides van het klantscherm |
+| `templates/bon/` | Layout van bon, sticker en label (JSON) |
 | `lib/` | QR-code, factuur-pdf en [FPDF](http://www.fpdf.org/) |
 | `data/` | SQLite-database (niet in Git) |
 | `deploy/` | Voorbeeldconfiguraties voor nginx en Docker/Traefik |
