@@ -186,6 +186,12 @@
     function run() { var k; for (k = 0; k < todo.length; k++) { try { todo[k](); } catch (e) {} } }
     if (delay) setTimeout(run, delay); else run();
   }
+  // de twee vlakken zijn even breed; staan er veel meer nummers in het ene vlak dan in het andere, dan krijgt dat vlak wat meer ruimte (in stappen, zodat het niet steeds verspringt)
+  function setFlex(el, v) { var f = v + ' 1 0%'; el.style.webkitBoxFlex = v; el.style.webkitFlex = f; el.style.flex = f; }
+  function balance() {
+    var dif = D.open.length - D.ready.length, ad = dif < 0 ? -dif : dif, sh = ad >= 10 ? 65 : ad >= 6 ? 60 : ad >= 3 ? 55 : 50, bl = dif > 0 ? sh : 100 - sh;
+    setFlex($('busy').parentNode, bl); setFlex($('rdy').parentNode, 100 - bl);
+  }
   function empty(a, b) { return '<div class="emp"><div class="e1">' + a + '</div><div class="e2">' + b + '</div></div>'; }
 
   function draw() {
@@ -209,6 +215,7 @@
     if (s === sig) return; sig = s;
     $('bs').hidden = !D.open.length; $('busy').className = 'chips' + (D.open.length ? '' : ' c'); $('rdy').className = 'chips' + (rst ? ' c' : '');
     var before = firstDraw ? null : snap(); firstDraw = false;
+    balance();
     $('busy').innerHTML = D.open.length ? chips(D.open, false) : empty('Alles is klaar!', 'Bestel gerust aan de kraam');
     // rechts: nummers die klaar zijn, anders een vrolijke tekst (geen "niets klaar") met een grote oliebol
     var nd = rst ? state(rst) : null;
