@@ -168,5 +168,5 @@ De pagina is geschreven voor oudere Android-browsers: eenvoudig JavaScript (ES5,
 
 ## Bonprinter kiezen op /kraam
 
-Heeft u twee bonprinters (elk met een eigen naam, zie [bonnen-layout.md](bonnen-layout.md)), dan toont /kraam bovenin een klein knopje "Printer: ..." zodra beide bekend zijn. Tik erop om voor dit apparaat een printer of Automatisch te kiezen. Bonnen van bestellingen die op dit apparaat worden ingevoerd gaan naar die printer. Is de gekozen printer niet verbonden, dan wordt het knopje rood en blijven de bonnen wachten tot hij weer aan staat. Met een enkele printer ziet u niets extra's.
+Heeft u twee bonprinters (elk met een eigen naam, zie [bonnen-svg.md](bonnen-svg.md)), dan toont /kraam bovenin een klein knopje "Printer: ..." zodra beide bekend zijn. Tik erop om voor dit apparaat een printer of Automatisch te kiezen. Bonnen van bestellingen die op dit apparaat worden ingevoerd gaan naar die printer. Is de gekozen printer niet verbonden, dan wordt het knopje rood en blijven de bonnen wachten tot hij weer aan staat. Met een enkele printer ziet u niets extra's.
 

@@ -340,7 +340,7 @@ def _tokens(node):
     uit = set()
     for bron in (_attr(node, "label"), node.get("id")):
         for w in (bron or "").split():
-            if w.startswith(("als:", "als_niet:", "min=", "max=", "breed=")) or w in ("vast", "producten", "logo", "qr", "krimp", "opschalen"):
+            if w.startswith(("als:", "als_niet:", "min=", "max=", "breed=")) or w in ("vast", "producten", "logo", "qr", "krimp", "krimpwoord", "opschalen", "hang", "midden", "onder", "spatie", "gelijk"):
                 uit.add(w)
     return uit
 
@@ -588,6 +588,13 @@ class _Tekenaar:
                 e.weg = True
         self.items = list(data.get("items") or [])
         events = []  # (a, b, delta)
+        for e in self.delen:  # een logo dat minder hoog is dan het vak: de rest schuift op (behalve bij vast)
+            if e.slot == "logo" and not e.weg and not e.vast and self.logo is not None:
+                lw, lh = self.logo.size
+                w, h = e.x1 - e.x0, e.y1 - e.y0
+                nh = lh * min(w / lw, h / lh, 99.0 if "opschalen" in e.tokens else 1.0)
+                if nh < h - 0.5:
+                    events.append((e.y0 + int(nh), e.y1, -(e.y1 - e.y0 - int(nh))))
 
         # 2. weggevallen delen: de ruimte sluit zich (samen met de witruimte erna)
         verw = []
@@ -611,8 +618,10 @@ class _Tekenaar:
         containers = [e for e in zichtbaar if self._container(e)]
         def bedekt(a, b, ids):  # een variant op dezelfde plek (BETAALD / NOG AFREKENEN, merknaam i.p.v. logo) die wel getoond wordt houdt die ruimte vast
             cov = a
+            gd = [e for e in self.delen if id(e) in ids]
+            gx0, gx1 = min(e.x0 for e in gd) - 8, max(e.x1 for e in gd) + 8  # alleen wat er (bijna) boven of onder staat; een kolom ernaast houdt de ruimte niet vast
             for u in zichtbaar:
-                if id(u) in ids or self._container(u):
+                if id(u) in ids or self._container(u) or u.x0 >= gx1 or u.x1 <= gx0:
                     continue
                 if u.y0 < b - 1 and u.y1 > a + 1:
                     cov = max(cov, min(b, u.y1))
@@ -656,9 +665,10 @@ class _Tekenaar:
         for e in self.delen:
             if e.weg or e.soort != "tekst" or any(w.soort == "producten" for w in e.wortels):
                 continue
-            if not e.dynamisch and not (e.tokens & {"krimp"}):
+            if not e.dynamisch and not (e.tokens & {"krimp", "krimpwoord"}):
                 continue
-            uit, groei = self._tekst_regels(e, self._breedte_voor(e, zichtbaar, containers))
+            uit, groei, kr = self._tekst_regels(e, self._breedte_voor(e, zichtbaar, containers))
+            groei += kr  # kleinere letters: ook de eerste regel wordt lager
             self.tekst_uit[id(e)] = uit
             if groei:
                 events.append(self._effectief(e, groei, zichtbaar, containers))
@@ -667,23 +677,23 @@ class _Tekenaar:
             if w.soort != "producten" or not self.items or any(e.weg for e in w.delen[:1]):
                 continue
             x0, y0, x1, y1 = w.bbox()
-            hoogtes = []
-            cap, ratio = {}, 1.0  # alle productregels even groot: de teksten in de groep krimpen samen met de kleinste die moest krimpen
-            for ronde in (0, 1):
+            gelijk = any("gelijk" in e.tokens for e in w.delen if e.soort == "tekst")  # alle regels even groot (anders krimpt elk product zelf)
+            cap, ratio, hoogtes = {}, 1.0, []
+            for ronde in ((0, 1) if gelijk else (0,)):
                 hoogtes = []
                 for it in self.items:
                     ex = {"aantal": it.get("qty", ""), "product": it.get("name", ""), "qty": it.get("qty", ""), "name": it.get("name", "")}
-                    h, uit = y1 - y0, {}
+                    uit, extra, rat = {}, 0.0, 1.0
                     for e in w.delen:
                         if e.soort == "tekst":
-                            u, gr = self._tekst_regels(e, self._breedte_voor(e, zichtbaar, containers), ex, cap.get(id(e)))
+                            u, gr, _kr = self._tekst_regels(e, self._breedte_voor(e, zichtbaar, containers), ex, cap.get(id(e)))
                             uit[id(e)] = u
-                            h = max(h, (e.y1 - y0) + gr)
-                            if ronde == 0:
-                                for i, st, g in u:
-                                    ratio = min(ratio, g / e.regels[i]["gr"])
-                    hoogtes.append((h, uit))
-                if ronde == 0:
+                            extra = max(extra, gr)
+                            for i, st, g, ins in u:
+                                rat = min(rat, g / e.regels[i]["gr"])
+                    ratio = min(ratio, rat) if ronde == 0 else ratio
+                    hoogtes.append(((y1 - y0) * rat + extra, uit))  # kleinere letters: kleinere afstand tussen de producten
+                if gelijk and ronde == 0:
                     cap = {id(e): {i: r["gr"] * ratio for i, r in enumerate(e.regels)} for e in w.delen if e.soort == "tekst"}
             self.rep[id(w)] = hoogtes
             events.append((y0, y1, sum(h for h, _ in hoogtes) - (y1 - y0)))
@@ -736,15 +746,15 @@ class _Tekenaar:
         a, b = e.y0, e.y1
         x = e.regels[0]["x"]
         andere = [o.y1 for o in zichtbaar if o is not e and o.y0 < b - 1 and o.y1 > a + 1 and not (o in containers and o.x0 <= x <= o.x1) and (o.x0 >= x + 1 or o.x1 <= x - 1) and o.soort != "tekst"]
-        B = max(andere) if andere else b
+        B = max(andere) if andere else a
         oud, nieuw = max(b, B), max(b + groei, B)
         return (a, b, nieuw - oud)
 
     def _tekst_regels(self, e, breed, extra=None, cap=None):
         """De regels van een tekst na invullen en afbreken: [(ontwerpregel, [tekst, ...])] en hoeveel hoger (+) of lager (-) de tekst wordt."""
-        uit, groei = [], 0.0
+        uit, groei, kr = [], 0.0, 0.0
         maxr = next((int(t[4:]) for t in e.tokens if t.startswith("max=") and t[4:].isdigit()), 0)
-        krimp = "krimp" in e.tokens
+        krimp, krimpwoord = "krimp" in e.tokens, "krimpwoord" in e.tokens
         mn = next((float(t[4:]) for t in e.tokens if t.startswith("min=") and re.match(r"min=[\d.]+$", t)), 0.0)
         totaal = 0
         for i, r in enumerate(e.regels):
@@ -752,28 +762,43 @@ class _Tekenaar:
             if sl:
                 dd = dict(self.data, **extra) if extra else self.data
                 if all(not (isinstance(dd.get(k), (str, int, float)) and not isinstance(dd.get(k), bool) and str(dd.get(k)) != "") for k in sl):
-                    uit.append((i, [], r["gr"]))
+                    uit.append((i, [], r["gr"], 0.0))
                     groei -= r["stap"]
                     continue
                 tekst = self.vul(r["t"], extra)
             else:
                 tekst = r["t"]
+            if "spatie" in e.tokens:  # HOOFDLETTERS met een spatie tussen de letters
+                tekst = " ".join(tekst.upper()).replace("   ", "  ")
             gr = min(r["gr"], cap.get(i, r["gr"])) if cap else r["gr"]
-            if krimp:  # eerst kleiner letters tot alles op een regel past, daarna pas afbreken
+            hang = "hang" in e.tokens and sl
+            if hang:  # hangend: vervolgregels beginnen onder wat na het voorvoegsel ("12 x ") komt
+                p = r["t"].rfind("{" + sl[-1] + "}")
+                voor, na = self.vul(r["t"][:p], extra), self.vul(r["t"][p:], extra)
+            if krimp or krimpwoord:  # eerst kleinere letters: tot de regel past (krimp) of tot het langste woord past (krimpwoord), daarna pas afbreken
                 lim = mn or r["gr"] / 2
-                langste = max(tekst.split("\n"), key=lambda a: self._lengte(a, r, gr))
-                while gr > lim and self._lengte(langste, r, gr) > breed:
+                def nodig(g):
+                    if krimpwoord:
+                        w = max(tekst.replace("\n", " ").split(" "), key=lambda a: self._lengte(a, r, g))
+                        return (self._lengte(voor, r, g) if hang else 0.0) + self._lengte(w, r, g)
+                    return max(self._lengte(a, r, g) for a in tekst.split("\n"))
+                while gr > lim and nodig(gr) > breed:
                     gr -= 2
-                    langste = max(tekst.split("\n"), key=lambda a: self._lengte(a, r, gr))
-            stukken = []
-            for alinea in tekst.split("\n"):
-                stukken.extend(self._breek(alinea, r, breed, gr))
+            stukken, inspring = [], 0.0
+            if hang:
+                inspring = self._lengte(voor, r, gr)
+                stukken = self._breek(na, r, max(20.0, breed - inspring), gr)
+                stukken[0] = voor + stukken[0]
+            else:
+                for alinea in tekst.split("\n"):
+                    stukken.extend(self._breek(alinea, r, breed, gr))
             if maxr:
                 stukken = stukken[:max(1, maxr - totaal)] if totaal < maxr else []
             totaal += len(stukken)
-            uit.append((i, stukken, gr))
-            groei += (len(stukken) - 1) * r["stap"]
-        return uit, groei
+            uit.append((i, stukken, gr, inspring))
+            groei += (len(stukken) - 1) * r["stap"] * gr / r["gr"]
+            kr += r["stap"] * (gr / r["gr"] - 1)
+        return uit, groei, kr
 
     def _breek(self, tekst, r, breed, gr=None):
         regels, cur = [], ""
@@ -827,7 +852,12 @@ class _Tekenaar:
                     self._teken_een(e, dy, uit.get(id(e)), 0.0)
                     dy += h
                 continue
-            self._teken_een(e, self.Fs(e.y0), self.tekst_uit.get(id(e)), 1.0)
+            dy = self.Fs(e.y0)
+            if "midden" in e.tokens:  # blijft halverwege staan als wat ernaast staat hoger wordt (bijvoorbeeld door extra productregels)
+                dy += 0.5 * sum(d for a, b, d in self.events if d > 0 and a < e.y1 and b > e.y0 + 0.5)
+            elif "onder" in e.tokens:  # blijft aan de onderkant van een kader hangen
+                dy = self.F(e.y1) - e.y1
+            self._teken_een(e, dy, self.tekst_uit.get(id(e)), 1.0)
         return self.im
 
     def _teken_een(self, e, dy, uit, stretch):
@@ -892,13 +922,15 @@ class _Tekenaar:
 
     def _teken_tekst(self, e, dy, uit):
         if uit is None:  # vaste tekst: de ontwerpregels zoals getekend
-            uit = [(i, [r["t"]], r["gr"]) for i, r in enumerate(e.regels)]
+            uit = [(i, [r["t"]], r["gr"], 0.0) for i, r in enumerate(e.regels)]
         verschuiving = 0.0
-        for i, stukken, gr in uit:
+        for i, stukken, gr, inspring in uit:
             r = e.regels[i]
+            stap = r["stap"] * gr / r["gr"]  # kleinere letters, kleinere regelafstand
             for k, s in enumerate(stukken):
-                self._schrijf(s, r, r["x"], r["y"] + dy + verschuiving + k * r["stap"], gr)
-            verschuiving += (len(stukken) - 1) * r["stap"]
+                kl = OPKLIM * (r["gr"] - gr)  # krimpt de tekst, dan blijft de bovenkant van de regel staan
+                self._schrijf(s, r, r["x"] + (inspring if k and r["anker"] == "start" else 0.0), r["y"] + dy + verschuiving + k * stap - kl, gr)
+            verschuiving += (len(stukken) - 1) * stap
 
     def _schrijf(self, s, r, x, y, gr):
         if not s.strip():
@@ -928,8 +960,9 @@ class _Tekenaar:
                 im = im.resize((max(1, int(im.size[0] * s)), max(1, int(im.size[1] * s))), Image.LANCZOS)
             else:
                 im = self.qr_fn(self.data.get("qr", ""))
-                s = min(w, h)
-                im = im.resize((s, s), Image.NEAREST)
+                if im.size[0] > min(w, h):
+                    s = min(w, h)
+                    im = im.resize((s, s), Image.NEAREST)
         else:
             im = e.im
             if im is None:
@@ -940,7 +973,10 @@ class _Tekenaar:
             ach = Image.new("RGBA", im.size, (255, 255, 255, 255))
             im = Image.alpha_composite(ach, im)
         im = im.convert("L")
-        self.im.paste(im, (int(round(e.x0 + (w - im.size[0]) / 2)), int(round(e.y0 + dy + (h - im.size[1]) / 2))))
+        px, py = e.x0 + (w - im.size[0]) / 2, e.y0 + dy + (h - im.size[1]) / 2
+        if e.soort == "slot":  # logo: bovenaan en in het midden; QR: rechtsboven
+            px, py = (e.x1 - im.size[0] if e.slot == "qr" else px), e.y0 + dy
+        self.im.paste(im, (int(round(px)), int(round(py))))
 
 
 def teken(svg, data, fonts, logo=None, qr=None):

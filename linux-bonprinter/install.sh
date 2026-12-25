@@ -18,6 +18,7 @@ mkdir -p /opt/bonprinter
 /opt/bonprinter/venv/bin/pip install -r "$HIER/requirements.txt"
 install -m 755 "$HIER/bonprinter.py" /opt/bonprinter/bonprinter.py
 install -m 644 "$HIER/bonlayout.py" /opt/bonprinter/bonlayout.py
+install -m 644 "$HIER/bonstandaard.py" /opt/bonprinter/bonstandaard.py
 install -m 644 "$HIER/bonsvg.py" /opt/bonprinter/bonsvg.py
 
 if [ ! -f /etc/bonprinter.env ]; then

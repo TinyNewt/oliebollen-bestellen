@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   width="184.15mm" height="59.00mm" viewBox="0 0 696 223" version="1.1">
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" borderopacity="1.0" inkscape:document-units="px" showgrid="false"/>
+  <g inkscape:groupmode="layer" id="layer1" inkscape:label="Ontwerp">
+<g inkscape:label="als:logo" id="g31">
+<rect style="fill:none;stroke:#999999;stroke-width:1;stroke-dasharray:4,4" x="24" y="22" width="230" height="100" rx="0" ry="0" id="rect27" inkscape:label="logo vast midden"/>
+<rect style="fill:#000000;stroke:none;stroke-width:0" x="271" y="22" width="3" height="179" rx="0" ry="0" id="rect28"/>
+<text xml:space="preserve" style="font-size:105px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="139" y="213" id="text29" inkscape:label="krimp min=50 breed=230 midden"><tspan sodipodi:role="line" x="139" y="213" id="tspan30">{nr}</tspan></text>
+</g>
+<g inkscape:label="als_niet:logo" id="g36">
+<rect style="fill:none;stroke:none;stroke-width:0" x="24" y="179" width="230" height="22" rx="0" ry="0" id="rect32"/>
+<rect style="fill:#000000;stroke:none;stroke-width:0" x="271" y="22" width="3" height="157" rx="0" ry="0" id="rect33"/>
+<text xml:space="preserve" style="font-size:105px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="139" y="146" id="text34" inkscape:label="krimp min=50 breed=230 midden"><tspan sodipodi:role="line" x="139" y="146" id="tspan35">{nr}</tspan></text>
+</g>
+<g inkscape:label="als:betaald" id="g41">
+<rect style="fill:none;stroke:none;stroke-width:0" x="290" y="22" width="382" height="56" rx="0" ry="0" id="rect37"/>
+<rect style="fill:none;stroke:#000000;stroke-width:5" x="292.5" y="24.5" width="377" height="51" rx="14" ry="14" id="rect38"/>
+<text xml:space="preserve" style="font-size:40px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="481" y="64" id="text39" inkscape:label="krimp min=20 breed=352"><tspan sodipodi:role="line" x="481" y="64" id="tspan40">BETAALD</tspan></text>
+</g>
+<g inkscape:label="als_niet:betaald" id="g46">
+<rect style="fill:none;stroke:none;stroke-width:0" x="290" y="22" width="382" height="53" rx="0" ry="0" id="rect42"/>
+<rect style="fill:#000000;stroke:none;stroke-width:0" x="290" y="22" width="382" height="53" rx="14" ry="14" id="rect43"/>
+<text xml:space="preserve" style="font-size:36px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:middle;text-align:center;fill:#ffffff;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold'" x="481" y="61" id="text44" inkscape:label="krimp min=20 breed=352"><tspan sodipodi:role="line" x="481" y="61" id="tspan45">NOG AFREKENEN</tspan></text>
+</g>
+<g inkscape:label="producten" id="g50">
+<rect style="fill:none;stroke:none;stroke-width:0" x="290" y="93" width="1" height="52" rx="0" ry="0" id="rect47"/>
+<text xml:space="preserve" style="font-size:40px;font-family:'DejaVu Sans';font-weight:bold;text-anchor:start;text-align:start;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Bold';line-height:1.2" x="290" y="135" id="text48" inkscape:label="krimpwoord gelijk min=22 hang breed=382"><tspan sodipodi:role="line" x="290" y="135" id="tspan49">{aantal} x {product}</tspan></text>
+</g>
+<text xml:space="preserve" style="font-size:28px;font-family:'DejaVu Sans';font-weight:normal;text-anchor:start;text-align:start;fill:#000000;stroke:none;-inkscape-font-specification:'DejaVu Sans Regular';line-height:1.4" x="290" y="179" id="text51" inkscape:label="breed=382"><tspan sodipodi:role="line" x="290" y="179" id="tspan52">{tijd}</tspan></text>
+  </g>
+</svg>

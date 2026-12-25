@@ -1168,15 +1168,11 @@ function bonLogoUrl() { // logo voor de sticker (moet PNG, JPG of WebP zijn, een
 }
 function printOn() { return strlen(PRINT_KEY) >= 16; }
 function printerNaam($x) { return mb_substr(trim((string)preg_replace('/[^\p{L}\p{N} ._-]/u', '', (string)$x)), 0, 30); } // naam van een bonprinter: letters, cijfers, spatie . _ -
-function bonLayouts() { // de bon- en labellayouts uit templates/bon/bon-*.svg of bon-*.json: [hash, [naam => sjabloon]]. Ontbrekend of ongeldig = die printer gebruikt de ingebouwde layout.
+function bonLayouts() { // de bon- en labelontwerpen uit templates/bon/bon-*.svg: [hash, [naam => ['svg' => ...]]]. Ontbrekend of ongeldig = die printer gebruikt het ingebouwde ontwerp.
     $uit = []; $h = '';
     foreach (['kraam' => 'bon-kraam', 'sticker' => 'bon-sticker', 'label' => 'bon-label'] as $naam => $f) {
-        $svg = @file_get_contents(__DIR__ . '/templates/bon/' . $f . '.svg'); // een SVG-ontwerp (Inkscape) gaat voor op het JSON-bestand
-        if ($svg !== false && strlen($svg) < 3000000 && stripos($svg, '<svg') !== false) { $uit[$naam] = ['svg' => $svg]; $h .= $naam . md5($svg); continue; }
-        $raw = @file_get_contents(__DIR__ . '/templates/bon/' . $f . '.json');
-        $j = $raw === false ? null : json_decode($raw, true);
-        if (!is_array($j) || !isset($j['blokken']) || !is_array($j['blokken'])) continue;
-        $uit[$naam] = $j; $h .= $naam . md5($raw);
+        $svg = @file_get_contents(__DIR__ . '/templates/bon/' . $f . '.svg');
+        if ($svg !== false && strlen($svg) < 3000000 && stripos($svg, '<svg') !== false) { $uit[$naam] = ['svg' => $svg]; $h .= $naam . md5($svg); }
     }
     return [$h === '' ? 'standaard' : substr(md5($h), 0, 12), $uit];
 }

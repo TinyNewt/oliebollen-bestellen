@@ -27,5 +27,5 @@ Meegenomen worden bestellingen met een afhaaldag die **betaald** zijn, of **onbe
 
 ## Layout en meerdere printers
 
-De layout van de kraambon, de sticker en het online label komt van de bestelsite (`templates/bon/bon-*.json`, zie [bonnen-layout.md](bonnen-layout.md)). Het programma haalt een gewijzigde layout vanzelf op bij het ophalen van bestellingen of bonnen en bewaart hem in de instellingenmap (`layout.json`). Bij twee printers vult u bij Instellingen een "Naam van deze printer" in; op /kraam kiest u per apparaat welke printer de bonnen krijgt.
+De layout van de kraambon, de sticker en het online label komt van de bestelsite (`templates/bon/bon-*.svg`, zie [bonnen-svg.md](bonnen-svg.md)). Het programma haalt een gewijzigde layout vanzelf op bij het ophalen van bestellingen of bonnen en bewaart hem in de instellingenmap (`layout.json`). Bij twee printers vult u bij Instellingen een "Naam van deze printer" in; op /kraam kiest u per apparaat welke printer de bonnen krijgt.
 
