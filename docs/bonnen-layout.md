@@ -4,9 +4,9 @@ De layout van de kraambon, de sticker en het online label staat **op de bestelsi
 
 | Bestand op de site | Wat het tekent |
 |---|---|
-| `templates/site/bon-kraam.json` | de bon voor de klant aan de kraam (wachtnummer) |
-| `templates/site/bon-sticker.json` | de sticker voor op de zak of doos |
-| `templates/site/bon-label.json` | het label per overzak van een online bestelling |
+| `templates/bon/bon-kraam.json` | de bon voor de klant aan de kraam (wachtnummer) |
+| `templates/bon/bon-sticker.json` | de sticker voor op de zak of doos |
+| `templates/bon/bon-label.json` | het label per overzak van een online bestelling |
 
 Pas een bestand aan, upload het naar de site en klaar: elke bonprinter (Pi en Windows) merkt binnen een paar seconden dat er een nieuwe layout is, haalt die op, bewaart hem lokaal en gebruikt hem vanaf de volgende bon. Daarna blijft het ook zonder internet werken. Er hoeft niets op de Pi of de pc geinstalleerd te worden.
 

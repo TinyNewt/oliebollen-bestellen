@@ -1168,10 +1168,10 @@ function bonLogoUrl() { // logo voor de sticker (moet PNG, JPG of WebP zijn, een
 }
 function printOn() { return strlen(PRINT_KEY) >= 16; }
 function printerNaam($x) { return mb_substr(trim((string)preg_replace('/[^\p{L}\p{N} ._-]/u', '', (string)$x)), 0, 30); } // naam van een bonprinter: letters, cijfers, spatie . _ -
-function bonLayouts() { // de bon- en labellayouts uit templates/site/bon-*.json: [hash, [naam => sjabloon]]. Ontbrekend of ongeldig = die printer gebruikt de ingebouwde layout.
+function bonLayouts() { // de bon- en labellayouts uit templates/bon/bon-*.json: [hash, [naam => sjabloon]]. Ontbrekend of ongeldig = die printer gebruikt de ingebouwde layout.
     $uit = []; $h = '';
     foreach (['kraam' => 'bon-kraam', 'sticker' => 'bon-sticker', 'label' => 'bon-label'] as $naam => $f) {
-        $raw = @file_get_contents(__DIR__ . '/templates/site/' . $f . '.json');
+        $raw = @file_get_contents(__DIR__ . '/templates/bon/' . $f . '.json');
         $j = $raw === false ? null : json_decode($raw, true);
         if (!is_array($j) || !isset($j['blokken']) || !is_array($j['blokken'])) continue;
         $uit[$naam] = $j; $h .= $naam . md5($raw);

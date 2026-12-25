@@ -1,6 +1,6 @@
 """Layout-motor voor bonnen, stickers en etiketten: tekent een afbeelding uit een sjabloon (JSON).
 
-De sjablonen staan op de bestelsite (templates/site/bon-kraam.json, bon-sticker.json, bon-label.json). De printers halen ze op,
+De sjablonen staan op de bestelsite (templates/bon/bon-kraam.json, bon-sticker.json, bon-label.json). De printers halen ze op,
 bewaren ze lokaal en gebruiken ze zodra ze gewijzigd zijn. Zonder (geldig) sjabloon van de site gebruiken ze de ingebouwde
 standaard (STANDAARD hieronder, hetzelfde als de bestanden op de site).
 
@@ -434,7 +434,7 @@ class Sjablonen:
 
 
 # ---------------------------------------------------------------- ingebouwde standaard
-# Zelfde inhoud als templates/site/bon-kraam.json, bon-sticker.json en bon-label.json (een test controleert dat).
+# Zelfde inhoud als templates/bon/bon-kraam.json, bon-sticker.json en bon-label.json (een test controleert dat).
 STANDAARD = {
     "kraam": {
         "breedte": 696, "rand": 28, "begin": 22, "eind": 0,

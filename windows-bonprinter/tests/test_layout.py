@@ -1,4 +1,4 @@
-"""Controleert de layout-motor en de sjablonen op de bestelsite (templates/site/bon-*.json)."""
+"""Controleert de layout-motor en de sjablonen op de bestelsite (templates/bon/bon-*.json)."""
 import json
 import os
 import sys
@@ -21,7 +21,7 @@ class Layout(unittest.TestCase):
 
     def test_sjablonen_op_de_site_zijn_de_standaard(self):
         for naam, f in (("kraam", "bon-kraam"), ("sticker", "bon-sticker"), ("label", "bon-label")):
-            pad = os.path.join(ROOT, "templates", "site", f + ".json")
+            pad = os.path.join(ROOT, "templates", "bon", f + ".json")
             if not os.path.exists(pad):
                 self.skipTest("losse kopie zonder templates")
             with open(pad, encoding="utf-8") as fh:
