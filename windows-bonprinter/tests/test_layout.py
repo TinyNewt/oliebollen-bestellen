@@ -17,7 +17,7 @@ def site_svg(naam):
     pad = os.path.join(ROOT, "templates", "bon", "bon-%s.svg" % naam)
     if not os.path.exists(pad):
         return None
-    with open(pad, encoding="utf-8", newline="") as f:
+    with open(pad, encoding="utf-8") as f:  # zonder newline="": Windows maakt van \n bij het uitchecken \r\n, dat telt hier niet mee
         return f.read()
 
 
