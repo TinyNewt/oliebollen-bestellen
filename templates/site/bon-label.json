@@ -1,0 +1,224 @@
+{
+ "breedte": 696,
+ "rand": 16,
+ "begin": 14,
+ "eind": 4,
+ "blokken": [
+  {
+   "type": "afbeelding",
+   "bron": "logo",
+   "als": "logo",
+   "max_hoog": 330,
+   "uitlijning": "midden",
+   "onder": 12
+  },
+  {
+   "tekst": "{bedrijf}",
+   "als_niet": "logo",
+   "font": "serif",
+   "grootte": 64,
+   "min": 36,
+   "uitlijning": "midden",
+   "onder": 12
+  },
+  {
+   "type": "kolommen",
+   "tussen": 30,
+   "onder": 22,
+   "kolommen": [
+    {
+     "breedte": "rest",
+     "blokken": [
+      {
+       "tekst": "Bestelling",
+       "font": "serif",
+       "grootte": 54,
+       "stap_extra": -2
+      },
+      {
+       "tekst": "#{id}",
+       "font": "serif",
+       "grootte": 112,
+       "min": 60,
+       "stap_extra": 2
+      },
+      {
+       "tekst": "{dag}",
+       "font": "serif",
+       "grootte": 50,
+       "min": 30
+      },
+      {
+       "tekst": "{tijd}",
+       "font": "serif",
+       "grootte": 50,
+       "min": 30
+      },
+      {
+       "tekst": "{naam}",
+       "font": "serif",
+       "grootte": 48,
+       "min": 36,
+       "max_regels": 2
+      }
+     ]
+    },
+    {
+     "breedte": "afbeelding",
+     "blokken": [
+      {
+       "type": "afbeelding",
+       "bron": "qr",
+       "tekst": "{qr}",
+       "boven": 4,
+       "uitlijning": "rechts"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "kader",
+   "stijl": "vouw",
+   "icoon": "vergrootglas",
+   "dikte": 7,
+   "pad": 16,
+   "pad_onder": 12,
+   "onder": 22,
+   "blokken": [
+    {
+     "type": "producten",
+     "opmaak": "inline",
+     "font": "smal",
+     "grootte": 54,
+     "min": 42,
+     "stap_extra": -2,
+     "tussen": 4
+    },
+    {
+     "type": "ruimte",
+     "hoogte": 4
+    },
+    {
+     "tekst": "{zak}",
+     "als": "zakken",
+     "font": "sansvet",
+     "grootte": 38,
+     "uitlijning": "rechts",
+     "rechts": 52,
+     "stap_extra": 2,
+     "omwikkel": false
+    }
+   ]
+  },
+  {
+   "type": "vlak",
+   "als_niet": "betaald",
+   "tekst": "NOG AFREKENEN",
+   "font": "sansvet",
+   "grootte": 54,
+   "meting": "font",
+   "pad_y": 11,
+   "straal": 18,
+   "onder": 22
+  },
+  {
+   "type": "kader",
+   "stijl": "rond",
+   "als": "opmerking",
+   "dikte": 5,
+   "straal": 10,
+   "pad": 16,
+   "pad_boven": 12,
+   "pad_onder": 12,
+   "onder": 24,
+   "blokken": [
+    {
+     "tekst": "OPMERKING",
+     "font": "sansvet",
+     "grootte": 34,
+     "stap_extra": 4
+    },
+    {
+     "tekst": "{opmerking}",
+     "font": "smal",
+     "grootte": 42,
+     "stap_extra": -2,
+     "alinea": 4
+    }
+   ]
+  },
+  {
+   "type": "kader",
+   "stijl": "streep",
+   "als": "tip_aanwezig",
+   "pad": 16,
+   "pad_boven": 12,
+   "pad_onder": 16,
+   "onder": 26,
+   "blokken": [
+    {
+     "tekst": "TIP!",
+     "font": "serif",
+     "grootte": 58,
+     "stap_extra": -4
+    },
+    {
+     "tekst": "{tip}",
+     "font": "smal",
+     "grootte": 33,
+     "stap_extra": -3,
+     "onder": 8
+    },
+    {
+     "type": "banner",
+     "tekst": "{tip_banner}",
+     "font": "serif",
+     "grootte": 36
+    }
+   ]
+  },
+  {
+   "type": "kader",
+   "stijl": "dubbel",
+   "als": "groet1",
+   "dikte": 7,
+   "straal": 26,
+   "pad_x": 30,
+   "pad_boven": 18,
+   "pad_onder": 18,
+   "onder": 16,
+   "blokken": [
+    {
+     "tekst": "{groet1}",
+     "font": "sans",
+     "grootte": 74,
+     "min": 40,
+     "uitlijning": "midden",
+     "stap_extra": -6
+    },
+    {
+     "tekst": "{groet2}",
+     "font": "sansvet",
+     "grootte": 140,
+     "min": 70,
+     "uitlijning": "midden",
+     "stap_extra": -6
+    },
+    {
+     "type": "sierlijn",
+     "als": "groet3",
+     "inzet": 30
+    },
+    {
+     "tekst": "{groet3}",
+     "font": "sansvet",
+     "grootte": 26,
+     "min": 18,
+     "uitlijning": "midden",
+     "spatie": true
+    }
+   ]
+  }
+ ]
+}

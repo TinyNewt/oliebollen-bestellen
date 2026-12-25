@@ -1,0 +1,96 @@
+{
+ "breedte": 696,
+ "rand": 28,
+ "begin": 22,
+ "eind": 0,
+ "blokken": [
+  {
+   "tekst": "{bedrijf}",
+   "font": "sansvet",
+   "grootte": 40,
+   "uitlijning": "midden",
+   "stap": 50
+  },
+  {
+   "type": "lijn",
+   "boven": 8,
+   "onder": 18,
+   "dikte": 3
+  },
+  {
+   "tekst": "UW NUMMER",
+   "font": "sansvet",
+   "grootte": 36,
+   "uitlijning": "midden",
+   "stap": 52,
+   "omwikkel": false
+  },
+  {
+   "tekst": "{nr}",
+   "font": "sansvet",
+   "grootte": 270,
+   "min": 60,
+   "krimp": 10,
+   "uitlijning": "midden",
+   "bbox": true,
+   "onder": 26
+  },
+  {
+   "type": "vlak",
+   "als": "betaald",
+   "tekst": "BETAALD",
+   "vulling": "omlijnd",
+   "marge": 40,
+   "pad_y": 20,
+   "straal": 22,
+   "dikte": 6,
+   "onder": 34,
+   "font": "sansvet",
+   "grootte": 58
+  },
+  {
+   "type": "vlak",
+   "als_niet": "betaald",
+   "tekst": "NOG AFREKENEN",
+   "vulling": "zwart",
+   "marge": 40,
+   "pad_y": 20,
+   "straal": 22,
+   "onder": 34,
+   "font": "sansvet",
+   "grootte": 58
+  },
+  {
+   "type": "producten",
+   "font": "sansvet",
+   "grootte": 50,
+   "stap": 60,
+   "tussen": 6,
+   "gat": 20
+  },
+  {
+   "type": "lijn",
+   "boven": 6,
+   "onder": 16,
+   "dikte": 3
+  },
+  {
+   "tekst": "Besteld om {tijd}",
+   "font": "sans",
+   "grootte": 34,
+   "uitlijning": "midden",
+   "stap": 52
+  },
+  {
+   "tekst": "{voet}",
+   "font": "sans",
+   "grootte": 32,
+   "uitlijning": "midden",
+   "stap": 42
+  },
+  {
+   "type": "ruimte",
+   "hoogte": 24
+  }
+ ]
+}

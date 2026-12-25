@@ -139,7 +139,7 @@
     var items = []; for (var id in cart) if (cart.hasOwnProperty(id)) items.push({ id: id, qty: cart[id] });
     if (!items.length) return;
     busy = true; $('save').disabled = true;
-    api('add', { items: items, paid: paid }, function (err, r) {
+    api('add', { items: items, paid: paid, printer: myPrinter() }, function (err, r) {
       busy = false;
       if (err) { say(err); upd(); return; }
       beep(); cart = {}; paid = 0; upd();
@@ -158,14 +158,36 @@
       (rd ? '<button type="button" class="go" data-onclick="give(' + o.id + ')">Meegegeven</button><button type="button" class="sec" data-onclick="act(\'back\',' + o.id + ')">Terug</button>'
         : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec del" data-onclick="rm(' + o.id + ',' + o.nr + ')" aria-label="Verwijderen"><span class="tx">Verwijderen</span><span class="x">\u2715</span></button>') + '</div></div>';
   }
+  // Bonprinter van dit apparaat: bij een enkele printer (of geen naam) verandert er niets. Zijn er twee of meer bekend, dan staat er een klein knopje met de gekozen printer en kiest u er een. De keuze blijft op dit apparaat bewaard.
+  function myPrinter() { try { return (window.localStorage.getItem('kraam_printer') || '').slice(0, 30); } catch (e) { return ''; } }
+  function setPrinter(n) { try { if (n) window.localStorage.setItem('kraam_printer', n); else window.localStorage.removeItem('kraam_printer'); } catch (e) {} closeModal(); if (D) drawPrint(); }
+  function printers() { return (D && D.printers) || []; }
+  function printState() { // {ok, err, name}: hoe staat het met de printer van dit apparaat
+    var n = myPrinter(), l = printers(), i;
+    if (n) { for (i = 0; i < l.length; i++) if (l[i].name === n) return { ok: !!l[i].ok, err: l[i].err || '', name: n }; return { ok: false, err: '', name: n }; }
+    return { ok: !!D.print_ok, err: D.print_err || '', name: '' };
+  }
   function drawPrint() { // status van de bonnenprinter: een knopje in de balk bovenin, tikken geeft uitleg
     var e = $('pw'); if (!e) return;
-    var t = D.print && !D.print_ok ? 'Bonnenprinter niet verbonden' : D.print && D.print_err ? 'Bonnenprinter meldt een fout' : '';
+    var st = D.print ? printState() : { ok: true, err: '', name: '' }, multi = D.print && printers().length > 1, t = '', who = st.name ? ' "' + st.name + '"' : '';
+    if (D.print && !st.ok) t = 'Bonnenprinter' + who + ' niet verbonden'; else if (D.print && st.err) t = 'Bonnenprinter' + who + ' meldt een fout';
+    else if (multi) t = 'Printer: ' + (st.name || 'automatisch');
+    e.className = 'pwb' + (t && D.print && (!st.ok || st.err) ? '' : ' calm');
     e.hidden = !t; e.innerHTML = esc(t);
   }
   function printInfo() {
-    modal('<h3>Bonnenprinter</h3><p>' + (!D.print_ok ? 'De bonnenprinter is niet verbonden. Controleer of de Raspberry Pi aan staat en internet heeft. Bestellingen invoeren kan gewoon, de bonnen komen later.' : 'De printer meldt: ' + esc(D.print_err)) + '</p><button type="button" class="mb" data-onclick="closeModal()">OK</button>');
+    var st = printState(), l = printers(), n = myPrinter(), h, i;
+    if (l.length > 1) {
+      h = '<h3>Bonnenprinter van dit apparaat</h3><p class="muted">Bonnen van bestellingen die u hier invoert komen op deze printer.</p>' +
+        '<button type="button" class="mb' + (n ? '' : ' pri') + '" data-onclick="setPrinter(\'\')">Automatisch (de eerste die vrij is)</button>';
+      for (i = 0; i < l.length; i++) h += '<button type="button" class="mb' + (n === l[i].name ? ' pri' : '') + '" data-onclick="setPrinter(' + i + ')">' + esc(l[i].name) + (l[i].ok ? '' : ' (niet verbonden)') + '</button>';
+      if (!st.ok || st.err) h += '<p>' + (!st.ok ? 'Deze printer is niet verbonden. Controleer of hij aan staat en internet heeft. Bestellingen invoeren kan gewoon, de bonnen komen later.' : 'De printer meldt: ' + esc(st.err)) + '</p>';
+      modal(h + '<button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>');
+      return;
+    }
+    modal('<h3>Bonnenprinter</h3><p>' + (!st.ok ? 'De bonnenprinter is niet verbonden. Controleer of de Raspberry Pi aan staat en internet heeft. Bestellingen invoeren kan gewoon, de bonnen komen later.' : 'De printer meldt: ' + esc(st.err)) + '</p><button type="button" class="mb" data-onclick="closeModal()">OK</button>');
   }
+  function pickPrinter(i) { var l = printers(); setPrinter(i === '' || !l[i] ? '' : l[i].name); }
   function recentHtml() {
     return D.recent.length ? D.recent.map(function (o) {
       return '<div class="rc"><span><span class="rn">K' + o.nr + '</span>' + itemsTxt(o.items) + ' <span class="muted">' + (o.st === 'removed' ? '(verwijderd)' : '(meegegeven ' + hm(o.done_at) + ')') + '</span></span><button type="button" class="sec" data-onclick="restore(' + o.id + ')">Terugzetten</button></div>';
@@ -265,7 +287,7 @@
   function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
+  var F = { askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;

@@ -1,0 +1,97 @@
+{
+ "breedte": 696,
+ "rand": 24,
+ "begin": 0,
+ "eind": 0,
+ "blokken": [
+  {
+   "type": "kolommen",
+   "tussen": 36,
+   "boven": 22,
+   "onder": 8,
+   "min_hoogte": 170,
+   "scheiding": {
+    "dikte": 3,
+    "boven": 22,
+    "onder": 22
+   },
+   "kolommen": [
+    {
+     "breedte": 230,
+     "uitlijning_vert": "midden",
+     "blokken": [
+      {
+       "type": "afbeelding",
+       "bron": "logo",
+       "max_breed": 230,
+       "max_hoog": 100,
+       "opschalen": false,
+       "uitlijning": "midden",
+       "onder": 14,
+       "als": "logo"
+      },
+      {
+       "tekst": "{nr}",
+       "font": "sansvet",
+       "grootte": 200,
+       "min": 50,
+       "krimp": 8,
+       "bbox": true,
+       "uitlijning": "links"
+      }
+     ]
+    },
+    {
+     "breedte": "rest",
+     "blokken": [
+      {
+       "type": "vlak",
+       "als": "betaald",
+       "tekst": "BETAALD",
+       "vulling": "omlijnd",
+       "pad_y": 13,
+       "straal": 14,
+       "dikte": 5,
+       "onder": 20,
+       "font": "sansvet",
+       "grootte": 40,
+       "min": 20,
+       "binnen": 30
+      },
+      {
+       "type": "vlak",
+       "als_niet": "betaald",
+       "tekst": "NOG AFREKENEN",
+       "vulling": "zwart",
+       "pad_y": 13,
+       "straal": 14,
+       "onder": 20,
+       "font": "sansvet",
+       "grootte": 40,
+       "min": 20,
+       "binnen": 30
+      },
+      {
+       "type": "producten",
+       "font": "sansvet",
+       "grootte": 40,
+       "min": 22,
+       "gelijk": true,
+       "stap_grootte": 8,
+       "tussen": 4,
+       "gat": 14
+      },
+      {
+       "tekst": "{tijd}",
+       "font": "sans",
+       "grootte": 28,
+       "boven": 4,
+       "stap": 40,
+       "omwikkel": false
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

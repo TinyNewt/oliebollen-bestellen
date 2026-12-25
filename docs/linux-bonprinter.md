@@ -35,3 +35,8 @@ De sleutel geeft alleen toegang tot de wachtrij met nummers, producten en betaal
 ## Gegevens
 
 Tabel `walkin_print` (alleen een teller per bestelling: hoe vaak een bon is gevraagd en hoe vaak de printer dat heeft afgehandeld). Oude regels worden samen met de kraambestellingen na 30 dagen opgeruimd.
+
+## Layout en meerdere printers
+
+De layout van de bon en de sticker komt van de bestelsite (`templates/site/bon-kraam.json` en `bon-sticker.json`, zie [bonnen-layout.md](bonnen-layout.md)): de Pi haalt een gewijzigde layout zelf op en bewaart hem in `/var/lib/bonprinter/layout.json`. Zonder geldige layout van de site gebruikt hij de ingebouwde. Bij twee printers geeft u elke printer een naam met `BON_NAME` in `/etc/bonprinter.env`; op /kraam kiest u per apparaat welke printer de bonnen krijgt.
+

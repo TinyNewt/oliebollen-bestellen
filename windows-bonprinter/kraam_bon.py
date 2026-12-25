@@ -10,163 +10,34 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from PIL import Image, ImageDraw
-
+import bonlayout
 import label_api
 import label_config
 import label_core
 import label_send
-from label_render import BREEDTE, breedte, lettertype, omwikkel
+from label_render import lettertype, sjablonen
 
 STANDAARD_VOET = "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon."
 MAX_LEEFTIJD = 900  # een bon die ouder is dan 15 minuten (printer was uit) wordt overgeslagen
 INDELINGEN = (("beide", "Bon en sticker"), ("bon", "Alleen bon"), ("sticker", "Alleen sticker"))
 
 
-def teken_bon(job, merk, voet):
-    """Geeft een PIL-afbeelding van 696 stippen breed terug. Geen bedragen: alleen nummer, producten en betaalstatus."""
-    rand = 28
-    b = BREEDTE
-    im = Image.new("L", (b, 1800), 255)
-    d = ImageDraw.Draw(im)
-    y = 22
-
-    def midden(tekst, f, y, vul=0):
-        d.text(((b - breedte(d, tekst, f)) / 2, y), tekst, font=f, fill=vul)
-
-    f_merk = lettertype("sansvet", 40)
-    for r in omwikkel(d, merk, f_merk, b - 2 * rand):
-        midden(r, f_merk, y)
-        y += 50
-    y += 8
-    d.line([(rand, y), (b - rand, y)], fill=0, width=3)
-    y += 18
-
-    midden("UW NUMMER", lettertype("sansvet", 36), y)
-    y += 52
-    gr = 270
-    f_nr = lettertype("sansvet", gr)
-    box = d.textbbox((0, 0), job["nr"], font=f_nr)
-    while box[2] - box[0] > b - 2 * rand and gr > 60:  # lange nummers (K100 en hoger) kleiner maken zodat ze passen
-        gr -= 10
-        f_nr = lettertype("sansvet", gr)
-        box = d.textbbox((0, 0), job["nr"], font=f_nr)
-    midden(job["nr"], f_nr, y - box[1])
-    y += (box[3] - box[1]) + 26
-
-    # betaalstatus: zwart vlak als er nog afgerekend moet worden (valt op), omlijnd als het al betaald is
-    betaald = bool(job.get("paid"))
-    tekst = "BETAALD" if betaald else "NOG AFREKENEN"
-    f_st = lettertype("sansvet", 58)
-    tb = d.textbbox((0, 0), tekst, font=f_st)
-    h = (tb[3] - tb[1]) + 40
-    x0, x1 = rand + 40, b - rand - 40
-    if betaald:
-        d.rounded_rectangle([x0, y, x1, y + h], radius=22, outline=0, width=6, fill=255)
-        kleur = 0
-    else:
-        d.rounded_rectangle([x0, y, x1, y + h], radius=22, fill=0)
-        kleur = 255
-    d.text(((b - (tb[2] - tb[0])) / 2 - tb[0], y + 20 - tb[1]), tekst, font=f_st, fill=kleur)
-    y += h + 34
-
-    f_it = lettertype("sansvet", 50)
-    f_aant = lettertype("sansvet", 50)
-    for it in job["items"]:
-        aant = "%d x" % it["qty"]
-        wa = breedte(d, aant, f_aant) + 20
-        regels = omwikkel(d, it["name"], f_it, b - 2 * rand - wa)
-        d.text((rand, y), aant, font=f_aant, fill=0)
-        for r in regels:
-            d.text((rand + wa, y), r, font=f_it, fill=0)
-            y += 60
-        y += 6
-    y += 6
-    d.line([(rand, y), (b - rand, y)], fill=0, width=3)
-    y += 16
-
-    t = datetime.fromtimestamp(job["created"] + job.get("tzoff", 0), timezone.utc)  # de tijd komt van de server, de klok van de Pi doet er niet toe
-    f_k = lettertype("sans", 34)
-    midden("Besteld om " + t.strftime("%H:%M"), f_k, y)
-    y += 52
-    f_v = lettertype("sans", 32)
-    for r in omwikkel(d, voet, f_v, b - 2 * rand):
-        midden(r, f_v, y)
-        y += 42
-    y += 24
-    return im.crop((0, 0, b, y))
+def bon_data(job, merk, voet):
+    """De waarden voor de plaatshouders in de sjablonen bon-kraam en bon-sticker."""
+    t = datetime.fromtimestamp(job["created"] + job.get("tzoff", 0), timezone.utc)  # de tijd komt van de server, de klok van de pc doet er niet toe
+    return {"nr": job["nr"], "bedrijf": merk, "voet": voet, "tijd": t.strftime("%H:%M"), "betaald": bool(job.get("paid")), "items": job["items"]}
 
 
-def teken_sticker(job, logo=None):
-    """Compacte sticker om op de zak of doos te plakken: groot nummer links, betaalstatus en producten rechts."""
-    b, rand = BREEDTE, 24
-    zone = 230  # breedte van het nummer-vak links
-    im = Image.new("L", (b, 1200), 255)
-    d = ImageDraw.Draw(im)
-    gr = 200
-    f_nr = lettertype("sansvet", gr)
-    box = d.textbbox((0, 0), job["nr"], font=f_nr)
-    while box[2] - box[0] > zone and gr > 50:
-        gr -= 8
-        f_nr = lettertype("sansvet", gr)
-        box = d.textbbox((0, 0), job["nr"], font=f_nr)
-    nr_h = box[3] - box[1]
-    lg = None
-    if logo is not None:  # logo boven het nummer, past in het vak links
-        lh = 100
-        lg = logo.copy()
-        lg.thumbnail((zone, lh), Image.LANCZOS)
-        lg = lg.convert("1", dither=Image.NONE) if lg.mode != "1" else lg
+def teken_bon(job, merk, voet, sj=None):
+    """Geeft een PIL-afbeelding van 696 stippen breed terug. Geen bedragen: alleen nummer, producten en betaalstatus. De layout staat in sjabloon bon-kraam."""
+    return bonlayout.teken((sj or sjablonen()).kies("kraam"), bon_data(job, merk, voet), lettertype)
 
-    x0 = rand + zone + 36  # rechterkant begint na het nummer en een streep
-    breed_r = b - rand - x0
-    y = 22
-    betaald = bool(job.get("paid"))
-    tekst = "BETAALD" if betaald else "NOG AFREKENEN"
-    gs = 40
-    f_st = lettertype("sansvet", gs)
-    tb = d.textbbox((0, 0), tekst, font=f_st)
-    while tb[2] - tb[0] > breed_r - 30 and gs > 20:  # tekst moet in het vlak passen
-        gs -= 2
-        f_st = lettertype("sansvet", gs)
-        tb = d.textbbox((0, 0), tekst, font=f_st)
-    h = (tb[3] - tb[1]) + 26
-    if betaald:
-        d.rounded_rectangle([x0, y, x0 + breed_r, y + h], radius=14, outline=0, width=5, fill=255)
-        kleur = 0
-    else:
-        d.rounded_rectangle([x0, y, x0 + breed_r, y + h], radius=14, fill=0)
-        kleur = 255
-    d.text((x0 + (breed_r - (tb[2] - tb[0])) / 2 - tb[0], y + 13 - tb[1]), tekst, font=f_st, fill=kleur)
-    y += h + 20
-    gi = 40
-    f_it = lettertype("sansvet", gi)
-    langste = max([breedte(d, "%d x " % it["qty"], f_it) + max(breedte(d, w, f_it) for w in it["name"].split() or [" "]) for it in job["items"]] or [0])
-    while langste > breed_r and gi > 22:  # het langste woord moet op een regel passen
-        gi -= 2
-        f_it = lettertype("sansvet", gi)
-        langste = max([breedte(d, "%d x " % it["qty"], f_it) + max(breedte(d, w, f_it) for w in it["name"].split() or [" "]) for it in job["items"]] or [0])
-    for it in job["items"]:
-        aant = "%d x" % it["qty"]
-        wa = breedte(d, aant, f_it) + 14
-        regels = omwikkel(d, it["name"], f_it, breed_r - wa)
-        d.text((x0, y), aant, font=f_it, fill=0)
-        for r in regels:
-            d.text((x0 + wa, y), r, font=f_it, fill=0)
-            y += gi + 8
-        y += 4
-    t = datetime.fromtimestamp(job["created"] + job.get("tzoff", 0), timezone.utc)
-    f_k = lettertype("sans", 28)
-    d.text((x0, y + 4), t.strftime("%H:%M"), font=f_k, fill=0)
-    y += 44
-    lg_h = (lg.size[1] + 14) if lg is not None else 0
-    hoogte = max(y, nr_h + 60 + lg_h, 190 + lg_h) + 8
-    nr_y = lg_h + (hoogte - lg_h - nr_h) / 2
-    d.text((rand - box[0], nr_y - box[1]), job["nr"], font=f_nr, fill=0)
-    if lg is not None:
-        im.paste(lg.convert("L"), (rand + (zone - lg.size[0]) // 2, 22))
-    d.line([(rand + zone + 18, 22), (rand + zone + 18, hoogte - 22)], fill=0, width=3)
-    return im.crop((0, 0, b, hoogte))
+
+def teken_sticker(job, logo=None, sj=None):
+    """Compacte sticker om op de zak of doos te plakken: groot nummer links, betaalstatus en producten rechts. De layout staat in sjabloon bon-sticker."""
+    d = bon_data(job, "", "")
+    d["logo"] = logo is not None
+    return bonlayout.teken((sj or sjablonen()).kies("sticker"), d, lettertype, logo)
 
 
 def maak_afdrukken(job, merk, voet, indeling, kopieen=1, logo=None):
@@ -210,7 +81,11 @@ class Geprint:
 
 def ronde(cfg, geprint, laatste_fout, melding=None):
     """Een keer ophalen en printen. Geeft (laatste printfout, aantal geprint) terug. Een lege fout betekent dat alles goed ging."""
-    data = label_api.haal(cfg["url"], cfg["sleutel"], pad="bon/next", **({"err": laatste_fout} if laatste_fout else {}))
+    sj = sjablonen()
+    q = {"printer": cfg.get("bon_naam", "")}
+    if laatste_fout or sj.fout:
+        q["err"] = laatste_fout or sj.fout
+    data = label_api.haal(cfg["url"], cfg["sleutel"], pad="bon/next", **q)
     fout, aantal = "", 0
     for job in data.get("jobs", []):
         job["tzoff"] = data.get("tzoff", 0)

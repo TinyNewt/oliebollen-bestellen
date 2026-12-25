@@ -555,6 +555,10 @@ class Venster:
         kop = ttk.Spinbox(kb, from_=1, to=5, width=3)
         kop.set(self.cfg.get("kraam_kopieen", 1))
         kop.pack(side="left")
+        ttk.Label(kb, text="  Naam van deze printer:").pack(side="left")
+        bnaam = ttk.Entry(kb, width=12)
+        bnaam.insert(0, self.cfg.get("bon_naam", ""))
+        bnaam.pack(side="left")
 
         def nieuw_cfg():
             sleutel_ind = next((k for k, t in kraam_bon.INDELINGEN if t == ind.get()), "beide")
@@ -563,7 +567,7 @@ class Venster:
             except ValueError:
                 n = 1
             c = dict(self.cfg)
-            c.update({"url": velden["url"].get().strip(), "sleutel": velden["sleutel"].get().strip(), "printer": pr.get().strip(), "kraam_indeling": sleutel_ind, "kraam_kopieen": n})
+            c.update({"url": velden["url"].get().strip(), "sleutel": velden["sleutel"].get().strip(), "printer": pr.get().strip(), "kraam_indeling": sleutel_ind, "kraam_kopieen": n, "bon_naam": bnaam.get().strip()[:30]})
             return c
 
         def test_verbinding():

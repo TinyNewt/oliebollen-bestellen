@@ -13,6 +13,9 @@ import urllib.request
 from PIL import Image, ImageOps
 
 
+LH_HOOK = None  # krijgt (basis, sleutel, antwoord) als de site een layout-hash meestuurt: label_core haalt dan zo nodig de nieuwe layout op
+
+
 class ApiFout(Exception):
     """Een melding die zo aan de gebruiker getoond kan worden."""
 
@@ -36,7 +39,7 @@ def aanroep(basis, sleutel, pad, query=None, data=None):
     req = urllib.request.Request(url, data=body, headers=kop)
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
-            return json.loads(r.read().decode("utf-8"))
+            antwoord = json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code == 403:
             raise ApiFout("De site weigert de sleutel. Controleer of de sleutel gelijk is aan PRINT_KEY in config.php.")
@@ -45,6 +48,12 @@ def aanroep(basis, sleutel, pad, query=None, data=None):
         raise ApiFout("De site antwoordt met een fout (%s)." % e.code)
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ApiFout("Geen verbinding met de bestelsite: %s" % (getattr(e, "reason", None) or e))
+    if LH_HOOK and isinstance(antwoord, dict) and antwoord.get("lh"):
+        try:
+            LH_HOOK(basis, sleutel, antwoord)
+        except Exception:  # een layout die niet op te halen is mag het printen nooit blokkeren
+            pass
+    return antwoord
 
 
 def haal(basis, sleutel, pad="labels", **query):

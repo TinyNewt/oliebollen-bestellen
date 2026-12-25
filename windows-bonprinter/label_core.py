@@ -1,6 +1,7 @@
 """Verbindt ophalen, tekenen en printen. De volgorde is steeds die van afhalen: tijdblok, daarna bestelnummer, daarna zaknummer."""
 import os
 
+import bonlayout
 import label_api
 import label_config
 import label_render
@@ -78,3 +79,27 @@ def bewaar_png(ims, lijst, map_naam):
 
 def print_lijst(printer, ims, voortgang=None):
     label_send.stuur(printer, ims, voortgang)
+
+
+def sjabloon_test(naam, sj):
+    """Tekent een voorbeeld met een nieuw sjabloon: een fout erin merken we nu, niet pas bij de eerste klant."""
+    import kraam_bon
+    kies = bonlayout.Sjablonen("", {naam: sj})
+    if naam == "label":
+        label_render.teken_label(label_render.voorbeeld_order(), label_render.voorbeeld_label(), "Voorbeeld", None, sj=kies)
+    elif naam == "kraam":
+        kraam_bon.teken_bon(kraam_bon.voorbeeld(), "Voorbeeld", "voet", kies)
+    elif naam == "sticker":
+        kraam_bon.teken_sticker(kraam_bon.voorbeeld(), None, kies)
+
+
+def ververs_sjablonen(basis, sleutel, antwoord):
+    """Heeft de bestelsite een andere layout dan wij gebruiken, dan halen we die op en gebruiken die vanaf nu (ook na een herstart)."""
+    sj = label_render.sjablonen()
+    if not sj.nodig(antwoord.get("lh")):
+        return
+    lay = label_api.aanroep(basis, sleutel, "bon/layout")
+    sj.zet(lay.get("hash"), lay.get("sjablonen"), sjabloon_test)
+
+
+label_api.LH_HOOK = ververs_sjablonen

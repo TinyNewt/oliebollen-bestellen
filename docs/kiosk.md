@@ -165,3 +165,8 @@ Een tablet kan niet inloggen en de sessie van `/admin`, `/prep` en `/kraam` duur
 ## Voor oude browsers
 
 De pagina is geschreven voor oudere Android-browsers: eenvoudig JavaScript (ES5, zonder moderne functies), geen CSS-grid of variabelen, en de tijd komt van de server in plaats van de klok van de tablet (die loopt op oude tablets vaak fout). Nieuwe browsers werken natuurlijk ook.
+
+## Bonprinter kiezen op /kraam
+
+Heeft u twee bonprinters (elk met een eigen naam, zie [bonnen-layout.md](bonnen-layout.md)), dan toont /kraam bovenin een klein knopje "Printer: ..." zodra beide bekend zijn. Tik erop om voor dit apparaat een printer of Automatisch te kiezen. Bonnen van bestellingen die op dit apparaat worden ingevoerd gaan naar die printer. Is de gekozen printer niet verbonden, dan wordt het knopje rood en blijven de bonnen wachten tot hij weer aan staat. Met een enkele printer ziet u niets extra's.
+

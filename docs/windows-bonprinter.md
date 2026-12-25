@@ -24,3 +24,8 @@ Het logo op het label komt van `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png`/`log
 Het antwoord bevat de lijst met dagen (met aantal bestellingen en labels) en de bestellingen van de gekozen dag, **op volgorde van afhalen**: tijdblok, dan bestelnummer. Per bestelling staan de overzakken (`labels`) met de producten, het zaknummer (`n` van `of`) en de QR-tekst. Dezelfde QR als in de CSV-export (`?o=<token>&b=1&z=<zak>&n=<aantal>`).
 
 Meegenomen worden bestellingen met een afhaaldag die **betaald** zijn, of **onbetaald maar bij afhalen te betalen** (die krijgen op het label NOG AFREKENEN), en die nog niet zijn meegegeven. De indeling in overzakken is dezelfde als in de CSV-export (`packOrder` in `private/js/admin.js`; `packOrderBags` in `api.php` doet hetzelfde, getest op 400 willekeurige bestellingen zonder verschil).
+
+## Layout en meerdere printers
+
+De layout van de kraambon, de sticker en het online label komt van de bestelsite (`templates/site/bon-*.json`, zie [bonnen-layout.md](bonnen-layout.md)). Het programma haalt een gewijzigde layout vanzelf op bij het ophalen van bestellingen of bonnen en bewaart hem in de instellingenmap (`layout.json`). Bij twee printers vult u bij Instellingen een "Naam van deze printer" in; op /kraam kiest u per apparaat welke printer de bonnen krijgt.
+
