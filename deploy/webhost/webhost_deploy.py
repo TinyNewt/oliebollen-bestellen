@@ -468,7 +468,7 @@ def onbekende_bestanden(doel, bestanden, map_="", diepte=0):
             continue
         if diepte < 6 and doel.lijst(pad):
             uit.extend(onbekende_bestanden(doel, bestanden, pad, diepte + 1))
-        elif not verboden(pad) and pad not in VEROUDERD:
+        elif not verboden(pad) and pad not in VEROUDERD and not any(v.startswith(pad + "/") for v in VEROUDERD):  # laatste: lege map waar alleen verouderde bestanden in stonden
             uit.append(pad)
     return uit
 
