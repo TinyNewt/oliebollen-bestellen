@@ -667,12 +667,16 @@ const LK={};
 /* ---------- link maken in stappen (wizard) ---------- */
 const WZ_N=9;
 let WZ=null; // {step,d,res,busy,asking}
-const wzNew=()=>({kind:'choose',days:null,slots:null,day:'',slot:'',own:'',from:'',to:'',name:'',dtype:'',dval:'',cash:'pickup',limits:true,closing:true,msg:'',send:'copy',email:''});
+const wzToday=()=>new Date().toLocaleDateString('sv-SE');
+const wzStdDays=()=>(cfg.dates||[]).filter(x=>x>=wzToday()); // gewone afhaaldagen die nog niet voorbij zijn
+const wzCanChoose=()=>wzStdDays().length>0; // kan de klant nog zelf een dag uit de gewone afhaaldagen kiezen?
+const wzExtra=d=>d.kind!=='choose'&&!!d.day&&!(cfg.dates||[]).includes(d.day); // dag buiten de gewone afhaaldagen
+const wzNew=()=>({kind:wzCanChoose()?'choose':'fix',days:null,slots:null,day:'',slot:'',own:'',from:'',to:'',name:'',dtype:'',dval:'',cash:'pickup',limits:true,limitsFor:null,closing:true,msg:'',send:'copy',email:''});
 const wzT=v=>{const t=normT(String(v||''));return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:''};
 const wzDay=d=>day(d)+' '+String(d).slice(0,4);
 const wzVal=d=>{const v=parseFloat(String(d.dval).replace(',','.'))||0;return d.dtype==='pct'?Math.min(100,Math.round(v)):Math.round(v*100)};
 const wzIn=(id,label,attrs,w)=>`<label data-style="display:block;margin:8px 0">${label}<br><input id="${id}" ${attrs||''} data-style="width:${w||'100%'};box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #888;border-radius:8px"></label>`;
-const wzRadio=(name,val,checked,label,sub,on)=>`<label data-style="display:block;border:1px solid #ccc;border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer"><input type="radio" name="${name}" value="${esc(val)}" ${checked?'checked':''} ${on?`data-onchange="${on}"`:''}> <b>${label}</b>${sub?`<br><small data-style="color:#555">${sub}</small>`:''}</label>`;
+const wzRadio=(name,val,checked,label,sub,on,dis)=>`<label data-style="display:block;border:1px solid #ccc;border-radius:10px;padding:10px 12px;margin:8px 0;cursor:${dis?'default':'pointer'}${dis?';opacity:.55;background:#f4f4f4':''}"><input type="radio" name="${name}" value="${esc(val)}" ${checked?'checked':''} ${dis?'disabled':''} ${on?`data-onchange="${on}"`:''}> <b>${label}</b>${sub?`<br><small data-style="color:#555">${sub}</small>`:''}</label>`;
 const wzCheck=(cls,val,checked,label)=>`<label data-style="display:block;margin:8px 0"><input type="checkbox" class="${cls}" value="${esc(val)}" ${checked?'checked':''}> ${label}</label>`;
 const wzPick=n=>{const c=document.querySelector('input[name='+n+']:checked');return c?c.value:''};
 const wzPrevDay=d=>{const t=new Date(d+'T12:00');t.setDate(t.getDate()-1);return t.toLocaleDateString('sv-SE')};
@@ -706,13 +710,13 @@ function wzSummary(d){
 }
 const WZS=[
  {t:'Wat voor link wilt u maken?',
-  h:d=>wzRadio('wzk','choose',d.kind==='choose','De klant kiest zelf een dag en tijdblok','Uit de gewone afhaaldagen en tijdblokken')
+  h:d=>wzRadio('wzk','choose',d.kind==='choose'&&wzCanChoose(),'De klant kiest zelf een dag en tijdblok',wzCanChoose()?'Uit de gewone afhaaldagen en tijdblokken':'<b>Niet mogelijk:</b> alle gewone afhaaldagen uit de instellingen zijn voorbij. Kies hieronder een vaste dag.','',!wzCanChoose())
       +wzRadio('wzk','fix',d.kind==='fix','Een vaste dag en tijd','U bepaalt de dag en de tijd, de klant kan niets kiezen')
       +wzRadio('wzk','range',d.kind==='range','Een vaste dag, de klant kiest zelf de tijd','U bepaalt de dag en tussen welke twee tijden de klant een tijd invult. Handig voor een dag buiten de gewone afhaaldagen.'),
-  r:d=>{d.kind=wzPick('wzk')||d.kind;return ''}},
+  r:d=>{d.kind=wzPick('wzk')||d.kind;if(d.kind==='choose'&&!wzCanChoose())d.kind='fix';return ''}},
  {t:d=>d.kind==='choose'?'Op welke dagen mag de klant kiezen?':'Voor welke dag is de link?',
   h:d=>d.kind==='choose'
-      ?((cfg.dates||[]).length?(cfg.dates||[]).map(x=>wzCheck('wzd',x,!d.days||d.days.includes(x),esc(wzDay(x)))).join('')+'<small>Dit zijn de afhaaldagen uit de instellingen.</small>':'<p>Er zijn nog geen afhaaldagen ingesteld.</p>')
+      ?(wzCanChoose()?wzStdDays().map(x=>wzCheck('wzd',x,!d.days||d.days.includes(x),esc(wzDay(x)))).join('')+'<small>Dit zijn de afhaaldagen uit de instellingen die nog niet voorbij zijn.</small>':'<p>Er zijn nog geen afhaaldagen ingesteld.</p>')
       :wzIn('wzday','Dag (dag-maand-jaar)','placeholder="dd-mm-jjjj" inputmode="numeric" value="'+esc(nlD(d.day))+'"','170px')+(d.kind==='range'?'<small>Een dag buiten de gewone afhaaldagen.</small>':''),
   r:d=>{
     if(d.kind==='choose'){d.days=[...document.querySelectorAll('.wzd:checked')].map(x=>x.value);return d.days.length?'':'Kies minstens één dag.'}
@@ -755,18 +759,19 @@ const WZS=[
   r:d=>{d.cash=wzPick('wzc')||d.cash;return ''}},
  {t:'Welke regels gelden voor de link?',
   h:d=>{
+    if(d.limitsFor!==wzExtra(d))d.limits=!wzExtra(d); // dag buiten de gewone afhaaldagen: standaard uit (extra producten mogelijk), tenzij u het zelf al hebt gekozen
     const lim=d.kind==='choose'
       ?'Aan: een tijdblok dat vol zit kan de klant niet meer kiezen (het staat dan als "volgeboekt"). Producten waarvan het maximum per tijdblok is bereikt zijn niet meer te bestellen, en de klant kan niet meer bestellen dan er voorraad is.<br>Uit: de klant kan elk tijdblok kiezen en altijd bestellen. U kunt dan meer bestellingen krijgen dan u aankunt.'
       :wzBlock(d)
         ?'Aan: is dit tijdblok vol, of zijn de productlimieten van dit blok bereikt, dan kan de klant niet bestellen en krijgt een melding. De klant kan ook niet meer bestellen dan er voorraad is.<br>Uit: de klant kan altijd bestellen.'
-        :'Op deze dag gelden geen tijdblokken (u kiest een eigen tijd, of een dag buiten de gewone afhaaldagen), dus er kan ook geen blok vol zijn.<br>Aan: alleen de voorraad wordt bewaakt, de klant kan niet meer bestellen dan er is.<br>Uit: ook dat wordt niet gecontroleerd, de klant kan altijd bestellen.';
+        :(wzExtra(d)?'<b>Staat standaard uit</b>, omdat u voor een dag buiten de gewone afhaaldagen ook extra producten kunt maken. Zet het aan als u de voorraad toch wilt bewaken.<br>':'')+'Op deze dag gelden geen tijdblokken (u kiest een eigen tijd, of een dag buiten de gewone afhaaldagen), dus er kan ook geen blok vol zijn.<br>Aan: alleen de voorraad wordt bewaakt, de klant kan niet meer bestellen dan er is.<br>Uit: ook dat wordt niet gecontroleerd, de klant kan altijd bestellen.';
     const clo=(wzBlock(d)
       ?'Aan: de klant kan bestellen tot de sluitingstijd uit de instellingen, dat is '+wzClosingTxt(d)+'. Daarna werkt de link niet meer en staat hij in het beheer als "Verlopen".'
       :'Voor een dag buiten de gewone afhaaldagen (of bij een eigen tijd) geldt niet de sluitingstijd uit de instellingen, maar het einde van de dag ervoor.<br>Aan: de link werkt tot '+wzClosingTxt(d)+'. Daarna staat hij in het beheer als "Verlopen".')
       +'<br>Uit: de link blijft altijd bruikbaar, ook als het bestellen al gesloten is of de afhaaldag voorbij is. Dan kan een klant nog bestellen terwijl u al niet meer kunt leveren.';
     return wzCheck('wzl','limits',d.limits,'<b>Limieten laten gelden</b><br><small data-style="color:#555">'+lim+'</small>')
       +wzCheck('wzl','closing',d.closing,'<b>Sluitingstijd laten gelden</b><br><small data-style="color:#555">'+clo+'</small>')},
-  r:d=>{d.limits=!!document.querySelector('.wzl[value=limits]:checked');d.closing=!!document.querySelector('.wzl[value=closing]:checked');
+  r:d=>{d.limits=!!document.querySelector('.wzl[value=limits]:checked');d.limitsFor=wzExtra(d);d.closing=!!document.querySelector('.wzl[value=closing]:checked');
     if(d.closing){const m=wzClosing(d);if(m[0]&&m[0]+' '+m[1]<new Date().toLocaleString('sv-SE').slice(0,16))return 'Dat sluitingsmoment ('+wzDay(m[0])+' om '+m[1]+') is al voorbij: de link zou meteen gesloten zijn. Zet "Sluitingstijd laten gelden" uit, of ga terug en kies een andere dag.'}
     return ''}},
  {t:'Een persoonlijk bericht erbij?',
