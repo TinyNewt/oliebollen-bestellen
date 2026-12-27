@@ -848,7 +848,7 @@ async function ksSettings(){ // timing en slides uit het beheer laden
   $('ksrows').innerHTML=r.slides.map(x=>{
     const te=x.kind!=='melding';
     const extra=x.kind==='online'?'Pas zichtbaar vanaf <input class="ksx" type="number" min="1" max="50" value="'+x.x+'"> te late online bestellingen.'
-      :x.kind==='kraam'?'Pas zichtbaar als een kraambestelling langer dan <input class="ksx" type="number" min="1" max="240" value="'+x.x+'"> minuten openstaat.':'';
+      :x.kind==='kraam'?'Pas zichtbaar als minstens <input class="ksv" type="number" min="1" max="50" value="'+x.v+'"> kraambestellingen langer dan <input class="ksx" type="number" min="1" max="240" value="'+x.x+'"> minuten openstaan.':'';
     return `<div class="ksr" data-n="${esc(x.n)}" data-kind="${x.kind}"><div class="ksh"><label><input type="checkbox" class="kson"${x.on?' checked':''}> <b>${esc(x.label)}</b></label> <button data-onclick="ksPick('${esc(x.n)}')">Bekijken</button></div>`
       +`<div><small>${te?'Komt op elke':'Komt extra vaak terug: elke'} <input class="ksk" type="number" min="${te?2:0}" max="100" value="${x.k||''}"${te?'':' placeholder="-"'}>e beurt${te?' (alleen als het speelt)':''}.</small></div>`
       +(extra?`<div><small>${extra}</small></div>`:'')+'</div>'}).join('');
@@ -860,7 +860,7 @@ async function ksSave(){
   if(ov<3){$('kcm').textContent='Vul bij "Nummers zichtbaar" minstens 3 seconden in.';return}
   b.overzicht=ov;b.beurt=$('kc-slides').checked?ov+du:0; // een ronde = overzicht + slide; geen slides = beurt 0
   document.querySelectorAll('#ksrows .ksr').forEach(r=>{const on=r.querySelector('.kson').checked,k=r.querySelector('.ksk').value,x=r.querySelector('.ksx'),kind=r.dataset.kind;
-    if(kind==='melding')b.slides[r.dataset.n]={on,k};else b[kind]={on,k,[kind==='online'?'vanaf':'min']:x.value}});
+    if(kind==='melding')b.slides[r.dataset.n]={on,k};else b[kind]=kind==='online'?{on,k,vanaf:x.value}:{on,k,min:x.value,vanaf:r.querySelector('.ksv').value}});
   const j=await api('api/admin/klant-instellingen','PUT',b);
   if(j&&j.err){$('kcm').textContent=j.err;return}
   $('kcm').textContent='';KSL=null;await ksSettings();await ksLoad();

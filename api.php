@@ -175,7 +175,7 @@ function klantDef() {
     return ['poll' => (int)$c('KLANT_VERVERS', 5), 'beurt' => (int)$c('KLANT_BEURT_SEC', 60), 'duur' => (int)$c('KLANT_MELDING_DUUR', 10), 'overzicht' => (int)$c('KLANT_OVERZICHT_DUUR', 0),
         'pauze' => (int)$c('KLANT_MELDING_PAUZE', 15), 'wissel' => (int)$c('KLANT_TEKST_WISSEL', 7), 'nieuw' => (int)$c('KLANT_NIEUW_DUUR', 30), 'leeg' => (bool)$c('KLANT_LEEG_MELDINGEN', true), 'leegduur' => (int)$c('KLANT_LEEG_DUUR', 20),
         'online' => ['on' => $eo > 0, 'k' => max(2, min(100, $eo ?: 4)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_ONLINE_VANAF', 1))],
-        'kraam' => ['on' => $ek > 0, 'k' => max(2, min(100, $ek ?: 5)), 'min' => max(1, (int)$c('KLANT_TELAAT_KRAAM_MIN', 15))], 'slides' => []];
+        'kraam' => ['on' => $ek > 0, 'k' => max(2, min(100, $ek ?: 5)), 'min' => max(1, (int)$c('KLANT_TELAAT_KRAAM_MIN', 15)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_KRAAM_VANAF', 1))], 'slides' => []];
 }
 function klantSlideDef($b) { // beginwaarde van een slide: aan; herhaling uit config.php (KLANT_MELDING_<nr>_BEURTEN) of, voor slide 1, om de 3 beurten
     $n = preg_match('/^klantscherm-melding-0*(\d+)-/', $b, $x) ? $x[1] : ''; $k = 0;
@@ -957,8 +957,9 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $extra = []; $eo = $kc['online']['on'] ? (int)$kc['online']['k'] : 0; $ek = $kc['kraam']['on'] ? (int)$kc['kraam']['k'] : 0; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_BEURTEN
     if ($eo > 0 && count($po) >= max(1, (int)$kc['online']['vanaf']) && ($h = trim(tpl('klantscherm/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
     if ($ek > 0 && $open) {
-        $now = time(); $oud = 0; foreach ($open as $x) $oud = max($oud, $now - (int)$x[1]);
-        if ($oud >= max(1, (int)$kc['kraam']['min']) * 60) {
+        $now = time(); $oud = 0; $laat = 0; $grens = max(1, (int)$kc['kraam']['min']) * 60;
+        foreach ($open as $x) { $oud = max($oud, $now - (int)$x[1]); if ($now - (int)$x[1] >= $grens) $laat++; } // $laat: aantal kraambestellingen dat al te lang openstaat
+        if ($laat >= max(1, (int)$kc['kraam']['vanaf'])) {
             $dur = []; foreach (q("select created,ready_at from walkin where day=? and ready_at>=? and status in ('ready','done')", [$today, $now - 3600])->fetchAll(PDO::FETCH_ASSOC) as $r) if ((int)$r['ready_at'] > (int)$r['created']) $dur[] = (int)$r['ready_at'] - (int)$r['created']; // zo lang duurde het de afgelopen uur
             $wacht = max($dur ? array_sum($dur) / count($dur) : 0, $oud); // verwacht: het gemiddelde van het afgelopen uur, minstens zo lang als de oudste bestelling nu al wacht
             $min = max(5, (int)(ceil($wacht / 60 / 5) * 5)); // naar boven afgerond op 5 minuten
@@ -1557,7 +1558,7 @@ if (strpos($path, 'admin/') === 0) {
         $kc = klantCfg(); $sl = [];
         foreach (klantSlides() as $n => $l) {
             if ($n === 'klantscherm-telaat-online') $sl[] = ['n' => $n, 'label' => 'Te laat: online bestelling', 'kind' => 'online', 'on' => $kc['online']['on'], 'k' => $kc['online']['k'], 'x' => $kc['online']['vanaf']];
-            elseif ($n === 'klantscherm-telaat-kraam') $sl[] = ['n' => $n, 'label' => 'Te laat: kraambestelling', 'kind' => 'kraam', 'on' => $kc['kraam']['on'], 'k' => $kc['kraam']['k'], 'x' => $kc['kraam']['min']];
+            elseif ($n === 'klantscherm-telaat-kraam') $sl[] = ['n' => $n, 'label' => 'Te laat: kraambestelling', 'kind' => 'kraam', 'on' => $kc['kraam']['on'], 'k' => $kc['kraam']['k'], 'x' => $kc['kraam']['min'], 'v' => $kc['kraam']['vanaf']];
             else { $c = klantSlideCfg($kc, $n); $sl[] = ['n' => $n, 'label' => $l, 'kind' => 'melding', 'on' => (bool)$c['on'], 'k' => (int)$c['k']]; }
         }
         unset($kc['slides'], $kc['online'], $kc['kraam']);
@@ -1568,7 +1569,7 @@ if (strpos($path, 'admin/') === 0) {
         $o = ['poll' => $n($body['poll'] ?? 5, 2, 60), 'beurt' => $n($body['beurt'] ?? 60, 0, 3600), 'duur' => $n($body['duur'] ?? 10, 3, 300), 'overzicht' => (int)($body['overzicht'] ?? 0) > 0 ? $n($body['overzicht'], 3, 3600) : 0,
             'pauze' => $n($body['pauze'] ?? 15, 0, 300), 'wissel' => $n($body['wissel'] ?? 7, 3, 60), 'nieuw' => $n($body['nieuw'] ?? 30, 0, 300), 'leeg' => !empty($body['leeg']), 'leegduur' => $n($body['leegduur'] ?? 20, 3, 300),
             'online' => ['on' => !empty($body['online']['on']), 'k' => $n($body['online']['k'] ?? 4, 2, 100), 'vanaf' => $n($body['online']['vanaf'] ?? 1, 1, 50)],
-            'kraam' => ['on' => !empty($body['kraam']['on']), 'k' => $n($body['kraam']['k'] ?? 5, 2, 100), 'min' => $n($body['kraam']['min'] ?? 15, 1, 240)], 'slides' => []];
+            'kraam' => ['on' => !empty($body['kraam']['on']), 'k' => $n($body['kraam']['k'] ?? 5, 2, 100), 'min' => $n($body['kraam']['min'] ?? 15, 1, 240), 'vanaf' => $n($body['kraam']['vanaf'] ?? 1, 1, 50)], 'slides' => []];
         if ($o['beurt'] > 0 && $o['overzicht'] === 0 && $o['duur'] >= $o['beurt']) out(['err' => 'Een slide moet korter duren dan een beurt (nu duurt een slide ' . $o['duur'] . ' en een beurt ' . $o['beurt'] . ' seconden).'], 400);
         foreach (klantSlides() as $nm => $l) if (strpos($nm, 'klantscherm-melding-') === 0 && isset($body['slides'][$nm]) && is_array($body['slides'][$nm])) {
             $k = $n($body['slides'][$nm]['k'] ?? 0, 0, 100); $o['slides'][$nm] = ['on' => !empty($body['slides'][$nm]['on']), 'k' => $k >= 2 ? $k : 0];
