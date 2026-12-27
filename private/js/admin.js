@@ -641,6 +641,24 @@ const wzIn=(id,label,attrs,w)=>`<label data-style="display:block;margin:8px 0">$
 const wzRadio=(name,val,checked,label,sub,on)=>`<label data-style="display:block;border:1px solid #ccc;border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer"><input type="radio" name="${name}" value="${esc(val)}" ${checked?'checked':''} ${on?`data-onchange="${on}"`:''}> <b>${label}</b>${sub?`<br><small data-style="color:#555">${sub}</small>`:''}</label>`;
 const wzCheck=(cls,val,checked,label)=>`<label data-style="display:block;margin:8px 0"><input type="checkbox" class="${cls}" value="${esc(val)}" ${checked?'checked':''}> ${label}</label>`;
 const wzPick=n=>{const c=document.querySelector('input[name='+n+']:checked');return c?c.value:''};
+const wzPrevDay=d=>{const t=new Date(d+'T12:00');t.setDate(t.getDate()-1);return t.toLocaleDateString('sv-SE')};
+function wzPayBy(d){ // uiterlijke betaaldatum zoals de klant die te zien krijgt: de sluitingsdatum uit de instellingen, of bij een afwijkende dag de dag ervoor
+  const std=String(cfg.deadline||'').slice(0,10);
+  if(d.kind==='choose')return std;
+  if(d.kind==='fix'&&(cfg.dates||[]).includes(d.day)&&d.slot&&(cfg.slots||[]).includes(d.slot))return std;
+  return d.day?wzPrevDay(d.day):'';
+}
+const wzPayTxt=d=>{const i=wzPayBy(d);return i&&i>=new Date().toLocaleDateString('sv-SE')?'uiterlijk <b>'+esc(wzDay(i))+'</b>':'<b>vóór het afhalen</b>'};
+function wzCashNow(d){ // wat 'volgens de algemene instelling' nu betekent
+  if(cfg.allowCash===false)return 'alleen online betalen';
+  return cfg.noPayDeadline?'online, of contant pas bij het afhalen (de betaaldeadline is opgeschort)':'online, of contant bij de kraam, '+wzPayTxt(d);
+}
+const wzBlock=d=>d.kind==='choose'||(d.kind==='fix'&&(cfg.dates||[]).includes(d.day)&&!!d.slot&&(cfg.slots||[]).includes(d.slot)); // gaat het om echte tijdblokken op een gewone afhaaldag?
+function wzClosing(d){ // het moment waarop de link sluit: [datum JJJJ-MM-DD, tijd UU:MM]
+  const std=String(cfg.deadline||'');
+  return wzBlock(d)?[std.slice(0,10),std.slice(11,16)]:[d.day?wzPrevDay(d.day):'','23:59'];
+}
+const wzClosingTxt=d=>{const m=wzClosing(d);return m[0]?'<b>'+esc(wzDay(m[0]))+' om '+esc(m[1])+'</b>':'de sluitingstijd uit de instellingen'};
 const wzCash={default:'Volgens de algemene instelling',deadline:'Online, of contant bij de kraam vóór de betaaldeadline',pickup:'Online, of contant pas bij het afhalen',off:'Alleen online betalen'};
 function wzSummary(d){
   const L=[];
@@ -648,7 +666,7 @@ function wzSummary(d){
   else if(d.kind==='fix')L.push(['Afhalen',wzDay(d.day)+', '+(d.slot?fs(d.slot):d.own+' uur')]);
   else L.push(['Afhalen',wzDay(d.day)+', de klant vult zelf een tijd in tussen '+d.from+' en '+d.to+' uur']);
   if(d.name)L.push(['Naam',d.name]);
-  L.push(['Korting',d.dtype?(d.dtype==='pct'?wzVal(d)+'%':eur(wzVal(d))):'geen'],['Betalen',wzCash[d.cash]],['Limieten',d.limits?'gelden':'gelden niet'],['Sluitingstijd',d.closing?'geldt':'geldt niet']);
+  L.push(['Korting',d.dtype?(d.dtype==='pct'?wzVal(d)+'%':eur(wzVal(d))):'geen'],['Betalen',wzCash[d.cash]],['Limieten',d.limits?'gelden':'gelden niet'],['Sluitingstijd',d.closing?(wzClosing(d)[0]?'tot '+wzDay(wzClosing(d)[0])+' om '+wzClosing(d)[1]:'geldt'):'geldt niet']);
   if(d.msg.trim())L.push(['Bericht','ingevuld']);
   return '<table data-style="border-collapse:collapse;margin:6px 0 10px">'+L.map(([a,b])=>`<tr><td data-style="color:#666;padding:2px 12px 2px 0;vertical-align:top;white-space:nowrap">${esc(a)}</td><td data-style="padding:2px 0">${esc(b)}</td></tr>`).join('')+'</table>';
 }
@@ -692,12 +710,32 @@ const WZS=[
       +`<div id="wzdvw" ${d.dtype?'':'hidden'}>${wzIn('wzdv','<span id="wzdvl">'+(d.dtype==='eur'?'Bedrag in euro':'Percentage')+'</span>','inputmode="decimal" placeholder="bijv. 10" value="'+esc(d.dval)+'"','130px')}</div>`,
   r:d=>{d.dtype=wzPick('wzdt');if(!d.dtype){d.dval='';return ''}d.dval=$('wzdv').value.trim();const v=parseFloat(d.dval.replace(',','.'));if(!(v>0))return 'Vul de korting in, bijvoorbeeld 10.';if(d.dtype==='pct'&&v>100)return 'Een percentage kan niet hoger zijn dan 100.';return ''}},
  {t:'Hoe mag de klant betalen?',
-  h:d=>Object.keys(wzCash).map(k=>wzRadio('wzc',k,d.cash===k,esc(wzCash[k]))).join(''),
+  h:d=>'<p data-style="margin:0 0 4px">De klant kan altijd online betalen (iDEAL of Wero). Hier bepaalt u of de klant ook contant mag betalen, en wat dat voor u betekent.</p>'
+      +wzRadio('wzc','deadline',d.cash==='deadline','Online, of contant bij de kraam vóór de deadline',
+        'Online: de bestelling is meteen betaald. Contant: de bestelling staat als "nog te betalen" en de klant moet '+wzPayTxt(d)+' bij de kraam betalen. Dat staat ook op de bon en in de mail. Zolang er niet is betaald, wordt de bestelling niet ingepakt. Er wordt niets automatisch geannuleerd: in het beheer ziet u wie nog moet betalen.')
+      +wzRadio('wzc','pickup',d.cash==='pickup','Online, of contant pas bij het afhalen',
+        'Online: de bestelling is meteen betaald. Contant: de klant hoeft niets vooraf te betalen en er is geen deadline. De bestelling wordt gewoon ingepakt en klaargezet, en pas meegegeven als de klant bij het afhalen heeft betaald. Komt de klant niet, dan houdt u een ingepakte, onbetaalde bestelling over.')
+      +wzRadio('wzc','off',d.cash==='off','Alleen online betalen',
+        'De klant moet meteen online betalen, contant kan niet. Elke bestelling is dan al betaald voordat u hem inpakt, dus u loopt geen risico. Voor de klant is het wel iets meer moeite.'+(cfg.mollie===false?' <b>Let op: online betalen staat nu niet aan op de site.</b>':''))
+      +wzRadio('wzc','default',d.cash==='default','Volgens de algemene instelling',
+        'Dit volgt wat u bij de instellingen hebt gekozen. Op dit moment betekent dat: '+wzCashNow(d)+'. Verandert u die instelling later, dan verandert het ook voor deze link.'),
   r:d=>{d.cash=wzPick('wzc')||d.cash;return ''}},
  {t:'Welke regels gelden voor de link?',
-  h:d=>wzCheck('wzl','limits',d.limits,'<b>Limieten laten gelden</b><br><small data-style="color:#555">Een vol tijdblok en de productlimieten gelden ook voor deze link. Uit: de klant kan altijd bestellen.</small>')
-      +wzCheck('wzl','closing',d.closing,'<b>Sluitingstijd laten gelden</b><br><small data-style="color:#555">De link werkt niet meer nadat het bestellen is gesloten. Uit: de link blijft altijd bruikbaar.</small>'),
-  r:d=>{d.limits=!!document.querySelector('.wzl[value=limits]:checked');d.closing=!!document.querySelector('.wzl[value=closing]:checked');return ''}},
+  h:d=>{
+    const lim=d.kind==='choose'
+      ?'Aan: een tijdblok dat vol zit kan de klant niet meer kiezen (het staat dan als "volgeboekt"). Producten waarvan het maximum per tijdblok is bereikt zijn niet meer te bestellen, en de klant kan niet meer bestellen dan er voorraad is.<br>Uit: de klant kan elk tijdblok kiezen en altijd bestellen. U kunt dan meer bestellingen krijgen dan u aankunt.'
+      :wzBlock(d)
+        ?'Aan: is dit tijdblok vol, of zijn de productlimieten van dit blok bereikt, dan kan de klant niet bestellen en krijgt een melding. De klant kan ook niet meer bestellen dan er voorraad is.<br>Uit: de klant kan altijd bestellen.'
+        :'Op deze dag gelden geen tijdblokken (u kiest een eigen tijd, of een dag buiten de gewone afhaaldagen), dus er kan ook geen blok vol zijn.<br>Aan: alleen de voorraad wordt bewaakt, de klant kan niet meer bestellen dan er is.<br>Uit: ook dat wordt niet gecontroleerd, de klant kan altijd bestellen.';
+    const clo=(wzBlock(d)
+      ?'Aan: de klant kan bestellen tot de sluitingstijd uit de instellingen, dat is '+wzClosingTxt(d)+'. Daarna werkt de link niet meer en staat hij in het beheer als "Verlopen".'
+      :'Voor een dag buiten de gewone afhaaldagen (of bij een eigen tijd) geldt niet de sluitingstijd uit de instellingen, maar het einde van de dag ervoor.<br>Aan: de link werkt tot '+wzClosingTxt(d)+'. Daarna staat hij in het beheer als "Verlopen".')
+      +'<br>Uit: de link blijft altijd bruikbaar, ook als het bestellen al gesloten is of de afhaaldag voorbij is. Dan kan een klant nog bestellen terwijl u al niet meer kunt leveren.';
+    return wzCheck('wzl','limits',d.limits,'<b>Limieten laten gelden</b><br><small data-style="color:#555">'+lim+'</small>')
+      +wzCheck('wzl','closing',d.closing,'<b>Sluitingstijd laten gelden</b><br><small data-style="color:#555">'+clo+'</small>')},
+  r:d=>{d.limits=!!document.querySelector('.wzl[value=limits]:checked');d.closing=!!document.querySelector('.wzl[value=closing]:checked');
+    if(d.closing){const m=wzClosing(d);if(m[0]&&m[0]+' '+m[1]<new Date().toLocaleString('sv-SE').slice(0,16))return 'Dat sluitingsmoment ('+wzDay(m[0])+' om '+m[1]+') is al voorbij: de link zou meteen gesloten zijn. Zet "Sluitingstijd laten gelden" uit, of ga terug en kies een andere dag.'}
+    return ''}},
  {t:'Een persoonlijk bericht erbij?',
   h:d=>`<label data-style="display:block;margin:8px 0">Bericht (niet verplicht)<br><textarea id="wzmsg" rows="4" maxlength="1000" placeholder="Bijvoorbeeld: Hallo Piet, hierbij de link om uw bestelling te plaatsen." data-style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #d8a53a;background:#fff3c4;border-radius:8px">${esc(d.msg)}</textarea></label><small>Dit staat bovenaan het bestelformulier, en in de mail als u de link mailt.</small>`,
   r:d=>{d.msg=$('wzmsg').value;return ''}},

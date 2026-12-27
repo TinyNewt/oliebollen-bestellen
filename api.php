@@ -591,13 +591,14 @@ function create($b, $manual, $method, $status, $source) {
     $force = ($manual && !empty($b['force'])) || $ovr;
     if ($ovr) $source = 'voorrang';
     $lcaps = false; $lfix = false;
-    if (!$manual && !empty($b['_link'])) { $source = 'link'; $lcaps = !empty($b['_caps']) && empty($b['_free']); $lfix = !empty($b['_fixed']); if (!$lcaps) $force = true; } // link: limieten alleen als dat bij de link is aangevinkt
+    if (!$manual && !empty($b['_link'])) { $source = 'link'; $lcaps = !empty($b['_caps']); $lfix = !empty($b['_fixed']); if (!$lcaps) $force = true; } // link: limieten alleen als dat bij de link is aangevinkt
     $capMsg = $lfix ? 'Dit tijdblok is vol. Neem contact met ons op.' : 'Dit tijdblok is vol, kies een ander blok.';
     $db->exec('begin immediate'); // capaciteitscheck + insert in één stap
-    if ((!$o['custom'] || $lcaps) && !$force && used($o['date'], $o['slot']) >= capOf($s, $o['date'], $o['slot'])) {
+    $real = in_array($o['date'], $s['dates'], true) && in_array($o['slot'], $s['slots'], true); // limieten per tijdblok bestaan alleen voor echte tijdblokken; bij een eigen tijd of een afwijkende dag bewaakt 'limieten' alleen de voorraad
+    if ((!$o['custom'] || ($lcaps && $real)) && !$force && used($o['date'], $o['slot']) >= capOf($s, $o['date'], $o['slot'])) {
         $db->exec('rollback'); return ['err' => $capMsg];
     }
-    if ((!$o['custom'] || $lcaps) && !$force) { // productlimiet per tijdblok (bijv. max. aantal bollen)
+    if ((!$o['custom'] || ($lcaps && $real)) && !$force) { // productlimiet per tijdblok (bijv. max. aantal bollen)
         $gl = groupLimits($s); $now = usedPieces($o['date'], $o['slot']); $gm = groupMap($s); $mine = [];
         foreach ($o['lines'] as $l) { $g = $gm[$l['id']] ?? $l['id']; $mine[$g] = ($mine[$g] ?? 0) + (int)$l['qty']; }
         foreach ($mine as $g => $n) if (isset($gl[$g]) && ($now[$g] ?? 0) + $n > $gl[$g]) {
