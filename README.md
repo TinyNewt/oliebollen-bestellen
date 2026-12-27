@@ -11,7 +11,7 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - Bon per e-mail en online, met QR-code
 - Zakelijke bestellingen met factuur (pdf)
 - Eigen naam, logo, pictogram en voettekst via `config.php`, geen aanpassing van de code nodig
-- Eenmalige bestellinks die u zelf aan een klant stuurt (mailen is niet verplicht). De klant kan een vaste tijd krijgen, zelf een dag en tijdblok kiezen, of ook zelf een tijd opgeven tussen twee tijden die u instelt (bijvoorbeeld de openingstijden)
+- Eenmalige bestellinks die u zelf aan een klant stuurt (mailen is niet verplicht). De klant kan een vaste tijd krijgen, zelf een dag en tijdblok kiezen, of op een extra dag buiten de ingestelde dagen zelf een tijd opgeven tussen twee tijden die u instelt (bijvoorbeeld de openingstijden)
 
 **Voor de kraam**
 - `/admin`: bestellingen, capaciteit per tijdvak, productlimieten, voorraad, seizoenen, terugbetalingen, creditfacturen, facturenoverzicht, gebruikersbeheer met rollen en auditlog; ververst zichzelf elke 30 seconden

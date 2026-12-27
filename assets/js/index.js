@@ -44,6 +44,7 @@ async function init(){
   if(!CASH&&!cfg.mollie)return $('app').innerHTML='<p class="err"><b>Online bestellen is nu niet mogelijk.</b> Kom gerust langs bij de kraam.</p>';
   const payBy=LINK?LINK.payBy:String(cfg.deadline).slice(0,10), payByTxt=payBy>=new Date().toLocaleDateString('sv-SE')?'uiterlijk <b>'+day(payBy)+'</b>':'<b>vóór het afhalen</b>';
   const cashNote=CM==='pickup'?`<div class="dl" id="cashnote" hidden>U betaalt contant bij het afhalen.</div>`:`<div class="dl" id="cashnote" hidden><b>Let op:</b> bij contant betalen moet u ${payByTxt} bij de kraam betaald hebben. De bestelling moet vóór die deadline betaald zijn.</div>`;
+  if(LINK&&LINK.xdates&&LINK.xdates.length&&CM!=='pickup')PAYNOTE=d=>{const n=$('cashnote');if(!n)return;const pb=(LINK.payByX&&LINK.payByX[d])||payBy;n.innerHTML='<b>Let op:</b> bij contant betalen moet u '+(pb>=new Date().toLocaleDateString('sv-SE')?'uiterlijk <b>'+day(pb)+'</b>':'<b>vóór het afhalen</b>')+' bij de kraam betaald hebben. De bestelling moet vóór die deadline betaald zijn.'};
   const NOTE=PAGE||cfg.allowNote!==false, PB=PAGE||cfg.allowPerbag!==false; // instelbaar in het beheer
   $('app').innerHTML=`<form id="f">
   <p data-style="margin:10px 0 0;text-align:center"><small>Liever op papier? Dat kan nog steeds, zoals van ouds: haal bij de kraam een bestelformulier, vul het in en betaal daar.</small></p>
@@ -75,7 +76,7 @@ async function init(){
   const payUi=()=>{const c=document.querySelector('input[name=pay]:checked').value==='cash';const cn=$('cashnote');if(cn)cn.hidden=!c;$('go').textContent=c||FREE?'Bestellen':'Bestellen en betalen'};
   document.querySelectorAll('input[name=pay]').forEach(r=>r.onchange=payUi);payUi();
   if(LINK){$('nm').value=LINK.label||'';$('em').value=LINK.email||''} // naam en e-mail alvast invullen (aan te passen)
-  $('d').onchange=()=>{$('msg').textContent='';slots()}; $('t').onchange=()=>{$('t').classList.remove('need');$('msg').textContent='';showFree()};if($('ft'))$('ft').oninput=()=>{$('ft').classList.remove('need');$('msg').textContent=''}; $('f').onsubmit=send;['input','change','click'].forEach(ev=>$('f').addEventListener(ev,()=>{Check.start()},{once:true,passive:true})); if(EXT&&(NOTE||PB))showExt(); days(); slots(); quote(); avail();
+  $('d').onchange=()=>{$('msg').textContent='';slots();if(PAYNOTE)PAYNOTE($('d').value)}; $('t').onchange=()=>{$('t').classList.remove('need');$('msg').textContent='';showFree()};if($('ft'))$('ft').oninput=()=>{$('ft').classList.remove('need');$('msg').textContent=''}; $('f').onsubmit=send;['input','change','click'].forEach(ev=>$('f').addEventListener(ev,()=>{Check.start()},{once:true,passive:true})); if(EXT&&(NOTE||PB))showExt(); days(); slots(); quote(); avail();
   setInterval(async()=>{if($('d')&&!document.hidden){cfg=await api('api/config');refreshAvail()}},60000); // houdt volle blokken actueel
 }
 async function lost(){
@@ -85,7 +86,7 @@ async function lost(){
 }
 function days(){
   if(LINK&&!LINK.choose)return;
-  const s=$('d'),cur=s.value,AD=LINK&&LINK.choose&&LINK.dates.length?cfg.dates.filter(x=>LINK.dates.includes(x)):cfg.dates,AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots,fl=d=>!OVR&&!(LINK&&LINK.free)&&AS.every(t=>cfg.used[d][t]>=cfg.limits[d][t]||(blocked[d]||{})[t]);
+  const s=$('d'),cur=s.value,XD=LINK&&LINK.xdates||[],AD=(LINK&&LINK.choose?cfg.dates.filter(x=>LINK.dates.includes(x)):cfg.dates).concat(XD).sort(),AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots,fl=d=>!OVR&&!XD.includes(d)&&AS.every(t=>cfg.used[d][t]>=cfg.limits[d][t]||(blocked[d]||{})[t]);
   s.innerHTML='<option value="" disabled selected>Kies een dag…</option>'+AD.map(d=>
     `<option value="${d}" ${fl(d)?'disabled':''}>${day(d)}${fl(d)?' (volgeboekt)':''}</option>`).join('');
   s.value=cur&&AD.includes(cur)&&!fl(cur)?cur:'';if(!s.value)s.selectedIndex=0; // toon altijd de tekst 'Kies een dag…'
@@ -95,22 +96,24 @@ function slots(){
   const d=$('d').value,s=$('t'),cur=s.value;
   if($('msg').textContent===GONE)$('msg').textContent=''; // een oude melding over een vervallen tijdblok niet laten staan
   $('d').classList.remove('need');s.classList.remove('need');
-  if(!d){s.innerHTML='<option value="" disabled selected>Kies eerst een dag</option>';s.selectedIndex=0;s.disabled=true;return}
+  if(!d){s.innerHTML='<option value="" disabled selected>Kies eerst een dag</option>';s.selectedIndex=0;s.disabled=true;s.hidden=false;showFree();return}
   s.disabled=false;
-  const ok=t=>t===FREEV||OVR||(cfg.used[d][t]<cfg.limits[d][t]&&!(blocked[d]||{})[t]);
-  const AS=LINK&&LINK.fonly?[]:LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots;
-  const FO=LINK&&LINK.free?`<option value="${FREEV}">Zelf een tijd kiezen (${esc(LINK.free.from)} - ${esc(LINK.free.to)} uur)</option>`:'';
+  if(LINK&&LINK.xdates&&LINK.xdates.includes(d)){s.innerHTML='<option value="'+FREEV+'">Eigen tijd</option>';s.value=FREEV;s.hidden=true;showFree();return} // extra dag buiten de ingestelde dagen: geen tijdblokken, de klant vult zelf een tijd in
+  s.hidden=false;
+  const ok=t=>OVR||(cfg.used[d][t]<cfg.limits[d][t]&&!(blocked[d]||{})[t]);
+  const AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots;
   s.innerHTML='<option value="" disabled selected>Kies een tijdblok…</option>'+AS.map(t=>{
     const c=cfg.limits[d][t],full=!ok(t);
-    return `<option value="${esc(t)}" ${full?'disabled':''}>${esc(fs(t))}${full?(c===0?' (niet beschikbaar)':' (volgeboekt)'):''}</option>`}).join('')+FO;
-  s.value=cur&&ok(cur)?cur:(LINK&&LINK.fonly?FREEV:'');if(!s.value)s.selectedIndex=0;
-  s.hidden=!!(LINK&&LINK.fonly);showFree();
+    return `<option value="${esc(t)}" ${full?'disabled':''}>${esc(fs(t))}${full?(c===0?' (niet beschikbaar)':' (volgeboekt)'):''}</option>`}).join('');
+  s.value=cur&&ok(cur)?cur:'';if(!s.value)s.selectedIndex=0;
+  showFree();
   // alleen melden als het eerder gekozen tijdblok door de bestelling echt is vervallen (dus nu niets meer gekozen is)
   if(cur&&!s.value&&(blocked[d]||{})[cur]){$('msg').textContent=GONE;clearTimeout(goneT);goneT=setTimeout(()=>{if($('msg').textContent===GONE)$('msg').textContent=''},8000)}
 }
 // Tijdblokken die door een productlimiet geblokkeerd zijn (afhankelijk van de bestelling); de klant ziet nooit de aantallen
 let blocked={},avT,goneT;
-const FREEV='__free'; // keuze 'zelf een tijd kiezen' (eenmalige link)
+const FREEV='__free'; // extra dag (eenmalige link): de klant vult zelf een tijd in
+let PAYNOTE=null; // werkt de betaaldeadline in de contantmelding bij als de klant een extra dag kiest
 function showFree(){const w=$('ftw');if(w)w.hidden=$('t').value!==FREEV}
 const GONE='Dit tijdblok is niet meer beschikbaar voor uw bestelling. Kies een ander tijdblok.';
 function applySoldout(){ // uitverkochte producten (totale voorraad op): niet meer te bestellen; geen aantallen zichtbaar voor klanten
