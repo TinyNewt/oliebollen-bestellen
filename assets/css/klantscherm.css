@@ -132,10 +132,18 @@ svg{display:block}
 .fw2{-webkit-animation-delay:.9s;animation-delay:.9s}.fw3{-webkit-animation-delay:1.8s;animation-delay:1.8s}.fw4{-webkit-animation-delay:2.3s;animation-delay:2.3s}
 @-webkit-keyframes fwk{0%{opacity:0;-webkit-transform:scale(.2)}15%{opacity:1}100%{opacity:0;-webkit-transform:scale(1.2)}}
 @keyframes fwk{0%{opacity:0;transform:scale(.2)}15%{opacity:1}100%{opacity:0;transform:scale(1.2)}}
+.ny .vb1{font-size:12vh;line-height:1.02;color:#ffd24d;text-shadow:0 .5vh 0 #b8651b,0 0 3.4vh rgba(255,210,77,.7);-webkit-transform-origin:0 70%;transform-origin:0 70%;-webkit-animation:nypop 1.1s ease-out both,nyhop 2.6s ease-in-out 1.4s infinite;animation:nypop 1.1s ease-out both,nyhop 2.6s ease-in-out 1.4s infinite}
+.ny .vb2{-webkit-animation:wpop .7s ease-out .6s both;animation:wpop .7s ease-out .6s both}.ny .vb3{-webkit-animation:wpop .7s ease-out 1s both;animation:wpop .7s ease-out 1s both}
+@-webkit-keyframes nypop{0%{opacity:0;-webkit-transform:scale(.15) rotate(-8deg)}50%{opacity:1;-webkit-transform:scale(1.22) rotate(3deg)}72%{-webkit-transform:scale(.94) rotate(-1deg)}100%{opacity:1;-webkit-transform:scale(1) rotate(0)}}
+@keyframes nypop{0%{opacity:0;transform:scale(.15) rotate(-8deg)}50%{opacity:1;transform:scale(1.22) rotate(3deg)}72%{transform:scale(.94) rotate(-1deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+@-webkit-keyframes nyhop{0%,30%,100%{-webkit-transform:translateY(0) scale(1)}10%{-webkit-transform:translateY(-2.4vh) scale(1.02)}20%{-webkit-transform:translateY(0) scale(1.04,.96)}25%{-webkit-transform:translateY(0) scale(1)}}
+@keyframes nyhop{0%,30%,100%{transform:translateY(0) scale(1)}10%{transform:translateY(-2.4vh) scale(1.02)}20%{transform:translateY(0) scale(1.04,.96)}25%{transform:translateY(0) scale(1)}}
+/* melding bedankt (carnaval): zegel in huisstijl rood en goud, de tekst draait langzaam rond */
+.bd .vb1{font-size:10vh}.bd .fgs{z-index:0}
+.bdr{-webkit-animation:wspin 50s linear infinite;animation:wspin 50s linear infinite}
 /* meldingen met oliebollen weetjes: elk thema (w1 tot w8) heeft een eigen kleur en tekening. wxa = tekening, wxt = tekst, wxf = volle breedte */
 .wx{overflow:hidden;padding:0 3vw}
 .w1{background:#1f0a1c;background:-webkit-radial-gradient(24% 50%,circle,rgba(255,190,90,.34),rgba(255,190,90,0) 60%),-webkit-linear-gradient(top,#4a1626,#1f0a1c);background:radial-gradient(circle at 24% 50%,rgba(255,190,90,.34),rgba(255,190,90,0) 60%),linear-gradient(to bottom,#4a1626,#1f0a1c)}
-.w2{background:#07232f;background:-webkit-radial-gradient(24% 50%,circle,rgba(120,255,190,.34),rgba(120,255,190,0) 60%),-webkit-linear-gradient(top,#0b4a47,#07232f);background:radial-gradient(circle at 24% 50%,rgba(120,255,190,.34),rgba(120,255,190,0) 60%),linear-gradient(to bottom,#0b4a47,#07232f)}
 .w3{background:#1c1450;background:-webkit-radial-gradient(24% 50%,circle,rgba(140,170,255,.34),rgba(140,170,255,0) 60%),-webkit-linear-gradient(top,#10204f,#1c1450);background:radial-gradient(circle at 24% 50%,rgba(140,170,255,.34),rgba(140,170,255,0) 60%),linear-gradient(to bottom,#10204f,#1c1450)}
 .w4{background:#101a4a;background:-webkit-radial-gradient(24% 50%,circle,rgba(90,200,255,.34),rgba(90,200,255,0) 60%),-webkit-linear-gradient(top,#0a3a6b,#101a4a);background:radial-gradient(circle at 24% 50%,rgba(90,200,255,.34),rgba(90,200,255,0) 60%),linear-gradient(to bottom,#0a3a6b,#101a4a)}
 .w5{background:#24103f;background:-webkit-radial-gradient(24% 50%,circle,rgba(255,120,180,.34),rgba(255,120,180,0) 60%),-webkit-linear-gradient(top,#5a1650,#24103f);background:radial-gradient(circle at 24% 50%,rgba(255,120,180,.34),rgba(255,120,180,0) 60%),linear-gradient(to bottom,#5a1650,#24103f)}
@@ -150,13 +158,8 @@ svg{display:block}
 .wj:nth-child(4) .wjb{background:#ff8fb3;-webkit-transform:rotate(2deg);transform:rotate(2deg)}.wj:nth-child(5) .wjb{background:#6fd6ff}
 .wjt,.wjx{font-size:4.2vh;line-height:1.24;color:#fff;font-weight:500}.wjt b,.wjx b,.wvt b{color:#ffd77a;font-weight:800}
 .wjx{display:block}
-.wj:nth-child(3){-webkit-animation-delay:.5s;animation-delay:.5s}.wj:nth-child(4),.wkc{-webkit-animation-delay:1s;animation-delay:1s}.wj:nth-child(5){-webkit-animation-delay:1.5s;animation-delay:1.5s}
+.wj:nth-child(3){-webkit-animation-delay:.5s;animation-delay:.5s}.wj:nth-child(4){-webkit-animation-delay:1s;animation-delay:1s}.wj:nth-child(5){-webkit-animation-delay:1.5s;animation-delay:1.5s}
 .wbr{margin-top:2.6vh;font-size:2.1vh;color:#c3c6ea}
-/* calorieen: vier ronde bordjes */
-.wkc{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-animation:wpop .6s ease-out both;animation:wpop .6s ease-out both;-webkit-animation-delay:1s;animation-delay:1s}
-.wk{-webkit-box-flex:1;-webkit-flex:1 1 0;flex:1 1 0;min-width:0;margin-right:1.4vh;padding:1.8vh .6vh;text-align:center;background:#fff;color:#0b3a3a;border-radius:2.4vh;border-bottom:.9vh solid #ffd24d}.wk:last-child{margin-right:0}
-.wk:nth-child(2){border-color:#ff8fb3}.wk:nth-child(3){border-color:#8ee26b}.wk:nth-child(4){border-color:#6fd6ff}
-.wk b{display:block;font-size:7.4vh;line-height:1}.wk em{display:block;font-size:3.4vh;line-height:1.1;font-weight:800;font-style:normal;color:#c2264f}.wk span{display:block;font-size:2.5vh;line-height:1.15;font-weight:700;margin-top:.6vh}
 /* wereld: tekstballonnen */
 .wbs{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap}
 .wb{position:relative;margin:0 1.8vh 2.4vh 0;padding:1.4vh 2.4vh 1.6vh;border-radius:2.6vh;background:#fff;color:#14204d;-webkit-animation:wpop .6s ease-out both;animation:wpop .6s ease-out both}
@@ -187,7 +190,7 @@ svg{display:block}
 /* beweging in de tekeningen: alles draait om 0,0 van de eigen groep, dat werkt ook in oude browsers */
 .mu1{color:#e0503c}.mu2{color:#2f9e8f}.mu3{color:#4a7fe0}
 .wbo{-webkit-animation:hop .8s ease-in-out infinite alternate;animation:hop .8s ease-in-out infinite alternate}.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}
-.wfl{-webkit-animation:wflik .5s ease-in-out infinite alternate;animation:wflik .5s ease-in-out infinite alternate}.wsc{-webkit-animation:wtilt 3s ease-in-out infinite;animation:wtilt 3s ease-in-out infinite}.whr{-webkit-animation:whart 1s ease-in-out infinite;animation:whart 1s ease-in-out infinite}
+.wfl{-webkit-animation:wflik .5s ease-in-out infinite alternate;animation:wflik .5s ease-in-out infinite alternate}.whr{-webkit-animation:whart 1s ease-in-out infinite;animation:whart 1s ease-in-out infinite}
 .wrk{-webkit-animation:wrock 5s ease-in-out infinite alternate;animation:wrock 5s ease-in-out infinite alternate}.wpn{-webkit-animation:whart 1.6s ease-in-out infinite;animation:whart 1.6s ease-in-out infinite}.wpn.wd2{-webkit-animation-delay:.3s;animation-delay:.3s}.wpn.wd3{-webkit-animation-delay:.55s;animation-delay:.55s}.wro{-webkit-animation:wturn 7.4s ease-in-out infinite;animation:wturn 7.4s ease-in-out infinite}.whd{-webkit-animation:wspin 6s linear infinite;animation:wspin 6s linear infinite}
 .wbb{-webkit-animation:wbel 1.8s linear infinite;animation:wbel 1.8s linear infinite}.wbb.wd2{-webkit-animation-delay:.6s;animation-delay:.6s}.wbb.wd3{-webkit-animation-delay:1.2s;animation-delay:1.2s}
 .wli{-webkit-animation:bln 2.4s ease-in-out infinite alternate;animation:bln 2.4s ease-in-out infinite alternate}
@@ -221,10 +224,11 @@ svg{display:block}
   .ttl{font-size:4.6vh}.brand{font-size:2.2vh}.ob.bs{width:5vh;height:5vh}.clock{font-size:3vh}
   .tick{font-size:2.6vh}.lg{display:none}
   .rw .ob.big{width:16vh;height:16vh}.vb{display:block;text-align:center;padding-top:18vh}.vba{font-size:22vh;margin:0}.vbt{max-width:none}.vb1{font-size:6.4vh}.vb2{font-size:4.6vh}
+  .ny .vb1{font-size:7vh}.bd .vb1{font-size:5.6vh}
   .kf.vb{padding-top:10vh}.kfa{width:80vw;height:36vh;margin:0 auto 3vh}.kf0{font-size:2.6vh}
   .wx.vb{padding:4vh 4vw 0}.wxa{width:92vw;height:35vh;margin:0 0 1.4vh}.wxt{width:92vw}.wx .kf0{font-size:2.2vh;margin-bottom:1vh}.wx .vb1{font-size:4.6vh;margin-bottom:2.4vh}
   .wj{margin-bottom:2vh}.wjb{width:11vh;font-size:2.7vh;padding:1.5vh 0;margin-right:1.8vh;border-radius:1.8vh}.wjt,.wjx{font-size:2.6vh;text-align:left}.wjx{text-align:center}.wbr{font-size:1.6vh;margin-top:2vh}
-  .wk b{font-size:4.6vh}.wk em{font-size:2.3vh}.wk span{font-size:1.6vh}.wbs{-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}.wbl{font-size:1.6vh}.wbn{font-size:3vh}.wbv{font-size:2vh}
+  .wbs{-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}.wbl{font-size:1.6vh}.wbn{font-size:3vh}.wbv{font-size:2vh}
   .wx.wc{padding-top:12vh}.w6 .vb1{margin-bottom:5vh}.wv{width:42vw}.wv1 svg{width:26vh;height:26vh}.wv2 svg{width:19vh;height:19vh}.wvm{font-size:3.6vh;padding:0 1vw 12vh}.wvp{font-size:7vh}.wvl{font-size:2.1vh}.wbar{width:88vw;margin-top:4vh}.wvt{font-size:2.7vh;max-width:none;margin-top:3vh}
   .w9.wc{padding-top:3vh}.w9 .vb1{font-size:3.5vh;margin-bottom:.4vh}.w9 .wcn{font-size:4.6vh}.w9 .wcc{padding:.8vh 4vw 1.2vh}.wos{font-size:2.3vh;margin-bottom:1.6vh}.wow{font-size:2.8vh;margin-top:.4vh}.wog{font-size:2.2vh}.wom{font-size:2.7vh;margin-top:1.6vh}.wom svg{width:7vh;height:5vh}
   .wcp{font-size:1.8vh;margin:.2vh .8vh .2vh 0}.w8 .wcn{display:inline;font-size:4vh}.wcu{display:inline;font-size:2.5vh;margin-left:.6vh}.w8 .wct{margin-top:.4vh}

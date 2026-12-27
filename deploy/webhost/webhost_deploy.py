@@ -69,6 +69,8 @@ VEROUDERD = (
     "8-weetjes-bakken", "9-weetjes-calorieen", "10-weetjes-krenten", "11-weetjes-wereld", "12-weetjes-donut",
     "13-weetjes-cijfers",
 )) + (
+    # melding over calorieen is uit het klantscherm gehaald
+    "templates/klantscherm/klantscherm-melding-9-weetjes-calorieen.html",
     # uit eerdere zips: uitleg die niet op de webhost hoort
     "README.md",
     "docs/kiosk.md",

@@ -83,16 +83,16 @@ De teksten staan in losse bestanten in `templates/klantscherm/`. U past ze aan m
 | `klantscherm-melding-1-afhalen.html` | Een melding over het hele scherm. Meer meldingen? Kopieer het bestand naar `klantscherm-melding-2-iets.html` (de naam moet beginnen met `klantscherm-melding-` en op `.html` eindigen; de volgorde is die van de bestandsnamen). Verwijder alle meldingbestanden en er komt nooit een melding. |
 | `klantscherm-melding-2-koffie.html` | Melding over koffie en warme chocolademelk op de tafel buiten, met mokjes, stoom en sneeuw. Niet nodig? Verwijder het bestand. |
 | `klantscherm-melding-3-draaiorgel.html` | Melding over het draaiorgel met vrolijke muziek, met slingers, dansend orgel, knipperende lampjes en zwevende noten. Niet nodig? Verwijder het bestand. |
-| `klantscherm-melding-4-nieuwjaar.html` | Nieuwjaarswens met oliebollen, partyhoedje, vuurwerk en confetti. `{{bedrijf}}` wordt de bedrijfsnaam en `{{jaar}}` het nieuwe jaar (vanaf november het volgende jaar). Niet nodig? Verwijder het bestand. |
+| `klantscherm-melding-4-nieuwjaar.html` | Nieuwjaarswens met oliebollen, partyhoedje, vuurwerk en confetti. De groet springt in beeld en blijft af en toe hoppen. `{{bedrijf}}` wordt de bedrijfsnaam en `{{jaar}}` het nieuwe jaar (vanaf november het volgende jaar). Niet nodig? Verwijder het bestand. |
 | `klantscherm-melding-5-opwarmen.html` | Tip om oliebollen thuis op te warmen: heteluchtoven, airfryer en gewone oven, bij voorkeur niet in de magnetron. |
 | `klantscherm-melding-6-weetjes-geschiedenis.html` | Weetjes. 1652, 1667 en 1868, met een schilderijlijst en kaarslicht. |
 | `klantscherm-melding-7-weetjes-oudjaar.html` | Weetjes. Waarom met oud en nieuw, met zingende oliebollen in de sneeuw. |
 | `klantscherm-melding-8-weetjes-bakken.html` | Weetjes. Wat er in de pan gebeurt, in drie stappen. |
-| `klantscherm-melding-9-weetjes-calorieen.html` | Weetjes. Een weegschaal: een krentenbol tegen twee boterhammen, met de kcal per stuk. |
 | `klantscherm-melding-10-weetjes-krenten.html` | Weetjes. Met of zonder krenten: 65% tegen 35%. |
 | `klantscherm-melding-11-weetjes-wereld.html` | Weetjes. Namen in andere landen, met een wereldbol waarop de vijf landen met een stip staan (zelfde kleur als in de tekstballon). |
 | `klantscherm-melding-12-weetjes-donut.html` | Weetjes. De oliekoek als opa van de donut. |
 | `klantscherm-melding-13-weetjes-cijfers.html` | Weetjes. Drie kaarten met grote getallen. |
+| `klantscherm-melding-14-bedankt-carnaval.html` | Bedankt voor de klandizie en in het nieuwe jaar nog tot carnaval, met een rood-gouden zegel, een oliebol met narrenkap, slingers, vlaggetjes en confetti. `{{bedrijf}}` wordt de bedrijfsnaam en `{{jaar}}` het nieuwe jaar. Is carnaval voorbij? Verwijder het bestand. |
 | `klantscherm-onderaan-telaat.html` | De teksten onderaan zolang een K-bestelling te lang openstaat (`KLANT_TELAAT_KRAAM_MIN`), in plaats van `klantscherm-onderaan.html`. Zelfde opzet: een tekst per regel, `{{wacht}}` = verwachte wachttijd in minuten. Ontbreekt het bestand, dan blijven de gewone teksten staan. |
 | `klantscherm-telaat-online.html` | Excuses voor online bestellingen die te laat zijn, met koffie en chocolademelk buiten. Komt alleen bij vertraging (zie hierboven), niet in de gewone rij. |
 | `klantscherm-telaat-kraam.html` | Verwachte wachttijd aan de kraam (`{{wacht}}` = minuten), met excuses. Komt alleen bij vertraging. Zegt ook dat online bestellingen voorgaan. |
