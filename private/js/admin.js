@@ -529,7 +529,20 @@ function soldTxt(p){const s=cfg.sold||{p:{},g:{}},g=p.group||p.id,a=(s.p||{})[p.
 async function openSettings(){
   if(!await UI.confirm('Instellingen en prijzen openen?\n\nWijzigingen gelden direct voor nieuwe bestellingen.',{ok:'Openen'}))return;
   if(ME&&ME.role==='admin')loadUsers();
+  notifyLoad();
   $('setbox').hidden=false;$('setbtn').hidden=true;$('setmsg').textContent='';$('setbox').scrollIntoView({behavior:'smooth'});
+}
+async function notifyLoad(){const j=await api('api/admin/settings/notify');$('nmail').value=(j&&j.email)||'';$('nmsg').textContent=''}
+const mailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+async function notifyTest(){ // adres bewaren en een proefmelding sturen
+  const nm=$('nmail').value.trim();
+  if(!nm){await UI.alert('Vul eerst uw e-mailadres in.');return}
+  if(!mailOk(nm)){await UI.alert('Dat e-mailadres klopt niet.');return}
+  $('nmsg').textContent='Bezig...';
+  let j=await api('api/admin/settings/notify','PUT',{email:nm});
+  if(j&&j.err){$('nmsg').textContent=j.err;return}
+  j=await api('api/admin/settings/notify/test','POST',{});
+  $('nmsg').textContent=j&&j.ok?'Testmelding verstuurd naar '+j.to+'. Kijk ook in uw map met ongewenste mail.':((j&&j.err)||'Mislukt.');
 }
 function closeSettings(){$('setbox').hidden=true;$('setbtn').hidden=false}
 async function save(){
@@ -547,10 +560,12 @@ async function save(){
   const dlv=fixDL();if(!dlv){await UI.alert('Ongeldige sluitingstijd. Gebruik bijv. 29-12-2026 16:00.');return}
   const sv=slotCheck();if(sv.errs.length){await UI.alert('Controleer de tijdblokken:\n'+sv.errs.join('\n'));return}
   const sls=sv.slots;
+  const nm=$('nmail').value.trim();if(nm&&!mailOk(nm)){await UI.alert('Het e-mailadres voor meldingen klopt niet. Controleer het, of laat het leeg om geen meldingen te krijgen.');return}
   if(!dts.length||!sls.length){await UI.alert('Vul minstens één afhaaldag en één tijdblok in.');return}
   const caps={};
   document.querySelectorAll('#capt input').forEach(i=>{if(i.value.trim()!==''&&+i.value!==+$('cap').value)(caps[i.dataset.d]=caps[i.dataset.d]||{})[i.dataset.t]=Math.max(0,parseInt(i.value,10)||0)});
   await api('api/admin/settings','PUT',{cap:+$('cap').value,overbag:Math.max(1,parseInt($('ob').value,10)||3),allowNote:$('anote').checked,allowPerbag:$('apb').checked,allowCash:$('acash').checked,noPayDeadline:$('anodl').checked,allowOverride:$('aovr').checked,forceBase:$('afb').checked,caps,deadline:dlv,dates:dts,slots:sls,products});
+  const nj=await api('api/admin/settings/notify','PUT',{email:nm});if(nj&&nj.err){await UI.alert(nj.err);return}
   closeSettings();$('setmsg').textContent='Instellingen opgeslagen ✔ (ververs de pagina als u dagen of tijdblokken heeft gewijzigd)';load();
 }
 
@@ -860,7 +875,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

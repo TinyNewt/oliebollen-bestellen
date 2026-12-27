@@ -43,7 +43,7 @@ $db->exec("create table if not exists loginfail(k text primary key,n integer,ts 
 $db->exec("create table if not exists audit(id integer primary key autoincrement,ts integer,user text,role text,action text,detail text)");
 $db->exec("create table if not exists orders(id integer primary key autoincrement,name text,phone text,date text,slot text,
  items text,total integer,method text,status text,source text,pay_id text,created integer)");
-foreach (['done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer'] as $c) {
+foreach (['done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer', 'ownmail integer default 0'] as $c) {
     try { $db->exec("alter table orders add column $c"); } catch (Exception $e) {} // migraties
 }
 $db->exec("create table if not exists lookups(k text,ts integer)");
@@ -522,6 +522,36 @@ function receipt($id, $force = false, $paidNow = false) { // verstuurt de bevest
     if ($html === '') return false; // sjabloon ontbreekt
     return sendMail($r['email'], $subject, $html, $qr[1] ? ['qr' => $qr[1]] : []);
 }
+// Adres voor meldingen aan de eigenaar: instelling in het beheer (Instellingen en prijzen), anders NOTIFY_EMAIL uit config.php; leeg = geen meldingen
+function notifyMail() {
+    $v = json_decode((string)q("select v from settings where k='notify'")->fetchColumn(), true);
+    $e = trim((string)($v['email'] ?? ''));
+    if ($e === '' && defined('NOTIFY_EMAIL')) $e = trim((string)NOTIFY_EMAIL);
+    return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : '';
+}
+// Waarden voor sjabloon melding-link.html (alles wat tekst van een klant bevat wordt ge-escaped)
+function ownerNoteVars($r, $label) {
+    $v = view($r); $regels = '';
+    foreach ($v['lines'] as $l) $regels .= tpl('mail/melding-link-regel', ['aantal' => (int)$l['qty'], 'naam' => h($l['name'])]);
+    if ($r['status'] === 'paid') $betaling = (int)$v['total'] === 0 ? 'Niets te betalen' : 'Betaald';
+    elseif (payAtPick($r)) $betaling = 'Nog te betalen: <b>' . eur($v['due']) . '</b>, contant bij het afhalen';
+    else $betaling = 'Nog te betalen: <b>' . eur($v['due']) . '</b>, contant bij de kraam, uiterlijk ' . h(nl(payDeadlineDate($r)));
+    $label = trim(preg_replace('/\s+/', ' ', (string)$label));
+    return ['nr' => $v['id'], 'voorwie' => $label !== '' ? h($label) : '(zonder naam)', 'naam' => h($r['name']), 'telefoon' => h($r['phone'] ?: '-'), 'email' => h($r['email'] ?: '-'),
+        'afhaaldag' => h(nl($r['date'])), 'tijdblok' => h(fslot($r['slot'])), 'regels' => $regels, 'totaal' => eur($v['total']), 'betaling' => $betaling,
+        'opmerking' => $v['note'] !== '' ? tpl('mail/melding-link-opmerking', ['opmerking' => nl2br(h($v['note']))]) : '', 'beheerlink' => h(BASE_URL . '/admin')];
+}
+// Meldt de eigenaar dat er via een eenmalige link is besteld (precies één keer per bestelling; pas als de bestelling echt geplaatst is: contant of betaald)
+function ownerNote($id) {
+    $to = notifyMail(); if ($to === '') return false;
+    $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
+    if (!$r || ($r['source'] ?? '') !== 'link' || !in_array($r['status'], ['paid', 'unpaid'])) return false;
+    if (q("update orders set ownmail=1 where id=? and ownmail=0", [$id])->rowCount() !== 1) return false;
+    $label = (string)q("select label from links where token=?", [(string)$r['link']])->fetchColumn();
+    [$subject, $html] = tplMail('mail/melding-link', ownerNoteVars($r, $label));
+    if ($html === '') return false; // sjabloon ontbreekt
+    return sendMail($to, $subject, $html);
+}
 // Mailt alle actieve bestellingen van één e-mailadres (voor als iemand zijn bevestiging kwijt is)
 function lookupMail($email) {
     $rows = q("select * from orders where lower(email)=? and status in ('paid','unpaid') and created>=? order by date,slot,id", [$email, (int)(getS()['seasonStart'] ?? 0)])->fetchAll(PDO::FETCH_ASSOC); // alleen het huidige seizoen
@@ -770,7 +800,7 @@ function syncPay($r) {
     if (($r['paid_amt'] ?? null) !== null || (string)($r['top_id'] ?? '') !== '') return syncTop($r); // bijbetaling: de eerste betaling is al verwerkt
     $p = mollie('payments/' . $r['pay_id']); $st = $p['status'] ?? '';
     if ($st === 'paid') { // ook voor handmatige bestellingen ('unpaid') die later via de betaallink zijn betaald; die krijgen opnieuw een bon, nu als betaald
-        if (q("update orders set status='paid', paid_amt=null, method='mollie', paid_at=? where id=? and status in ('pending','unpaid')", [(!empty($p['paidAt']) && strtotime($p['paidAt'])) ? strtotime($p['paidAt']) : time(), $r['id']])->rowCount() === 1) { invEnsure((int)$r['id']); receipt($r['id'], $r['status'] === 'unpaid', $r['status'] === 'unpaid'); }
+        if (q("update orders set status='paid', paid_amt=null, method='mollie', paid_at=? where id=? and status in ('pending','unpaid')", [(!empty($p['paidAt']) && strtotime($p['paidAt'])) ? strtotime($p['paidAt']) : time(), $r['id']])->rowCount() === 1) { invEnsure((int)$r['id']); receipt($r['id'], $r['status'] === 'unpaid', $r['status'] === 'unpaid'); ownerNote((int)$r['id']); }
         return ['paid'];
     }
     if ($st === 'pending') return ['checking'];
@@ -814,6 +844,8 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif (preg_match('#^admin/order/\d+/maildoc$#', $path)) $a = ['Factuur gemaild ' . $n, (string)($b['no'] ?? '')];
     elseif (preg_match('#^admin/order/\d+$#', $path) && $m === 'PATCH') $a = isset($b['done']) ? [$b['done'] ? 'Bestelling afgehaald ' . $n : 'Afhalen ongedaan gemaakt ' . $n, ''] : ['Betaalstatus gewijzigd ' . $n, (string)($b['status'] ?? '') . (!empty($b['reason']) ? ': ' . mb_substr((string)$b['reason'], 0, 100) : '')];
     elseif ($path === 'admin/settings') $a = ['Instellingen gewijzigd', ''];
+    elseif ($path === 'admin/settings/notify' && $m === 'PUT') $a = ['Meldingsadres gewijzigd', trim((string)($b['email'] ?? '')) !== '' ? trim((string)$b['email']) : 'uitgezet'];
+    elseif ($path === 'admin/settings/notify/test') $a = ['Testmelding verstuurd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
     elseif ($path === 'admin/walkin/products') $a = ['Kraamproducten gewijzigd', ''];
@@ -1162,6 +1194,7 @@ if ($path === 'order' && $m === 'POST') {
         if ($lk && !$free && linkCash($lk) === 'pickup') q("update orders set paypick=1 where id=?", [$r['id']]);
         if ($lk && (int)$r['total'] < 1) { q("update orders set status='paid', paid_at=coalesce(paid_at,?) where id=?", [time(), $r['id']]); invEnsure((int)$r['id']); } // 100% korting: niets te betalen
         receipt((int)$r['id']); // bevestiging met bon en betaaldeadline per mail
+        if ($lk) ownerNote((int)$r['id']); // melding aan de eigenaar
         out(['ok' => true, 'token' => $r['token']]);
     }
     if (MOLLIE_KEY === '') out(['err' => 'Online bestellen is nu niet mogelijk. Kom gerust langs bij de kraam.'], 503);
@@ -1169,7 +1202,7 @@ if ($path === 'order' && $m === 'POST') {
     if (isset($r['err'])) out($r, 400);
     if (ORDER_BOT_CHECK) q("insert into lookups values(?,?)", ['c:' . ($_SERVER['REMOTE_ADDR'] ?? ''), time()]);
     if (!$claim($r['id'])) out(['err' => 'Deze link is al gebruikt.'], 400);
-    if ($lk && (int)$r['total'] < 1) { q("update orders set status='paid', paid_at=coalesce(paid_at,?) where id=?", [time(), $r['id']]); invEnsure((int)$r['id']); receipt((int)$r['id']); out(['ok' => true, 'token' => $r['token']]); } // 100% korting: niets te betalen
+    if ($lk && (int)$r['total'] < 1) { q("update orders set status='paid', paid_at=coalesce(paid_at,?) where id=?", [time(), $r['id']]); invEnsure((int)$r['id']); receipt((int)$r['id']); ownerNote((int)$r['id']); out(['ok' => true, 'token' => $r['token']]); } // 100% korting: niets te betalen
     $p = mollie('payments', [
         'amount' => ['currency' => 'EUR', 'value' => number_format($r['total'] / 100, 2, '.', '')],
         'description' => 'Oliebollen bestelling #' . $r['id'],
@@ -1787,6 +1820,21 @@ if (strpos($path, 'admin/') === 0) {
             }
             out(['ok' => true, 'credit' => $cn]);
         }
+    }
+    if ($path === 'admin/settings/notify' && $m === 'GET') out(['email' => notifyMail(), 'fromConfig' => defined('NOTIFY_EMAIL') && trim((string)NOTIFY_EMAIL) !== '']);
+    if ($path === 'admin/settings/notify' && $m === 'PUT') {
+        $e = trim((string)($body['email'] ?? ''));
+        if ($e !== '' && !filter_var($e, FILTER_VALIDATE_EMAIL)) out(['err' => 'Dat e-mailadres klopt niet. Controleer het of laat het leeg om geen meldingen te krijgen.'], 400);
+        q("insert or replace into settings values('notify',?)", [json_encode(['email' => $e])]);
+        out(['ok' => true]);
+    }
+    if ($path === 'admin/settings/notify/test' && $m === 'POST') { // proefmelding met voorbeeldgegevens, om te controleren dat het adres werkt
+        $to = notifyMail(); if ($to === '') out(['err' => 'Er is nog geen meldingsadres ingesteld. Vul het adres in en sla de instellingen op.'], 400);
+        $fake = ['id' => 0, 'name' => 'Voorbeeld Klant', 'phone' => '06-12345678', 'email' => 'klant@voorbeeld.nl', 'date' => date('Y-m-d'), 'slot' => '13:15', 'items' => json_encode([['id' => 'x', 'name' => 'Oliebol', 'qty' => 12, 'price' => 100]]),
+            'total' => 1200, 'discount' => 0, 'adjust' => 0, 'vat' => null, 'status' => 'unpaid', 'paypick' => 1, 'token' => '', 'note' => 'Dit is een voorbeeld.', 'created' => time()];
+        [$subject, $html] = tplMail('mail/melding-link', ownerNoteVars($fake, 'Voorbeeld'));
+        if ($html === '') out(['err' => 'Het sjabloon templates/mail/melding-link.html ontbreekt.'], 500);
+        out(sendMail($to, 'TEST - ' . $subject, $html) ? ['ok' => true, 'to' => $to] : ['err' => 'Mailen is niet gelukt. Controleer of de server mails kan versturen.']);
     }
     if ($path === 'admin/settings' && $m === 'PUT') {
         $dts = []; foreach ((array)($body['dates'] ?? []) as $x) { $n = normDate($x); if ($n === null) out(['err' => 'Ongeldige afhaaldag: ' . $x . '. Gebruik dag-maand-jaar, bijvoorbeeld 30-12-2026.'], 400); $dts[$n] = $n; }

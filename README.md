@@ -11,7 +11,7 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - Bon per e-mail en online, met QR-code
 - Zakelijke bestellingen met factuur (pdf)
 - Eigen naam, logo, pictogram en voettekst via `config.php`, geen aanpassing van de code nodig
-- Eenmalige bestellinks die u zelf aan een klant stuurt (mailen is niet verplicht). Een wizard stelt de vragen stap voor stap, het formulier kan ook. De klant kan een vaste tijd krijgen, zelf een dag en tijdblok kiezen, of een afwijkende dag buiten de ingestelde dagen krijgen, met een vaste tijd of een tijd die de klant zelf opgeeft tussen twee tijden die u instelt (bijvoorbeeld de openingstijden)
+- Eenmalige bestellinks die u zelf aan een klant stuurt (mailen is niet verplicht), met op wens een melding in uw eigen mailbox zodra erop besteld is. Een wizard stelt de vragen stap voor stap, het formulier kan ook. De klant kan een vaste tijd krijgen, zelf een dag en tijdblok kiezen, of een afwijkende dag buiten de ingestelde dagen krijgen, met een vaste tijd of een tijd die de klant zelf opgeeft tussen twee tijden die u instelt (bijvoorbeeld de openingstijden)
 
 **Voor de kraam**
 - `/admin`: bestellingen, capaciteit per tijdvak, productlimieten, voorraad, seizoenen, terugbetalingen, creditfacturen, facturenoverzicht, gebruikersbeheer met rollen en auditlog; ververst zichzelf elke 30 seconden
@@ -72,7 +72,7 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 | `kraam.html`, `private/js/kraam.js` | Bestellingen aan de kraam (alleen na inloggen) |
 | `klantscherm.html`, `assets/js/klantscherm.js` | Klantscherm (alleen nummers; sleutel `KLANT_KEY` of `KIOSK_KEY`) |
 | `kiosk.html`, `assets/js/kiosk.js` | Kijkscherm (gegevens alleen met de sleutel `KIOSK_KEY` of na inloggen) |
-| `templates/mail/` | E-mailtemplates (bon, betalingen, links) |
+| `templates/mail/` | E-mailtemplates (bon, betalingen, links, melding aan u bij een bestelling via een eenmalige link) |
 | `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
 | `templates/klantscherm/` | Teksten en slides van het klantscherm |
 | `templates/bon/` | Layout van bon, sticker en label (SVG, te bewerken in Inkscape, zie `docs/bonnen-svg.md`) |

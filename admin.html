@@ -144,6 +144,11 @@
  <div data-style="margin-top:6px"><label><input type="checkbox" id="aovr"> Link <b>/voorrang</b> actief</label><br><small>Aan: via die link kan altijd besteld worden (tijdblok vol en productlimiet worden genegeerd) en contant betalen kan altijd. Uit: de link stuurt door naar het gewone formulier.</small></div>
  </div>
  <div data-style="margin-top:6px"><label><input type="checkbox" id="afb"> Doorsturen naar het hoofdadres (<span id="afbu"></span>)</label><br><small>Aan: wie de site via een ander adres opent (bijv. www of een tweede domein) wordt doorgestuurd naar het adres uit <code>BASE_URL</code> in config.php. Dit geldt voor het bestelformulier, /opmerking en /voorrang; /admin, /prep en /pickup worden nooit doorgestuurd. Controleer eerst of dat adres klopt; met <code>?nobase=1</code> achter het adres slaat u de doorverwijzing over.</small></div>
+ <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
+ <b>Melding bij een bestelling via een eenmalige link</b>
+ <div data-style="margin-top:6px"><label>Uw eigen e-mailadres<br><input id="nmail" type="email" placeholder="u@voorbeeld.nl" maxlength="120" autocomplete="off" data-style="width:20em"></label> <button data-onclick="notifyTest()">Stuur een testmelding</button> <span id="nmsg" data-style="color:#176b2c"></span></div>
+ <small>Zodra een klant met een eenmalige link een bestelling heeft geplaatst (contant gekozen, of online betaald), krijgt u hier een mail met wie, wat en wanneer. Leeg laten = geen meldingen. Alleen bestellingen via een eenmalige link, niet de gewone bestellingen. De testmelding bewaart het adres meteen.</small>
+ </div>
  <p>Afhaaldagen (DD-MM-JJJJ, één per regel)<br><textarea id="dates" rows="3" data-onblur="valDates(true)" data-oninput="valDates(false)"></textarea><div id="datesval" data-style="font-size:13px"></div>
  &nbsp;Tijdblokken (één per regel)<br><textarea id="slots" rows="6" cols="26" data-onblur="valSlots(true)" data-oninput="valSlots(false)" placeholder="10:30 - 11:00"></textarea><div id="slotsval" data-style="font-size:13px"></div></p>
  <p><b>Maximum per tijdblok</b> (leeg = standaard, 0 = geblokkeerd)</p><div id="capt" data-style="overflow-x:auto"></div>
