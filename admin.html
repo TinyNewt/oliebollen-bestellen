@@ -196,26 +196,33 @@
 </details>
 <details class="adm" id="ksl" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Klantscherm: slides en timing</b></summary>
 <div data-style="margin-top:8px"><small data-style="color:#555">Het klantscherm toont de nummers en wisselt dat af met slides over het hele scherm (koffie, weetjes en dergelijke). Hier stelt u in hoe vaak en hoe lang, en welke slides meedoen. De teksten zelf staan in de map templates/klantscherm; nieuwe bestanden daar doen vanzelf mee.</small></div>
-<h3 class="kh">Timing</h3>
+<h3 class="kh">Als er nummers op het scherm staan</h3>
+<div class="kcf">
+ <label for="kc-slides">Slides tonen</label><span><input id="kc-slides" type="checkbox" data-onchange="ksRonde()"> tussen de nummers</span>
+ <small>Uit: alleen de nummers, er komt nooit een slide.</small>
+ <label for="kc-overzicht">Nummers zichtbaar</label><span><input id="kc-overzicht" type="number" min="3" max="3600" data-oninput="ksRonde()"> sec</span>
+ <small>Zo lang staat alleen het overzicht met de nummers in beeld, voordat er weer een slide komt.</small>
+ <label for="kc-duur">Slide zichtbaar</label><span><input id="kc-duur" type="number" min="3" max="300" data-oninput="ksRonde()"> sec</span>
+ <small>Zo lang blijft een slide over het hele scherm staan (3 tot 300).</small>
+ <small id="kc-ronde" data-style="font-weight:700;color:#176b2c"></small>
+ <label for="kc-pauze">Rust na een wijziging</label><span><input id="kc-pauze" type="number" min="0" max="300"> sec</span>
+ <small>Na een nieuw nummer, een klaar of een afgehaald nummer komt er zoveel seconden geen slide, zodat klanten het rustig kunnen zien.</small>
+</div>
+<h3 class="kh">Als de wachtrij leeg is</h3>
+<div class="kcf">
+ <label for="kc-leeg">Alleen slides</label><span><input id="kc-leeg" type="checkbox"> afwisselen</span>
+ <small>Staat er niets in de wachtrij, dan wisselen alleen de slides elkaar af. Uit: gewoon zoals hierboven.</small>
+ <label for="kc-leegduur">Slide zichtbaar</label><span><input id="kc-leegduur" type="number" min="3" max="300"> sec</span>
+ <small>Zo lang blijft elke slide staan als er geen nummers zijn (3 tot 300).</small>
+</div>
+<h3 class="kh">Overig</h3>
 <div class="kcf">
  <label for="kc-poll">Nummers verversen</label><span><input id="kc-poll" type="number" min="2" max="60"> sec</span>
  <small>Hoe vaak het scherm de nieuwste nummers ophaalt (2 tot 60). Vaker is actueler, maar kost meer mobiel internet.</small>
- <label for="kc-beurt">Een beurt duurt</label><span><input id="kc-beurt" type="number" min="0" max="3600"> sec</span>
- <small>Elke beurt komt er één slide over het hele scherm. 0 = nooit een slide, alleen de nummers.</small>
- <label for="kc-duur">Een slide blijft staan</label><span><input id="kc-duur" type="number" min="3" max="300"> sec</span>
- <small>3 tot 300. Dit moet korter zijn dan een beurt.</small>
- <label for="kc-overzicht">Nummers tussen twee slides</label><span><input id="kc-overzicht" type="number" min="0" max="3600"> sec</span>
- <small>0 = het overzicht met de nummers vult de rest van de beurt. Vult u hier iets in, dan is een beurt zo lang als dit plus de duur van een slide.</small>
- <label for="kc-pauze">Rust na een wijziging</label><span><input id="kc-pauze" type="number" min="0" max="300"> sec</span>
- <small>Na een nieuw nummer, een klaar of een afgehaald nummer komt er zoveel seconden geen slide, zodat klanten het rustig kunnen zien.</small>
  <label for="kc-wissel">Tekst onderaan wisselt</label><span><input id="kc-wissel" type="number" min="3" max="60"> sec</span>
  <small>De tekst onderaan wisselt om de zoveel seconden (3 tot 60).</small>
  <label for="kc-nieuw">Net klaar: nummer pulseert</label><span><input id="kc-nieuw" type="number" min="0" max="300"> sec</span>
  <small>Een nummer dat net klaar is valt zoveel seconden extra op. 0 = niet.</small>
- <label for="kc-leeg">Lege wachtrij</label><span><input id="kc-leeg" type="checkbox"> alleen slides afwisselen</span>
- <small>Staat er niets in de wachtrij, dan wisselen alleen de slides elkaar af. Uit: gewoon om de beurt.</small>
- <label for="kc-leegduur">Slide bij lege wachtrij</label><span><input id="kc-leegduur" type="number" min="3" max="300"> sec</span>
- <small>Zo lang blijft elke slide staan als de wachtrij leeg is (3 tot 300).</small>
 </div>
 <h3 class="kh">Slides</h3>
 <small data-style="color:#555">Zet een slide uit om hem over te slaan. Bij "elke ... beurt" komt een slide extra vaak terug: bijvoorbeeld 3 betekent elke derde beurt. De andere slides vullen de beurten daartussen. Leeg of 0 = gewoon om de beurt.</small>

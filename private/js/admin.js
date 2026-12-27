@@ -839,11 +839,12 @@ document.addEventListener('keydown',e=>{
 
 // voorbeeld van de klantscherm-slides (uitklapmenu boven de links)
 let KSL=null;
-const KCN=['poll','beurt','duur','overzicht','pauze','wissel','nieuw','leegduur'];
+const KCN=['poll','duur','pauze','wissel','nieuw','leegduur'];
+function ksRonde(){const o=parseInt($('kc-overzicht').value,10)||0,d=parseInt($('kc-duur').value,10)||0;$('kc-ronde').textContent=$('kc-slides').checked?(o>0&&d>0?'Een hele ronde duurt '+(o+d)+' seconden: '+o+' alleen de nummers, daarna '+d+' een slide.':''):'Er komen geen slides, alleen de nummers.'}
 async function ksSettings(){ // timing en slides uit het beheer laden
   const r=await api('api/admin/klant-instellingen');
   if(!r||r.err){$('kcm').textContent=(r&&r.err)||'Instellingen ophalen mislukt.';return}
-  KCN.forEach(k=>{$('kc-'+k).value=r.cfg[k]});$('kc-leeg').checked=!!r.cfg.leeg;
+  KCN.forEach(k=>{$('kc-'+k).value=r.cfg[k]});$('kc-leeg').checked=!!r.cfg.leeg;$('kc-slides').checked=r.cfg.beurt>0;$('kc-overzicht').value=r.cfg.overzicht>0?r.cfg.overzicht:Math.max(3,(r.cfg.beurt||60)-r.cfg.duur);ksRonde();
   $('ksrows').innerHTML=r.slides.map(x=>{
     const te=x.kind!=='melding';
     const extra=x.kind==='online'?'Pas zichtbaar vanaf <input class="ksx" type="number" min="1" max="50" value="'+x.x+'"> te late online bestellingen.'
@@ -855,6 +856,9 @@ async function ksSettings(){ // timing en slides uit het beheer laden
 }
 async function ksSave(){
   const b={leeg:$('kc-leeg').checked,slides:{}};KCN.forEach(k=>b[k]=$('kc-'+k).value);
+  const ov=parseInt($('kc-overzicht').value,10)||0,du=parseInt($('kc-duur').value,10)||0;
+  if(ov<3){$('kcm').textContent='Vul bij "Nummers zichtbaar" minstens 3 seconden in.';return}
+  b.overzicht=ov;b.beurt=$('kc-slides').checked?ov+du:0; // een ronde = overzicht + slide; geen slides = beurt 0
   document.querySelectorAll('#ksrows .ksr').forEach(r=>{const on=r.querySelector('.kson').checked,k=r.querySelector('.ksk').value,x=r.querySelector('.ksx'),kind=r.dataset.kind;
     if(kind==='melding')b.slides[r.dataset.n]={on,k};else b[kind]={on,k,[kind==='online'?'vanaf':'min']:x.value}});
   const j=await api('api/admin/klant-instellingen','PUT',b);
@@ -899,7 +903,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;
