@@ -89,7 +89,8 @@ function days(){
   const s=$('d'),cur=s.value,XD=LINK&&LINK.xdates||[],AD=(LINK&&LINK.choose?cfg.dates.filter(x=>LINK.dates.includes(x)):cfg.dates).concat(XD).sort(),AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots,fl=d=>!OVR&&!XD.includes(d)&&AS.every(t=>cfg.used[d][t]>=cfg.limits[d][t]||(blocked[d]||{})[t]);
   s.innerHTML='<option value="" disabled selected>Kies een dag…</option>'+AD.map(d=>
     `<option value="${d}" ${fl(d)?'disabled':''}>${day(d)}${fl(d)?' (volgeboekt)':''}</option>`).join('');
-  s.value=cur&&AD.includes(cur)&&!fl(cur)?cur:(LINK&&AD.length===1&&!LINK.dates.length&&LINK.free&&LINK.free.fixed?AD[0]:'');if(!s.value)s.selectedIndex=0; // toon altijd de tekst 'Kies een dag…'
+  s.value=cur&&AD.includes(cur)&&!fl(cur)?cur:(LINK&&LINK.choose&&AD.length===1&&!fl(AD[0])?AD[0]:'');if(!s.value)s.selectedIndex=0; // toon altijd de tekst 'Kies een dag…'; is er via de link maar één dag mogelijk, dan staat die al ingevuld
+  if(s.value&&PAYNOTE)PAYNOTE(s.value);
 }
 function slots(){
   if(LINK&&!LINK.choose)return;
