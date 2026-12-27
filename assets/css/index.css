@@ -32,7 +32,11 @@ footer a{color:var(--red)}
 textarea{width:100%;padding:10px;margin:4px 0;font:16px system-ui,sans-serif;border:1px solid #cdb988;border-radius:8px;background:#fffdf7;color:var(--ink);min-height:84px;resize:vertical}
 body:not(.ext) .xt,body.ext .xl{display:none!important}
 .xl{text-align:center;margin:10px 0}.xl a{color:var(--red)}
-.pm{display:flex;gap:8px;align-items:flex-start;padding:6px 0;cursor:pointer}.pm input{width:auto;margin:4px 0 0}
+.pm{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:8px 0 0;border:2px solid #ecd9a8;border-radius:10px;background:#fffdf7;cursor:pointer}
+.pm input{width:auto;margin:3px 0 0;accent-color:var(--red)}
+.pm:has(input:checked){border-color:var(--red);background:var(--cream)}
+.pm .pt b,.pm .pt small{display:block}
+.pm .pt small{margin-top:2px;color:#6b5a45;line-height:1.35}
 .dl{background:#fdecea;border:2px solid var(--red);border-radius:8px;padding:8px 10px;margin-top:8px;color:#7d1015}
 .pb{display:flex;align-items:center;gap:6px;font-size:14px;color:#7a6850;margin-top:4px}.pb input{width:64px;margin:0;padding:5px;text-align:center}
 
