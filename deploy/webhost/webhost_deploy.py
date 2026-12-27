@@ -58,6 +58,22 @@ VEROUDERD = (
     "templates/bon/voorbeeld/bon-sticker.svg",
     "templates/site/klantscherm-melding-5-weetjes.html",
     "templates/site/klantscherm-voorbestelling.html",
+    # de klantschermteksten staan sinds kort in templates/klantscherm/; de kopieen in templates/site/ doen niets meer
+    "templates/site/klantscherm-onderaan.html",
+    "templates/site/klantscherm-onderaan-telaat.html",
+    "templates/site/klantscherm-rechts.html",
+    "templates/site/klantscherm-telaat-kraam.html",
+    "templates/site/klantscherm-telaat-online.html",
+) + tuple("templates/site/klantscherm-melding-%s.html" % n for n in (
+    "1-afhalen", "2-koffie", "3-draaiorgel", "4-nieuwjaar", "5-opwarmen", "6-weetjes-geschiedenis", "7-weetjes-oudjaar",
+    "8-weetjes-bakken", "9-weetjes-calorieen", "10-weetjes-krenten", "11-weetjes-wereld", "12-weetjes-donut",
+    "13-weetjes-cijfers",
+)) + (
+    # uit eerdere zips: uitleg die niet op de webhost hoort
+    "README.md",
+    "docs/kiosk.md",
+    "docs/klantscherm-opwarmen.png",
+    "docs/klantscherm-weetjes.png",
 )
 
 
