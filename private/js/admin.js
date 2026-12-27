@@ -667,7 +667,7 @@ const LK={};
 /* ---------- link maken in stappen (wizard) ---------- */
 const WZ_N=9;
 let WZ=null; // {step,d,res,busy,asking}
-const wzNew=()=>({kind:'choose',days:null,slots:null,day:'',slot:'',own:'',from:'',to:'',name:'',dtype:'',dval:'',cash:'default',limits:true,closing:true,msg:'',send:'copy',email:''});
+const wzNew=()=>({kind:'choose',days:null,slots:null,day:'',slot:'',own:'',from:'',to:'',name:'',dtype:'',dval:'',cash:'pickup',limits:true,closing:true,msg:'',send:'copy',email:''});
 const wzT=v=>{const t=normT(String(v||''));return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:''};
 const wzDay=d=>day(d)+' '+String(d).slice(0,4);
 const wzVal=d=>{const v=parseFloat(String(d.dval).replace(',','.'))||0;return d.dtype==='pct'?Math.min(100,Math.round(v)):Math.round(v*100)};
