@@ -120,6 +120,10 @@ Alle tijden staan in seconden in `config.php`. Zonder instelling gelden de stand
 | `KLANT_NIEUW_DUUR` | 30 | een nummer dat net klaar is, pulseert zoveel seconden (0 = niet) |
 | `KLANT_LEEG_MELDINGEN` | true | staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af (false = altijd gewoon een melding per beurt van `KLANT_BEURT_SEC` seconden) |
 | `KLANT_LEEG_DUUR` | 20 | bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300) |
+
+#### Dataverbruik (mobiel internet)
+
+De meldingen en de tekst rechts (samen ongeveer 60 KB) haalt het scherm maar één keer op en onthoudt het, met een versienummer. Daarna krijgt het bij elke verversing alleen de nummers terug: ongeveer 1,7 KB per keer inclusief de kopregels van het verzoek, bij 5 seconden dus ruim 1 MB per uur (voorheen ongeveer 60 KB per keer, dus zo'n 45 MB per uur zonder compressie). Past u een tekst in `templates/klantscherm/` aan, dan krijgt het scherm bij de eerstvolgende verversing alles opnieuw. De antwoorden worden ingepakt (gzip) als de browser dat aankan. De pagina zelf en `klantscherm.css` en `klantscherm.js` (samen zo'n 110 KB) worden alleen opnieuw geladen als u het scherm herlaadt, en het scherm herlaadt zichzelf elke 6 uur. Wilt u nog zuiniger zijn, zet dan `KLANT_VERVERS` hoger (bijvoorbeeld 10).
 | `KLANT_MELDING_1_BEURTEN` | 3 | melding 1 (afhalen) komt om de 3 beurten terug (2 tot 100, 0 = gewoon om de beurt) |
 | `KLANT_TELAAT_ONLINE_BEURTEN` | 4 | de melding "online bestellingen te laat" komt om de 4 beurten terug, zolang die situatie speelt (2 tot 100, 0 = nooit) |
 | `KLANT_TELAAT_ONLINE_VANAF` | 1 | vanaf hoeveel te late online bestellingen die melding komt |

@@ -137,6 +137,12 @@ function securityHeaders() {
 }
 securityHeaders();
 function out($d, $code = 200) { http_response_code($code); header('Content-Type: application/json'); echo json_encode($d); exit; }
+// Zoals out(), maar ingepakt (gzip) als de browser dat aankan: een JSON-antwoord wordt daar zo'n vijf keer kleiner van
+function outGz($d, $code = 200) {
+    $j = json_encode($d); http_response_code($code); header('Content-Type: application/json'); header('Vary: Accept-Encoding');
+    if (strlen($j) > 600 && function_exists('gzencode') && !ini_get('zlib.output_compression') && !headers_sent() && stripos((string)($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip') !== false && ($z = gzencode($j, 6)) !== false) { header('Content-Encoding: gzip'); $j = $z; }
+    echo $j; exit;
+}
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function eur($c) { return '€ ' . number_format($c / 100, 2, ',', '.'); }
 // Uiterste betaaldatum (Y-m-d): standaard de sluitingsdatum uit de instellingen; bij een afwijkende afhaaldatum/-tijd de dag vóór het afhalen
@@ -865,8 +871,12 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
             if (($h = trim(tpl('klantscherm/klantscherm-telaat-kraam', ['wacht' => $min]))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $ek))];
         }
     }
-    $tekst = ['onderaan' => array_slice($onder, 0, 30), 'rechts' => tpl('klantscherm/klantscherm-rechts'), 'meldingen' => $meldingen];
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60), 'extra' => $extra]);
+    // Zuinig met mobiel internet: de meldingen en de tekst rechts (samen zo'n 60 KB) veranderen bijna nooit. Het scherm onthoudt ze en geeft in ?tv= het versienummer door; klopt dat, dan blijven ze weg uit het antwoord. Een ouder scherm zonder tv krijgt alles.
+    $vast = ['rechts' => tpl('klantscherm/klantscherm-rechts'), 'meldingen' => $meldingen];
+    $tv = substr(md5(json_encode($vast)), 0, 12);
+    $tekst = ['onderaan' => array_slice($onder, 0, 30)];
+    if ((string)($_GET['tv'] ?? '') !== $tv) $tekst += $vast;
+    outGz(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tv' => $tv, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60), 'extra' => $extra]);
 }
 if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aan startscherm" een app zonder adresbalk maakt. Geen gegevens: het geeft alleen de link terug die de pagina zelf opgaf.
     $u = (string)($_GET['u'] ?? '');

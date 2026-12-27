@@ -3,6 +3,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
+  var TV = ''; // versie van de meldingen die dit scherm al heeft
   var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var tickKey = '', RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
@@ -18,13 +19,14 @@
 
   function get() {
     var x = new XMLHttpRequest();
-    x.open('GET', 'api/klant/data' + (KEY ? '?key=' + KEY : ''), true);
+    var q = []; if (KEY) q.push('key=' + KEY); if (TV) q.push('tv=' + TV); // tv: versie van de meldingen die dit scherm al heeft (de server stuurt ze dan niet nog eens mee)
+    x.open('GET', 'api/klant/data' + (q.length ? '?' + q.join('&') : ''), true);
     x.timeout = 8000;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
       setTimeout(get, inst().poll * 1000);
       var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
-      if (x.status === 200 && j && j.open) { D = j; texts(j.tekst); got = new Date().getTime(); lastOk = got; errMsg = ''; draw(); if (got - START > 6 * 3600 * 1000) location.reload(); }
+      if (x.status === 200 && j && j.open) { D = j; texts(j.tekst); if (j.tekst && j.tekst.meldingen) TV = j.tv || ''; got = new Date().getTime(); lastOk = got; errMsg = ''; draw(); if (got - START > 6 * 3600 * 1000) location.reload(); }
       else { errMsg = (j && j.err) ? j.err : 'Geen verbinding'; if (x.status === 403) D = null; draw(); }
     };
     try { x.send(); } catch (e) { errMsg = 'Geen verbinding'; draw(); setTimeout(get, 5000); }
@@ -47,9 +49,10 @@
   function texts(t) {
     if (!t) return;
     if (t.onderaan && t.onderaan.length) { var tk = JSON.stringify(t.onderaan); if (tk !== tickKey) { tickKey = tk; TICK = t.onderaan; ti = 0; $('tick').innerHTML = esc(TICK[0]); } } // andere teksten (bijv. bij te lange wachttijd): meteen tonen
-    if (t.rechts !== trHtml) { trHtml = t.rechts; $('tr').innerHTML = trHtml || ''; sig = ''; }
-    var key = JSON.stringify(t.meldingen || []);
-    if (key !== vbKey) { vbKey = key; vbList = t.meldingen || []; if (!vbList.length && vbShown && !exs().length) vbHide(true); }
+    if (t.rechts !== undefined && t.rechts !== trHtml) { trHtml = t.rechts; $('tr').innerHTML = trHtml || ''; sig = ''; } // rechts en meldingen ontbreken als de server ziet dat dit scherm ze al heeft
+    if (!t.meldingen) return;
+    var key = JSON.stringify(t.meldingen);
+    if (key !== vbKey) { vbKey = key; vbList = t.meldingen; if (!vbList.length && vbShown && !exs().length) vbHide(true); }
   }
   // meldingen over het hele scherm: elk bestand templates/klantscherm/klantscherm-melding-*.html komt om de beurt; zonder bestanden nooit
   // er zijn twee lagen (vb en vb2), zodat de ene melding in de andere kan overvloeien zonder dat het gewone scherm doorschemert
