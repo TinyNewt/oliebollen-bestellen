@@ -603,15 +603,19 @@ async function loadLinks(){
     return `<tr data-style="border-top:1px solid #ddd"><td data-style="padding:5px">${l.choose?'<b>Klant kiest</b>'+(()=>{try{const x=JSON.parse(l.cdates||'null');return x?'<br><small>'+x.map(day).join(', ')+'</small>':''}catch(e){return ''}})():day(l.date)+' '+String(l.date).slice(0,4)+', '+esc(fs(l.slot))}${l.caps?'<br><small>limieten gelden</small>':''}${l.closing?'<br><small>sluitingstijd geldt</small>':''}${l.cashmode==='default'?'<br><small>contant: algemene instelling</small>':''}${l.label?'<br><small>'+esc(l.label)+'</small>':''}${l.cashmode==='pickup'?'<br><small>contant: pas bij afhalen</small>':l.cashmode==='off'?'<br><small>alleen online betalen</small>':''}${l.dval>0?'<br><small>korting '+(l.dtype==='pct'?l.dval+'%':eur(l.dval))+'</small>':''}${l.sent?'<br><small>gemaild naar '+esc(l.email)+' ('+fmtT(l.sent)+')</small>':''}</td><td data-style="padding:5px">${st}</td>
      <td data-style="padding:5px;white-space:nowrap"><button data-onclick="copyLink('${l.token}')">Kopieer link</button> <button data-onclick="mailLinkTo('${l.token}')">Mail</button> <button data-onclick="delLink('${l.token}')">${l.order?'Verwijder':'Intrekken'}</button></td></tr>`}).join('')+'</table>':'<small>Nog geen links gemaakt.</small>';
 }
-async function makeLink(mail){
+async function makeLink(){
   if(!lkChoose()&&!isoD($('lkd').value)){$('lkmsg').textContent='Vul een geldige dag in (dag-maand-jaar, bijv. 30-12-2026).';return}
   const slot=$('lks').value||$('lkt').value.trim(), em=$('lke').value.trim();
-  if(mail&&!em){$('lke').focus();$('lkmsg').textContent='Vul een e-mailadres in om te mailen.';return}
+  let mail=false;
+  if(em){ // adres ingevuld: eerst vragen of de mail nu verstuurd moet worden
+    const c=await UI.dlg({title:'E-mail versturen?',body:'<p>Moet de link nu per e-mail naar <b>'+esc(em)+'</b> worden gestuurd?</p><p>Kies "Nee" als u de link zelf wilt versturen. De link wordt dan alleen aangemaakt.</p>',buttons:[{t:'Ja, mailen',v:'mail',cls:'pri'},{t:'Nee, alleen de link maken',v:'nomail'}]});
+    if(!c)return; mail=c.v==='mail';
+  }
   const lbody={date:isoD($('lkd').value),slot,label:$('lkl').value,message:$('lkm').value,email:mail?em:'',...lkDisc(),...lkExtra()};
   let j=await api('api/admin/link','POST',lbody);
   if(j.dup){if(!await dupAsk(j.lines))return;j=await api('api/admin/link','POST',{...lbody,confirm_dup:true})}
   if(j.err){$('lkmsg').textContent=j.err;return}
-  $('lkmsg').textContent=mail?(j.mailed?'Link gemaakt en gemaild naar '+em+'.':'Link gemaakt, maar mailen is mislukt. Kopieer de link en stuur hem zelf.'):'';const u=lkUrl(j.token);
+  $('lkmsg').textContent=mail?(j.mailed?'Link gemaakt en gemaild naar '+em+'.':'Link gemaakt, maar mailen is mislukt. Kopieer de link en stuur hem zelf.'):'Link gemaakt, er is niets gemaild. Kopieer de link en stuur hem zelf.';const u=lkUrl(j.token);
   $('lkout').innerHTML=`<div data-style="background:#eef7ee;border:1px solid #9fd1a6;border-radius:8px;padding:8px;margin-top:6px">Link klaar: <input readonly id="lkurl" value="${esc(u)}" data-style="width:100%" data-onfocus="this.select()"><button class="pri" data-onclick="copyLink('${j.token}')" data-style="margin-top:6px">Kopieer link</button></div>`;
   $('lkl').value='';loadLinks();
 }
