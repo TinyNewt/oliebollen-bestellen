@@ -1653,10 +1653,10 @@ if (strpos($path, 'admin/') === 0) {
             $cd = array_values(array_intersect($s0['dates'], (array)($body['cdates'] ?? [])));
             $want = array_map('normSlot', (array)($body['cslots'] ?? [])); $cs = array_values(array_filter($s0['slots'], function ($t) use ($want) { return in_array(normSlot($t), $want, true); })); // tolerant voor 10.30 / 10:30
             $xd = linkXdates($body['xdates'] ?? []);
-            foreach ((array)($body['xdates'] ?? []) as $x) if (normDate((string)$x) === null) out(['err' => 'Ongeldige afwijkende dag "' . h(mb_substr((string)$x, 0, 20)) . '". Gebruik dag-maand-jaar, bijvoorbeeld 31-12-2026.'], 400);
+            foreach ((array)($body['xdates'] ?? []) as $x) if (normDate((string)$x) === null) out(['err' => 'Ongeldige dag "' . h(mb_substr((string)$x, 0, 20)) . '". Gebruik dag-maand-jaar, bijvoorbeeld 31-12-2026.'], 400);
             foreach ($xd as $x) {
-                if ($x < date('Y-m-d')) out(['err' => 'De afwijkende dag ' . nl($x) . ' ' . substr($x, 0, 4) . ' is al voorbij.'], 400);
-                if (in_array($x, $s0['dates'], true)) out(['err' => nl($x) . ' staat al bij de ingestelde dagen. Vink die dag daar aan, dan kiest de klant een tijdblok.'], 400);
+                if ($x < date('Y-m-d')) out(['err' => 'De dag ' . nl($x) . ' ' . substr($x, 0, 4) . ' is al voorbij.'], 400);
+                if (in_array($x, $s0['dates'], true)) out(['err' => nl($x) . ' staat al bij de ingestelde dagen. Kies dan "De klant kiest zelf een tijdblok" en vink die dag aan.'], 400);
             }
             if (count($xd) > 10) out(['err' => 'Kies hooguit 10 afwijkende dagen.'], 400);
             if ($xd) { // afwijkende dag(en): de gewone dagen en tijdblokken vervallen; een vaste tijd, of een tijd die de klant zelf invult tussen twee tijden
@@ -1667,21 +1667,21 @@ if (strpos($path, 'admin/') === 0) {
                     $tt = $tf;
                 } else {
                     $tt = linkHm($body['tto'] ?? '');
-                    if ($tf === '' || $tt === '') out(['err' => 'Vul bij de afwijkende dag een geldige begin- en eindtijd in, bijvoorbeeld 11:30 en 17:30.'], 400);
+                    if ($tf === '' || $tt === '') out(['err' => 'Vul bij "de klant vult zelf een tijd in" een geldige begin- en eindtijd in, bijvoorbeeld 11:30 en 17:30.'], 400);
                     if ($tf >= $tt) out(['err' => 'De begintijd moet vóór de eindtijd liggen.'], 400);
                 }
             }
-            if (!$cd && !$xd) out(['err' => 'Kies minstens één dag, of voeg een afwijkende dag toe.'], 400);
+            if (!$cd && !$xd) out(['err' => 'Kies minstens één dag.'], 400);
             if ($cd && !$cs) out(['err' => 'Kies minstens één tijdblok.'], 400);
             $d = ''; $t = '';
         } else {
         $d = trim((string)($body['date'] ?? '')); $t = normSlot(mb_substr((string)($body['slot'] ?? ''), 0, 40));
         if (($d = normDate($d)) === null) out(['err' => 'Vul een geldige datum in (dag-maand-jaar).'], 400);
-        if ($t === '') out(['err' => 'Kies een tijdblok of vul een tijd in.'], 400);
+        if ($t === '') out(['err' => 'Kies een tijdblok, vul een tijd in, of laat de klant zelf een tijd invullen tussen twee tijden.'], 400);
         if (($t = normTime($t)) === null) out(['err' => 'Ongeldige tijd. Gebruik bijvoorbeeld 12:00.'], 400);
         }
         if (!empty($body['closing']) && $choose && $xd && linkClosed(['closing' => 1, 'choose' => 1, 'fonly' => $fonly, 'cdates' => $cd ? json_encode($cd) : null, 'xdates' => json_encode($xd)]))
-            out(['err' => 'Bestellen op de afwijkende dag kan niet meer: de sluitingstijd daarvoor (de dag ervoor om 23:59) is al verstreken, de link zou meteen gesloten zijn. Controleer de datum en het jaar, of zet "sluitingstijd geldt" uit.'], 400);
+            out(['err' => 'Bestellen op deze dag kan niet meer: de sluitingstijd daarvoor (de dag ervoor om 23:59) is al verstreken, de link zou meteen gesloten zijn. Controleer de datum en het jaar, of zet "sluitingstijd geldt" uit.'], 400);
         if (!empty($body['closing']) && !($choose && $xd) && date('Y-m-d H:i') > closingAt($d, $t)) // een link die meteen gesloten is, heeft geen zin
             out(['err' => $d === '' ? 'De sluitingstijd uit de instellingen is al verstreken, de link zou meteen gesloten zijn. Pas eerst de sluitingstijd aan, of zet "sluitingstijd geldt" uit.' : 'Afhalen op ' . nl($d) . ' ' . substr($d, 0, 4) . ' kan niet meer: de sluitingstijd daarvoor (de dag ervoor om 23:59) is al verstreken, de link zou meteen gesloten zijn. Controleer de datum en het jaar, of zet "sluitingstijd geldt" uit.'], 400);
         $tok = bin2hex(random_bytes(10));

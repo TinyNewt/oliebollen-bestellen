@@ -55,25 +55,20 @@
 <details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
 <small>Een klant kan met deze link één keer bestellen (standaard ook als de bestelperiode gesloten is). U bepaalt zelf of de afhaaltijd vastligt of dat de klant kiest, en of de limieten (volle tijdblokken, productlimieten) gelden. Betalen kan online of contant (met de betaaldeadline).</small>
 <div data-style="margin-top:8px"><b>Afhaaltijd</b><br>
- <label><input type="radio" name="lkmode" value="fix" data-onchange="lkMode()"> Vaste dag en tijd (u bepaalt; vul hieronder dag en tijd in)</label>
+ <label><input type="radio" name="lkmode" value="fix" data-onchange="lkMode()"> Vaste dag (u bepaalt; vul hieronder de dag in, met een vaste tijd of een tijd die de klant zelf invult)</label>
  <label data-style="margin-left:12px"><input type="radio" name="lkmode" value="choose" checked data-onchange="lkMode()"> De klant kiest zelf een tijdblok</label></div>
 <div id="lkch" data-style="margin-top:6px;padding:6px 8px;background:#f6f1e4;border-radius:6px">
- <div id="lkstd"><b>Toegestane dagen</b> <small>(uit de instellingen)</small><br><span id="lkcd"></span><br>
+ <b>Toegestane dagen</b> <small>(uit de instellingen)</small><br><span id="lkcd"></span><br>
  <b>Toegestane tijdblokken</b><br><span id="lkcs"></span>
- <div id="lkstdn" hidden data-style="margin-top:4px"><small><b>Vervallen:</b> zodra u hieronder een afwijkende dag toevoegt, gelden deze dagen en tijdblokken niet meer voor deze link.</small></div></div>
- <div data-style="margin-top:8px;padding-top:8px;border-top:1px dashed #cdb988"><b>Afwijkende dag</b> <small>(een dag buiten de ingestelde dagen)</small><br>
-  <input id="lkxd" placeholder="dd-mm-jjjj" inputmode="numeric" data-style="width:110px" data-onblur="lkXFmt()" data-onchange="lkXAdd()"> <button type="button" data-onclick="lkXAdd()">Dag toevoegen</button> <span id="lkxl"></span>
-  <div id="lkxt" hidden data-style="margin-top:4px">
-   <label><input type="radio" name="lkxm" value="free" checked data-onchange="lkPreview()"> De klant vult zelf een tijd in, tussen <input id="lkfa" placeholder="11:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkPreview()" data-onblur="fixT('lkfa')"> en <input id="lkfb" placeholder="17:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkPreview()" data-onblur="fixT('lkfb')"> uur</label><br>
-   <label><input type="radio" name="lkxm" value="fix" data-onchange="lkPreview()"> Vaste tijd voor de klant: <input id="lkfx" placeholder="13:15" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkXFix()" data-onblur="fixT('lkfx')"> uur</label></div>
-  <small>Met een afwijkende dag vervallen de gewone dagen en tijdblokken voor deze link. Bij "zelf een tijd invullen" ziet de klant een tijdveld (op 5 minuten nauwkeurig) tussen uw twee tijden, bijvoorbeeld de openingstijden. Bij "vaste tijd" ligt de tijd vast en kiest de klant alleen de dag (als u er meer toevoegt). Limieten per tijdblok gelden op een afwijkende dag niet.</small></div></div>
+ <div data-style="margin-top:4px"><small>Een dag buiten deze dagen, met een vaste tijd of een tijd die de klant zelf invult? Kies dan hieronder "Vaste dag" en vul de dag in.</small></div></div>
 <div data-style="margin-top:6px"><label><input type="checkbox" id="lkclo" checked data-onchange="lkPreview()"> <b>Sluitingstijd respecteren</b></label><br><small>Aan: de link werkt niet meer nadat het bestellen is gesloten (de sluitingstijd uit de instellingen; bij een afwijkende dag of tijd buiten de gewone afhaaldagen is dat het einde van de dag vóór het afhalen). Uit: de link blijft altijd bruikbaar.</small></div>
 <div data-style="margin-top:6px"><label><input type="checkbox" id="lkcaps" checked data-onchange="lkPreview()"> <b>Limieten respecteren</b></label><br><small>Aan: een vol tijdblok (max. bestellingen) en de productlimieten per tijdblok gelden ook voor deze link. Uit: de klant kan altijd bestellen. Staat standaard aan.</small></div>
 <div data-style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">
  <span id="lkfix" data-style="display:contents">
  <label>Dag<br><input id="lkd" placeholder="dd-mm-jjjj" inputmode="numeric" data-style="width:110px" data-oninput="lkFix()" data-onblur="fixD('lkd')"></label>
- <label>Tijdblok<br><select id="lks" data-onchange="lkFix()"></select></label>
- <label>of eigen tijd<br><input id="lkt" placeholder="bijv. 13:15" data-style="width:110px" data-oninput="lkFix()" data-onblur="fixT('lkt')"></label>
+ <label>Tijdblok<br><select id="lks" data-onchange="lkFixT()"></select></label>
+ <label>of eigen tijd<br><input id="lkt" placeholder="bijv. 13:15" data-style="width:110px" data-oninput="lkFixT()" data-onblur="fixT('lkt')"></label>
+ <label>of de klant vult zelf een tijd in tussen<br><input id="lkfa" placeholder="11:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkRng()" data-onblur="fixT('lkfa')"> en <input id="lkfb" placeholder="17:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkRng()" data-onblur="fixT('lkfb')"> uur</label>
  </span>
  <label>Contant betalen<br><select id="lkc" data-onchange="lkPreview()"><option value="default" selected>Volgens de algemene instelling</option><option value="deadline">Bij de kraam, vóór de deadline</option><option value="pickup">Pas bij het afhalen</option><option value="off">Niet toestaan (alleen online)</option></select></label>
  <label>Korting<br><input id="lkdv" type="number" min="0" step="0.01" placeholder="0" data-style="width:80px" data-oninput="lkPreview()"><select id="lkdt" data-onchange="lkPreview()"><option value="pct">%</option><option value="eur">€</option></select></label>
