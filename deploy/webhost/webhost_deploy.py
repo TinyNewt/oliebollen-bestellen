@@ -440,6 +440,21 @@ def smoke_test(site, log=print):
 
 # ---------------------------------------------------------------- het bijwerken zelf
 
+def onbekende_bestanden(doel, bestanden, map_="", diepte=0):
+    """Bestanden op de webhost die niet in de repo staan (alleen om te melden; data/ en config.php tellen niet mee)."""
+    bekend = set(bestanden)
+    uit = []
+    for n in doel.lijst(map_):
+        pad = (map_ + "/" + n) if map_ else n
+        if n in (".", "..") or n.endswith(TIJDELIJK) or pad == "config.php" or pad == "data" or pad in bekend:
+            continue
+        if diepte < 6 and doel.lijst(pad):
+            uit.extend(onbekende_bestanden(doel, bestanden, pad, diepte + 1))
+        elif not verboden(pad) and pad not in VEROUDERD:
+            uit.append(pad)
+    return uit
+
+
 def maak_plan(doel, bron, bestanden):
     nieuw, gewijzigd, gelijk, oud = [], [], [], {}
     for p in bestanden:
@@ -496,6 +511,13 @@ def uitvoeren(doel, cfg, modus, bron, stempel, log=print):
         if data is not None:
             weg[p] = data
             meld("  verouderd  " + p + "  (wordt verwijderd)")
+    onbekend = [p for p in onbekende_bestanden(doel, bestanden) if p not in weg]
+    if onbekend:
+        meld("Op de webhost staan %d bestanden die niet bij de site horen (blijven staan):" % len(onbekend))
+        for p in onbekend[:60]:
+            meld("  onbekend   " + p)
+        if len(onbekend) > 60:
+            meld("  ... en %d meer" % (len(onbekend) - 60))
     if modus == "controle":
         meld("Controle klaar: er is niets gewijzigd op de webhost.")
         return regels

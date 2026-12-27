@@ -156,6 +156,17 @@ def test_controle_meldt_verouderde_bestanden_maar_verwijdert_niets(wereld):
     assert boom(host) == voor
 
 
+def test_onbekende_bestanden_worden_gemeld_en_blijven_staan(wereld):
+    bron, host = wereld
+    schrijf(host, "eigen-logo.png", "van mij")
+    schrijf(host, "templates/mail/mijn-eigen.html", "van mij")
+    uit = deploy.uitvoeren(deploy.Lokaal(host), cfg(host), "live", bron, "20261227-153000", log=lambda t: None)
+    assert any("onbekend" in r and "eigen-logo.png" in r for r in uit)
+    assert any("onbekend" in r and "templates/mail/mijn-eigen.html" in r for r in uit)
+    assert not any("onbekend" in r and ("config.php" in r or "data/" in r) for r in uit)
+    assert lees(host, "eigen-logo.png") == b"van mij"
+
+
 def test_alleen_verouderd_opruimen_zonder_andere_wijzigingen(wereld):
     bron, host = wereld
     l = lambda t: None
