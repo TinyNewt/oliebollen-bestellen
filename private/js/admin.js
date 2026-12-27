@@ -607,6 +607,12 @@ async function loadLinks(){
     return `<tr data-style="border-top:1px solid #ddd"><td data-style="padding:5px">${l.choose?'<b>Klant kiest</b>'+(()=>{try{const x=JSON.parse(l.cdates||'null');return x&&!Number(l.fonly)?'<br><small>'+x.map(day).join(', ')+'</small>':''}catch(e){return ''}})()+(()=>{try{const x=JSON.parse(l.xdates||'null');return x&&x.length?'<br><small>vaste dag: '+x.map(d=>day(d)+' '+d.slice(0,4)).join(', ')+(l.tfrom&&l.tfrom===l.tto?', vaste tijd '+esc(l.tfrom):', de klant vult zelf een tijd in van '+esc(l.tfrom)+' tot '+esc(l.tto))+'</small>':''}catch(e){return ''}})():day(l.date)+' '+String(l.date).slice(0,4)+', '+esc(fs(l.slot))}${l.caps?'<br><small>limieten gelden</small>':''}${l.closing?'<br><small>sluitingstijd geldt</small>':''}${l.cashmode==='default'?'<br><small>contant: algemene instelling</small>':''}${l.label?'<br><small>'+esc(l.label)+'</small>':''}${l.cashmode==='pickup'?'<br><small>contant: pas bij afhalen</small>':l.cashmode==='off'?'<br><small>alleen online betalen</small>':''}${l.dval>0?'<br><small>korting '+(l.dtype==='pct'?l.dval+'%':eur(l.dval))+'</small>':''}${l.sent?'<br><small>gemaild naar '+esc(l.email)+' ('+fmtT(l.sent)+')</small>':''}</td><td data-style="padding:5px">${st}</td>
      <td data-style="padding:5px;white-space:nowrap"><button data-onclick="copyLink('${l.token}')">Kopieer link</button> <button data-onclick="mailLinkTo('${l.token}')">Mail</button> <button data-onclick="delLink('${l.token}')">${l.order?'Verwijder':'Intrekken'}</button></td></tr>`}).join('')+'</table>':'<small>Nog geen links gemaakt.</small>';
 }
+function lkReset(){ // na het maken van een link: het formulier weer leeg, zodat er geen gegevens van de vorige klant blijven staan
+  document.querySelector('input[name=lkmode][value=choose]').checked=true;$('lkch').hidden=false;
+  ['lkd','lkt','lkfa','lkfb','lkl','lke','lkm','lkdv'].forEach(i=>{const e=$(i);e.value='';e.style.outline=''});
+  $('lks').value='';$('lkc').value='default';$('lkdt').value='pct';$('lkcaps').checked=true;$('lkclo').checked=true;
+  lkLists();lkPreview();
+}
 async function makeLink(){
   if(!lkChoose()&&!isoD($('lkd').value)){$('lkmsg').textContent='Vul een geldige dag in (dag-maand-jaar, bijv. 30-12-2026).';return}
   const slot=$('lks').value||$('lkt').value.trim(), em=$('lke').value.trim();
@@ -621,9 +627,144 @@ async function makeLink(){
   if(j.err){$('lkmsg').textContent=j.err;return}
   $('lkmsg').textContent=mail?(j.mailed?'Link gemaakt en gemaild naar '+em+'.':'Link gemaakt, maar mailen is mislukt. Kopieer de link en stuur hem zelf.'):'Link gemaakt, er is niets gemaild. Kopieer de link en stuur hem zelf.';const u=lkUrl(j.token);
   $('lkout').innerHTML=`<div data-style="background:#eef7ee;border:1px solid #9fd1a6;border-radius:8px;padding:8px;margin-top:6px">Link klaar: <input readonly id="lkurl" value="${esc(u)}" data-style="width:100%" data-onfocus="this.select()"><button class="pri" data-onclick="copyLink('${j.token}')" data-style="margin-top:6px">Kopieer link</button></div>`;
-  $('lkl').value='';loadLinks();
+  lkReset();loadLinks();
 }
 const LK={};
+/* ---------- link maken in stappen (wizard) ---------- */
+const WZ_N=9;
+let WZ=null; // {step,d,res,busy,asking}
+const wzNew=()=>({kind:'choose',days:null,slots:null,day:'',slot:'',own:'',from:'',to:'',name:'',dtype:'',dval:'',cash:'default',limits:true,closing:true,msg:'',send:'copy',email:''});
+const wzT=v=>{const t=normT(String(v||''));return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:''};
+const wzDay=d=>day(d)+' '+String(d).slice(0,4);
+const wzVal=d=>{const v=parseFloat(String(d.dval).replace(',','.'))||0;return d.dtype==='pct'?Math.min(100,Math.round(v)):Math.round(v*100)};
+const wzIn=(id,label,attrs,w)=>`<label data-style="display:block;margin:8px 0">${label}<br><input id="${id}" ${attrs||''} data-style="width:${w||'100%'};box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #888;border-radius:8px"></label>`;
+const wzRadio=(name,val,checked,label,sub,on)=>`<label data-style="display:block;border:1px solid #ccc;border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer"><input type="radio" name="${name}" value="${esc(val)}" ${checked?'checked':''} ${on?`data-onchange="${on}"`:''}> <b>${label}</b>${sub?`<br><small data-style="color:#555">${sub}</small>`:''}</label>`;
+const wzCheck=(cls,val,checked,label)=>`<label data-style="display:block;margin:8px 0"><input type="checkbox" class="${cls}" value="${esc(val)}" ${checked?'checked':''}> ${label}</label>`;
+const wzPick=n=>{const c=document.querySelector('input[name='+n+']:checked');return c?c.value:''};
+const wzCash={default:'Volgens de algemene instelling',deadline:'Online, of contant bij de kraam vóór de betaaldeadline',pickup:'Online, of contant pas bij het afhalen',off:'Alleen online betalen'};
+function wzSummary(d){
+  const L=[];
+  if(d.kind==='choose')L.push(['Afhalen','De klant kiest zelf'],['Dagen',(d.days||[]).map(day).join(', ')],['Tijdblokken',(d.slots||[]).length===(cfg.slots||[]).length?'alle '+(d.slots||[]).length:(d.slots||[]).map(fs).join(', ')]);
+  else if(d.kind==='fix')L.push(['Afhalen',wzDay(d.day)+', '+(d.slot?fs(d.slot):d.own+' uur')]);
+  else L.push(['Afhalen',wzDay(d.day)+', de klant vult zelf een tijd in tussen '+d.from+' en '+d.to+' uur']);
+  if(d.name)L.push(['Naam',d.name]);
+  L.push(['Korting',d.dtype?(d.dtype==='pct'?wzVal(d)+'%':eur(wzVal(d))):'geen'],['Betalen',wzCash[d.cash]],['Limieten',d.limits?'gelden':'gelden niet'],['Sluitingstijd',d.closing?'geldt':'geldt niet']);
+  if(d.msg.trim())L.push(['Bericht','ingevuld']);
+  return '<table data-style="border-collapse:collapse;margin:6px 0 10px">'+L.map(([a,b])=>`<tr><td data-style="color:#666;padding:2px 12px 2px 0;vertical-align:top;white-space:nowrap">${esc(a)}</td><td data-style="padding:2px 0">${esc(b)}</td></tr>`).join('')+'</table>';
+}
+const WZS=[
+ {t:'Wat voor link wilt u maken?',
+  h:d=>wzRadio('wzk','choose',d.kind==='choose','De klant kiest zelf een dag en tijdblok','Uit de gewone afhaaldagen en tijdblokken')
+      +wzRadio('wzk','fix',d.kind==='fix','Een vaste dag en tijd','U bepaalt de dag en de tijd, de klant kan niets kiezen')
+      +wzRadio('wzk','range',d.kind==='range','Een vaste dag, de klant kiest zelf de tijd','U bepaalt de dag en tussen welke twee tijden de klant een tijd invult. Handig voor een dag buiten de gewone afhaaldagen.'),
+  r:d=>{d.kind=wzPick('wzk')||d.kind;return ''}},
+ {t:d=>d.kind==='choose'?'Op welke dagen mag de klant kiezen?':'Voor welke dag is de link?',
+  h:d=>d.kind==='choose'
+      ?((cfg.dates||[]).length?(cfg.dates||[]).map(x=>wzCheck('wzd',x,!d.days||d.days.includes(x),esc(wzDay(x)))).join('')+'<small>Dit zijn de afhaaldagen uit de instellingen.</small>':'<p>Er zijn nog geen afhaaldagen ingesteld.</p>')
+      :wzIn('wzday','Dag (dag-maand-jaar)','placeholder="dd-mm-jjjj" inputmode="numeric" value="'+esc(nlD(d.day))+'"','170px')+(d.kind==='range'?'<small>Een dag buiten de gewone afhaaldagen.</small>':''),
+  r:d=>{
+    if(d.kind==='choose'){d.days=[...document.querySelectorAll('.wzd:checked')].map(x=>x.value);return d.days.length?'':'Kies minstens één dag.'}
+    const i=isoD($('wzday').value);
+    if(!i)return 'Vul een geldige dag in, bijvoorbeeld 06-01-2027.';
+    if(i<new Date().toLocaleDateString('sv-SE'))return 'Deze dag ligt in het verleden.';
+    if(d.kind==='range'&&(cfg.dates||[]).includes(i))return 'Dit is al een gewone afhaaldag. Ga terug en kies "De klant kiest zelf een dag en tijdblok".';
+    d.day=i;return ''}},
+ {t:d=>d.kind==='choose'?'Welke tijdblokken mag de klant kiezen?':d.kind==='fix'?'Welk tijdblok of welke tijd?':'Tussen welke tijden mag de klant kiezen?',
+  h:d=>{
+    if(d.kind==='choose')return (cfg.slots||[]).map(x=>wzCheck('wzs',x,!d.slots||d.slots.includes(x),esc(fs(x)))).join('');
+    if(d.kind==='fix'){const sel=d.slot||(d.own?'':(cfg.slots||[])[0]||'');
+      return `<label data-style="display:block;margin:8px 0">Tijdblok<br><select id="wzslot" data-onchange="wzSlot()" data-style="width:100%;padding:10px;font-size:16px;border:1px solid #888;border-radius:8px">`+(cfg.slots||[]).map(x=>`<option value="${esc(x)}" ${x===sel?'selected':''}>${esc(fs(x))}</option>`).join('')+`<option value="" ${sel===''?'selected':''}>Een eigen tijd</option></select></label><div id="wzownw" ${sel===''?'':'hidden'}>${wzIn('wzown','Eigen tijd','placeholder="bijv. 13:15" inputmode="numeric" maxlength="5" value="'+esc(d.own)+'"','130px')}</div>`}
+    const t=(cfg.slots||[]).map(x=>String(x).match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/)).filter(Boolean).map(m=>[m[1].padStart(2,'0')+':'+m[2],m[3].padStart(2,'0')+':'+m[4]]);
+    const f=d.from||(t.length?t.map(x=>x[0]).sort()[0]:''),e=d.to||(t.length?t.map(x=>x[1]).sort().pop():'');
+    return '<p>De klant vult zelf een tijd in tussen deze twee tijden, op 5 minuten nauwkeurig. Bijvoorbeeld de openingstijden.</p><div data-style="display:flex;gap:10px">'+wzIn('wzfrom','Vanaf','placeholder="11:30" inputmode="numeric" maxlength="5" value="'+esc(f)+'"','110px')+wzIn('wzto','Tot','placeholder="17:30" inputmode="numeric" maxlength="5" value="'+esc(e)+'"','110px')+'</div>'},
+  r:d=>{
+    if(d.kind==='choose'){d.slots=[...document.querySelectorAll('.wzs:checked')].map(x=>x.value);return d.slots.length?'':'Kies minstens één tijdblok.'}
+    if(d.kind==='fix'){const v=$('wzslot').value;if(v){d.slot=v;d.own='';return ''}const t=wzT($('wzown').value);if(!t)return 'Vul een geldige tijd in, bijvoorbeeld 13:15.';d.own=t;d.slot='';return ''}
+    const a=wzT($('wzfrom').value),b=wzT($('wzto').value);
+    if(!a||!b)return 'Vul beide tijden in, bijvoorbeeld 11:30 en 17:30.';
+    if(a>=b)return 'De begintijd moet vóór de eindtijd liggen.';
+    d.from=a;d.to=b;return ''}},
+ {t:'Voor wie is de link?',
+  h:d=>wzIn('wzname','Naam van de klant (niet verplicht)','maxlength="60" placeholder="naam" value="'+esc(d.name)+'"')+'<small>De naam staat dan al ingevuld op het bestelformulier.</small>',
+  r:d=>{d.name=$('wzname').value.trim();return ''}},
+ {t:'Krijgt de klant korting?',
+  h:d=>wzRadio('wzdt','',!d.dtype,'Geen korting','',"wzDt()")+wzRadio('wzdt','pct',d.dtype==='pct','Een percentage korting','',"wzDt()")+wzRadio('wzdt','eur',d.dtype==='eur','Een vast bedrag korting','',"wzDt()")
+      +`<div id="wzdvw" ${d.dtype?'':'hidden'}>${wzIn('wzdv','<span id="wzdvl">'+(d.dtype==='eur'?'Bedrag in euro':'Percentage')+'</span>','inputmode="decimal" placeholder="bijv. 10" value="'+esc(d.dval)+'"','130px')}</div>`,
+  r:d=>{d.dtype=wzPick('wzdt');if(!d.dtype){d.dval='';return ''}d.dval=$('wzdv').value.trim();const v=parseFloat(d.dval.replace(',','.'));if(!(v>0))return 'Vul de korting in, bijvoorbeeld 10.';if(d.dtype==='pct'&&v>100)return 'Een percentage kan niet hoger zijn dan 100.';return ''}},
+ {t:'Hoe mag de klant betalen?',
+  h:d=>Object.keys(wzCash).map(k=>wzRadio('wzc',k,d.cash===k,esc(wzCash[k]))).join(''),
+  r:d=>{d.cash=wzPick('wzc')||d.cash;return ''}},
+ {t:'Welke regels gelden voor de link?',
+  h:d=>wzCheck('wzl','limits',d.limits,'<b>Limieten laten gelden</b><br><small data-style="color:#555">Een vol tijdblok en de productlimieten gelden ook voor deze link. Uit: de klant kan altijd bestellen.</small>')
+      +wzCheck('wzl','closing',d.closing,'<b>Sluitingstijd laten gelden</b><br><small data-style="color:#555">De link werkt niet meer nadat het bestellen is gesloten. Uit: de link blijft altijd bruikbaar.</small>'),
+  r:d=>{d.limits=!!document.querySelector('.wzl[value=limits]:checked');d.closing=!!document.querySelector('.wzl[value=closing]:checked');return ''}},
+ {t:'Een persoonlijk bericht erbij?',
+  h:d=>`<label data-style="display:block;margin:8px 0">Bericht (niet verplicht)<br><textarea id="wzmsg" rows="4" maxlength="1000" placeholder="Bijvoorbeeld: Hallo Piet, hierbij de link om uw bestelling te plaatsen." data-style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #d8a53a;background:#fff3c4;border-radius:8px">${esc(d.msg)}</textarea></label><small>Dit staat bovenaan het bestelformulier, en in de mail als u de link mailt.</small>`,
+  r:d=>{d.msg=$('wzmsg').value;return ''}},
+ {t:'Hoe krijgt de klant de link?',
+  h:d=>wzSummary(d)+wzRadio('wzs','copy',d.send==='copy','Alleen de link maken','Daarna kopieert u hem en stuurt u hem zelf, bijvoorbeeld via WhatsApp','wzSend()')
+      +wzRadio('wzs','mail',d.send==='mail','De link per e-mail versturen','','wzSend()')
+      +`<div id="wzemw" ${d.send==='mail'?'':'hidden'}>${wzIn('wzem','E-mailadres van de klant','type="email" placeholder="klant@voorbeeld.nl" value="'+esc(d.email)+'"')}</div>`,
+  r:d=>{d.send=wzPick('wzs')||'copy';d.email=$('wzem').value.trim();if(d.send==='mail'&&!/^\S+@\S+\.\S+$/.test(d.email))return 'Vul een geldig e-mailadres in.';return ''}}
+];
+const wzSlot=()=>{$('wzownw').hidden=!!$('wzslot').value};
+const wzDt=()=>{const t=wzPick('wzdt');$('wzdvw').hidden=!t;$('wzdvl').textContent=t==='eur'?'Bedrag in euro':'Percentage'};
+const wzSend=()=>{$('wzemw').hidden=wzPick('wzs')!=='mail'};
+function lkWiz(){WZ={step:0,d:wzNew(),res:null,busy:false,asking:false};$('lkw').hidden=false;document.body.classList.add('dlg-open');wzRender()}
+function wzClose(){WZ=null;$('lkw').hidden=true;document.body.classList.remove('dlg-open')}
+function wzRender(){
+  const d=WZ.d,s=WZ.step,S=WZS[s];$('lkwe').textContent='';$('lkwe').style.color='#a8161b';
+  if(WZ.res){
+    const r=WZ.res,u=lkUrl(r.token);
+    $('lkwp').innerHTML='';$('lkwt').textContent='Klaar, de link is gemaakt';
+    $('lkwb').innerHTML=`<p>${r.mail?(r.mailed?'De link is gemaild naar <b>'+esc(r.email)+'</b>.':'Mailen is niet gelukt. Kopieer de link en stuur hem zelf.'):'De link is niet gemaild. Kopieer hem en stuur hem zelf.'}</p><input id="wzurl" readonly value="${esc(u)}" data-onfocus="this.select()" data-style="width:100%;box-sizing:border-box;padding:10px;font-size:15px;border:1px solid #888;border-radius:8px">`;
+    $('lkwn').innerHTML='<button type="button" class="pri" data-onclick="wzCopy()">Kopieer link</button><button type="button" data-onclick="lkWiz()">Nog een link maken</button><button type="button" class="dlgx" data-onclick="wzClose()">Sluiten</button>';
+    return}
+  $('lkwp').innerHTML=`<small data-style="color:#666">Stap ${s+1} van ${WZ_N}</small><div data-style="height:6px;background:#eee;border-radius:3px;margin:4px 0 10px"><div data-style="height:6px;background:#a8161b;border-radius:3px;width:${Math.round((s+1)/WZ_N*100)}%"></div></div>`;
+  $('lkwt').textContent=typeof S.t==='function'?S.t(d):S.t;
+  $('lkwb').innerHTML=S.h(d);
+  $('lkwn').innerHTML='<div data-style="display:flex;gap:8px">'+(s>0?'<button type="button" data-onclick="wzPrev()" data-style="text-align:center">Vorige</button>':'')+`<button type="button" class="pri" data-onclick="wzNext()" data-style="text-align:center">${s===WZ_N-1?'Link maken':'Volgende'}</button></div><button type="button" class="dlgx" data-onclick="wzCancel()">Annuleren</button>`;
+  const f=$('lkwb').querySelector('input[type=text],input:not([type]),input[type=email],textarea');if(f&&f.type!=='radio'&&f.type!=='checkbox')f.focus();
+}
+function wzPrev(){if(!WZ||WZ.busy||WZ.step<1)return;WZS[WZ.step].r(WZ.d);WZ.step--;wzRender()} // terug: wat al is ingevuld blijft staan
+async function wzNext(){
+  if(!WZ||WZ.busy||WZ.res)return;
+  const e=WZS[WZ.step].r(WZ.d);if(e){$('lkwe').textContent=e;return}
+  if(WZ.step<WZ_N-1){WZ.step++;wzRender();return}
+  await wzCreate();
+}
+async function wzAsk(f){WZ.asking=true;try{return await f()}finally{if(WZ){WZ.asking=false;document.body.classList.add('dlg-open')}}}
+async function wzCancel(){
+  if(!WZ||WZ.busy)return;
+  if(WZ.res||WZ.step===0){wzClose();return}
+  const ok=await wzAsk(()=>UI.confirm('De wizard stoppen?\n\nWat u hebt ingevuld gaat verloren en er wordt geen link gemaakt.',{ok:'Ja, stoppen',title:'Stoppen?'}));
+  if(ok&&WZ)wzClose();
+}
+async function wzCreate(){
+  const d=WZ.d,mail=d.send==='mail';
+  const b={label:d.name,message:d.msg,email:mail?d.email:'',caps:d.limits?1:0,closing:d.closing?1:0,cashmode:d.cash};
+  if(d.dtype){b.dtype=d.dtype;b.dval=wzVal(d)}
+  if(d.kind==='choose')Object.assign(b,{choose:1,cdates:d.days,cslots:d.slots});
+  else if(d.kind==='fix')Object.assign(b,{date:d.day,slot:d.slot||d.own});
+  else Object.assign(b,{choose:1,cdates:[],cslots:[],xdates:[d.day],tfrom:d.from,tto:d.to,fonly:1});
+  WZ.busy=true;$('lkwe').textContent='Even geduld, de link wordt gemaakt…';
+  let j=await api('api/admin/link','POST',b);
+  if(j.dup){WZ.busy=false;$('lkwe').textContent='';if(!await wzAsk(()=>dupAsk(j.lines)))return;WZ.busy=true;j=await api('api/admin/link','POST',{...b,confirm_dup:true})}
+  WZ.busy=false;
+  if(j.err){$('lkwe').textContent=j.err+' Ga met "Vorige" terug om dit aan te passen.';return}
+  WZ.res={token:j.token,mail,mailed:!!j.mailed,email:d.email};wzRender();loadLinks();
+}
+async function wzCopy(){
+  const u=$('wzurl').value;
+  try{await navigator.clipboard.writeText(u);$('lkwe').style.color='#176b2c';$('lkwe').textContent='Link gekopieerd.'}
+  catch(e){$('wzurl').select();$('lkwe').style.color='#a8161b';$('lkwe').textContent='Kopiëren lukt niet vanzelf. De link is geselecteerd: kopieer hem met Ctrl+C.'}
+}
+document.addEventListener('keydown',e=>{
+  if(!WZ||$('lkw').hidden||WZ.asking||UI.dlgOpen())return;
+  if(e.key==='Escape'){e.preventDefault();wzCancel()}
+  else if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='radio'&&e.target.type!=='checkbox'&&e.target.id!=='wzurl'){e.preventDefault();wzNext()}
+});
+
 // voorbeeld van de klantscherm-slides (uitklapmenu boven de links)
 let KSL=null;
 async function ksLoad(){
@@ -662,7 +803,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

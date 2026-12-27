@@ -52,6 +52,7 @@
 <div class="mfoot"><b id="mt" data-style="font-size:17px">Totaal € 0,00</b><button class="pri" id="msave" data-onclick="saveOrder()">Opslaan</button><button id="mcancel" hidden data-onclick="resetForm()">Stop met bewerken</button><span id="mm"></span></div>
 </fieldset>
 
+<div class="np" data-style="margin:12px 0 0"><button class="pri" data-onclick="lkWiz()">Link maken, stap voor stap</button> <small>De wizard stelt u de vragen een voor een. Of vul het formulier hieronder zelf in.</small></div>
 <details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
 <small>Een klant kan met deze link één keer bestellen (standaard ook als de bestelperiode gesloten is). U bepaalt zelf of de afhaaltijd vastligt of dat de klant kiest, en of de limieten (volle tijdblokken, productlimieten) gelden. Betalen kan online of contant (met de betaaldeadline).</small>
 <div data-style="margin-top:8px"><b>Afhaaltijd</b><br>
@@ -211,4 +212,5 @@
  <div id="ulog" class="sc" data-style="max-height:360px;overflow:auto"></div>
 </details>
 </fieldset>
+<div id="lkw" class="dlgback" hidden><div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="lkwt" data-style="max-width:520px"><div id="lkwp"></div><h3 id="lkwt"></h3><div id="lkwb" class="dlgb"></div><p id="lkwe" data-style="color:#a8161b;font-weight:700;margin:0 0 10px"></p><div id="lkwn" class="dlgbtns"></div></div></div>
 <script src="api/asset/admin.js"></script></body></html>
