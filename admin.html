@@ -52,16 +52,6 @@
 <div class="mfoot"><b id="mt" data-style="font-size:17px">Totaal € 0,00</b><button class="pri" id="msave" data-onclick="saveOrder()">Opslaan</button><button id="mcancel" hidden data-onclick="resetForm()">Stop met bewerken</button><span id="mm"></span></div>
 </fieldset>
 
-<details class="np adm" id="ksl" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Klantscherm-slides bekijken</b></summary>
-<div data-style="margin-top:8px"><small data-style="color:#555">Zo ziet een slide er op het klantscherm uit (met de teksten zoals ze nu op de website staan). Aanpassen doet u in de map templates/klantscherm.</small></div>
-<div data-style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:end">
- <label>Slide<br><select id="kss" data-onchange="ksShow()" data-style="min-width:240px"></select></label>
- <label>Weergave<br><select id="ksv" data-onchange="ksShow()"><option value="l">Liggend</option><option value="s">Staand (tablet)</option></select></label>
- <button data-onclick="ksNext(-1)">&larr; Vorige</button><button data-onclick="ksNext(1)">Volgende &rarr;</button><button data-onclick="ksShow()">Vernieuwen</button>
-</div>
-<div id="ksw" data-style="position:relative;width:100%;max-width:760px;padding-top:42.75%;margin-top:8px;background:#0a0e2b;border-radius:6px;overflow:hidden"><iframe id="ksf" title="Voorbeeld klantscherm" data-style="position:absolute;left:0;top:0;width:100%;height:100%;border:0"></iframe></div>
-<p id="ksm" class="vol"></p>
-</details>
 <details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
 <small>Een klant kan met deze link één keer bestellen (standaard ook als de bestelperiode gesloten is). U bepaalt zelf of de afhaaltijd vastligt of dat de klant kiest, en of de limieten (volle tijdblokken, productlimieten) gelden. Betalen kan online of contant (met de betaaldeadline).</small>
 <div data-style="margin-top:8px"><b>Afhaaltijd</b><br>
@@ -69,7 +59,10 @@
  <label data-style="margin-left:12px"><input type="radio" name="lkmode" value="choose" checked data-onchange="lkMode()"> De klant kiest zelf een tijdblok</label></div>
 <div id="lkch" data-style="margin-top:6px;padding:6px 8px;background:#f6f1e4;border-radius:6px">
  <b>Toegestane dagen</b> <small>(uit de instellingen)</small><br><span id="lkcd"></span><br>
- <b>Toegestane tijdblokken</b><br><span id="lkcs"></span></div>
+ <b>Toegestane tijdblokken</b><br><span id="lkcs"></span>
+ <div data-style="margin-top:8px;padding-top:8px;border-top:1px dashed #cdb988"><label><input type="checkbox" id="lkfree" data-onchange="lkPreview()"> <b>De klant mag ook zelf een tijd kiezen</b></label>
+  <span data-style="margin-left:6px">tussen <input id="lkfa" placeholder="11:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkPreview()" data-onblur="fixT('lkfa')"> en <input id="lkfb" placeholder="17:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkPreview()" data-onblur="fixT('lkfb')"> uur</span><br>
+  <small>De klant krijgt naast de tijdblokken de keuze "Zelf een tijd kiezen" en vult een tijd in tussen deze twee tijden (bijvoorbeeld de openingstijden), op 5 minuten nauwkeurig. Voor zo'n eigen tijd gelden de limieten per tijdblok niet. Haalt u alle tijdblokken hierboven weg, dan kan de klant alleen een eigen tijd kiezen.</small></div></div>
 <div data-style="margin-top:6px"><label><input type="checkbox" id="lkclo" checked data-onchange="lkPreview()"> <b>Sluitingstijd respecteren</b></label><br><small>Aan: de link werkt niet meer nadat het bestellen is gesloten (de sluitingstijd uit de instellingen; bij een afwijkende dag of tijd buiten de gewone afhaaldagen is dat het einde van de dag vóór het afhalen). Uit: de link blijft altijd bruikbaar.</small></div>
 <div data-style="margin-top:6px"><label><input type="checkbox" id="lkcaps" checked data-onchange="lkPreview()"> <b>Limieten respecteren</b></label><br><small>Aan: een vol tijdblok (max. bestellingen) en de productlimieten per tijdblok gelden ook voor deze link. Uit: de klant kan altijd bestellen. Staat standaard aan.</small></div>
 <div data-style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">
@@ -195,6 +188,16 @@
  <p><small>De bestellingen die aan de kraam worden ingevoerd (<b>K-nummers</b>, op <code>/kraam</code>). Handig na het testen of bij een nieuwe dag. De nummering begint daarna weer bij <b>K1</b>. De statistiek, online bestellingen en de administratie veranderen niet. Zijn er klanten die nog een K-nummer in hun hand hebben, wis dan niets.</small></p>
  <div><b id="wkn">…</b> kraambestellingen vandaag (<b id="wkact">…</b> nog open of klaar). Het volgende nummer wordt nu <b id="wknext">…</b>.</div>
  <div data-style="margin-top:8px"><button type="button" id="wk1" data-onclick="wkReset('today')" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Kraambestellingen van vandaag wissen</button> <button type="button" id="wk2" data-onclick="wkReset('all')" data-style="padding:8px 12px">Alle kraambestellingen wissen (ook eerdere dagen)</button> <span id="wkm"></span></div>
+</details>
+<details class="adm" id="ksl" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Klantscherm-slides bekijken</b></summary>
+<div data-style="margin-top:8px"><small data-style="color:#555">Zo ziet een slide er op het klantscherm uit (met de teksten zoals ze nu op de website staan). Aanpassen doet u in de map templates/klantscherm.</small></div>
+<div data-style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+ <label>Slide<br><select id="kss" data-onchange="ksShow()" data-style="min-width:240px"></select></label>
+ <label>Weergave<br><select id="ksv" data-onchange="ksShow()"><option value="l">Liggend</option><option value="s">Staand (tablet)</option></select></label>
+ <button data-onclick="ksNext(-1)">&larr; Vorige</button><button data-onclick="ksNext(1)">Volgende &rarr;</button><button data-onclick="ksShow()">Vernieuwen</button>
+</div>
+<div id="ksw" data-style="position:relative;width:100%;max-width:760px;padding-top:42.75%;margin-top:8px;background:#0a0e2b;border-radius:6px;overflow:hidden"><iframe id="ksf" title="Voorbeeld klantscherm" data-style="position:absolute;left:0;top:0;width:100%;height:100%;border:0"></iframe></div>
+<p id="ksm" class="vol"></p>
 </details>
 <details id="usr" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Gebruikers en logboek</b></summary>
  <div id="ulocks"></div>

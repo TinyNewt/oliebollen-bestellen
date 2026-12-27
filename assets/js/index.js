@@ -51,7 +51,7 @@ async function init(){
    <div class="st"><button type="button" data-onclick="step('${p.id}',-1)">−</button><input class="qn" id="q_${p.id}" type="number" inputmode="numeric" min="0" max="999" value="0" aria-label="Aantal ${esc(p.name)}" data-onfocus="this.select()" data-oninput="setq('${p.id}',this.value)" data-onblur="fixq('${p.id}',this)"><button type="button" data-onclick="step('${p.id}',1)">+</button></div></div>`).join('')}
    ${notes?`<p data-style="margin:8px 0 0"><small>${notes}</small></p>`:''}<div class="tot" id="tot"></div><div class="nudge" id="nudge" hidden></div></div>
   ${LINK&&LINK.message?`<div class="card" data-style="white-space:pre-line">${esc(LINK.message)}</div>`:''}
-  ${LINK&&LINK.choose?`<div class="card" id="when"><b>Wanneer komt u ophalen?</b><div class="two" data-style="margin-top:6px"><select id="d" required></select><select id="t" required></select></div>${LINK.label?'<small>Link voor: '+esc(LINK.label)+'</small>':''}${LINK.disc?'<br><b>Korting via deze link: '+esc(LINK.disc)+'</b>':''}</div>`
+  ${LINK&&LINK.choose?`<div class="card" id="when"><b>Wanneer komt u ophalen?</b><div class="two" data-style="margin-top:6px"><select id="d" required></select><select id="t" required></select></div>${LINK.free?`<div id="ftw" hidden data-style="margin-top:8px"><label>Welke tijd komt u ophalen?<br><input id="ft" type="time" step="300" min="${esc(LINK.free.from)}" max="${esc(LINK.free.to)}" data-style="width:150px"></label><br><small>Kies een tijd tussen ${esc(LINK.free.from)} en ${esc(LINK.free.to)} uur.</small></div>`:''}${LINK.label?'<small>Link voor: '+esc(LINK.label)+'</small>':''}${LINK.disc?'<br><b>Korting via deze link: '+esc(LINK.disc)+'</b>':''}</div>`
   :LINK?`<div class="card" id="when"><b>Afhalen</b><br>${day(LINK.date)}, <b>${esc(fs(LINK.slot))}</b>${LINK.label?'<br><small>Link voor: '+esc(LINK.label)+'</small>':''}${LINK.disc?'<br><b>Korting via deze link: '+esc(LINK.disc)+'</b>':''}<input type="hidden" id="d" value="${esc(LINK.date)}"><input type="hidden" id="t" value="${esc(LINK.slot)}"></div>`
   :`<div class="card" id="when"><b>Wanneer komt u ophalen?</b><div class="two" data-style="margin-top:6px"><select id="d" required></select><select id="t" required></select></div></div>`}
   <div class="card"><input id="nm" placeholder="Naam" required autocomplete="name"><input id="ph" type="tel" placeholder="Telefoonnummer" required autocomplete="tel">
@@ -75,7 +75,7 @@ async function init(){
   const payUi=()=>{const c=document.querySelector('input[name=pay]:checked').value==='cash';const cn=$('cashnote');if(cn)cn.hidden=!c;$('go').textContent=c||FREE?'Bestellen':'Bestellen en betalen'};
   document.querySelectorAll('input[name=pay]').forEach(r=>r.onchange=payUi);payUi();
   if(LINK){$('nm').value=LINK.label||'';$('em').value=LINK.email||''} // naam en e-mail alvast invullen (aan te passen)
-  $('d').onchange=()=>{$('msg').textContent='';slots()}; $('t').onchange=()=>{$('t').classList.remove('need');$('msg').textContent=''}; $('f').onsubmit=send;['input','change','click'].forEach(ev=>$('f').addEventListener(ev,()=>{Check.start()},{once:true,passive:true})); if(EXT&&(NOTE||PB))showExt(); days(); slots(); quote(); avail();
+  $('d').onchange=()=>{$('msg').textContent='';slots()}; $('t').onchange=()=>{$('t').classList.remove('need');$('msg').textContent='';showFree()};if($('ft'))$('ft').oninput=()=>{$('ft').classList.remove('need');$('msg').textContent=''}; $('f').onsubmit=send;['input','change','click'].forEach(ev=>$('f').addEventListener(ev,()=>{Check.start()},{once:true,passive:true})); if(EXT&&(NOTE||PB))showExt(); days(); slots(); quote(); avail();
   setInterval(async()=>{if($('d')&&!document.hidden){cfg=await api('api/config');refreshAvail()}},60000); // houdt volle blokken actueel
 }
 async function lost(){
@@ -85,7 +85,7 @@ async function lost(){
 }
 function days(){
   if(LINK&&!LINK.choose)return;
-  const s=$('d'),cur=s.value,AD=LINK&&LINK.choose&&LINK.dates.length?cfg.dates.filter(x=>LINK.dates.includes(x)):cfg.dates,AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots,fl=d=>!OVR&&AS.every(t=>cfg.used[d][t]>=cfg.limits[d][t]||(blocked[d]||{})[t]);
+  const s=$('d'),cur=s.value,AD=LINK&&LINK.choose&&LINK.dates.length?cfg.dates.filter(x=>LINK.dates.includes(x)):cfg.dates,AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots,fl=d=>!OVR&&!(LINK&&LINK.free)&&AS.every(t=>cfg.used[d][t]>=cfg.limits[d][t]||(blocked[d]||{})[t]);
   s.innerHTML='<option value="" disabled selected>Kies een dag…</option>'+AD.map(d=>
     `<option value="${d}" ${fl(d)?'disabled':''}>${day(d)}${fl(d)?' (volgeboekt)':''}</option>`).join('');
   s.value=cur&&AD.includes(cur)&&!fl(cur)?cur:'';if(!s.value)s.selectedIndex=0; // toon altijd de tekst 'Kies een dag…'
@@ -97,17 +97,21 @@ function slots(){
   $('d').classList.remove('need');s.classList.remove('need');
   if(!d){s.innerHTML='<option value="" disabled selected>Kies eerst een dag</option>';s.selectedIndex=0;s.disabled=true;return}
   s.disabled=false;
-  const ok=t=>OVR||(cfg.used[d][t]<cfg.limits[d][t]&&!(blocked[d]||{})[t]);
-  const AS=LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots;
+  const ok=t=>t===FREEV||OVR||(cfg.used[d][t]<cfg.limits[d][t]&&!(blocked[d]||{})[t]);
+  const AS=LINK&&LINK.fonly?[]:LINK&&LINK.choose&&LINK.slots.length?cfg.slots.filter(x=>LINK.slots.includes(x)):cfg.slots;
+  const FO=LINK&&LINK.free?`<option value="${FREEV}">Zelf een tijd kiezen (${esc(LINK.free.from)} - ${esc(LINK.free.to)} uur)</option>`:'';
   s.innerHTML='<option value="" disabled selected>Kies een tijdblok…</option>'+AS.map(t=>{
     const c=cfg.limits[d][t],full=!ok(t);
-    return `<option value="${esc(t)}" ${full?'disabled':''}>${esc(fs(t))}${full?(c===0?' (niet beschikbaar)':' (volgeboekt)'):''}</option>`}).join('');
-  s.value=cur&&ok(cur)?cur:'';if(!s.value)s.selectedIndex=0;
+    return `<option value="${esc(t)}" ${full?'disabled':''}>${esc(fs(t))}${full?(c===0?' (niet beschikbaar)':' (volgeboekt)'):''}</option>`}).join('')+FO;
+  s.value=cur&&ok(cur)?cur:(LINK&&LINK.fonly?FREEV:'');if(!s.value)s.selectedIndex=0;
+  s.hidden=!!(LINK&&LINK.fonly);showFree();
   // alleen melden als het eerder gekozen tijdblok door de bestelling echt is vervallen (dus nu niets meer gekozen is)
   if(cur&&!s.value&&(blocked[d]||{})[cur]){$('msg').textContent=GONE;clearTimeout(goneT);goneT=setTimeout(()=>{if($('msg').textContent===GONE)$('msg').textContent=''},8000)}
 }
 // Tijdblokken die door een productlimiet geblokkeerd zijn (afhankelijk van de bestelling); de klant ziet nooit de aantallen
 let blocked={},avT,goneT;
+const FREEV='__free'; // keuze 'zelf een tijd kiezen' (eenmalige link)
+function showFree(){const w=$('ftw');if(w)w.hidden=$('t').value!==FREEV}
 const GONE='Dit tijdblok is niet meer beschikbaar voor uw bestelling. Kies een ander tijdblok.';
 function applySoldout(){ // uitverkochte producten (totale voorraad op): niet meer te bestellen; geen aantallen zichtbaar voor klanten
   const so=new Set(cfg.soldout||[]);
@@ -150,12 +154,14 @@ function quote(){nudge();clearTimeout(qt);qt=setTimeout(async()=>{const q=await 
   $('paywrap').hidden=FREE;$('free').hidden=!FREE;const pr=document.querySelector('input[name=pay]:checked');if($('go'))$('go').textContent=FREE||(pr&&pr.value==='cash')?'Bestellen':'Bestellen en betalen'},120)}
 async function send(e){
   e.preventDefault();
-  if(!$('d').value||!$('t').value){ // actief kiezen is verplicht
+  const fr=$('t').value===FREEV;
+  if(!$('d').value||!$('t').value||(fr&&!$('ft').value)){ // actief kiezen is verplicht
     $('when').scrollIntoView({behavior:'smooth',block:'center'});
-    $('d').classList.toggle('need',!$('d').value);$('t').classList.toggle('need',!$('t').value);
-    $('msg').textContent='Kies eerst een afhaaldag en een tijdblok.';return}
+    $('d').classList.toggle('need',!$('d').value);$('t').classList.toggle('need',!$('t').value);if(fr)$('ft').classList.toggle('need',!$('ft').value);
+    $('msg').textContent=fr?'Kies eerst een afhaaldag en vul de gewenste tijd in.':'Kies eerst een afhaaldag en een tijdblok.';return}
+  if(fr&&($('ft').value<LINK.free.from||$('ft').value>LINK.free.to||+$('ft').value.slice(3,5)%5)){$('ft').classList.add('need');$('msg').textContent='Kies een tijd tussen '+LINK.free.from+' en '+LINK.free.to+' uur (op 5 minuten nauwkeurig).';return}
   $('go').disabled=true;
-  const post=async proof=>api('api/order','POST',{website:$('hp').value,proof,name:$('nm').value,phone:$('ph').value,email:$('em').value,date:$('d').value,slot:$('t').value,
+  const post=async proof=>api('api/order','POST',{website:$('hp').value,proof,name:$('nm').value,phone:$('ph').value,email:$('em').value,date:$('d').value,slot:fr?'':$('t').value,...(fr?{free:$('ft').value}:{}),
     pay:document.querySelector('input[name=pay]:checked').value,...($('bz').checked?{biz:{company:$('bzc').value,attn:$('bza').value,street:$('bzs').value,zip:$('bzp').value,city:$('bzt').value,kvk:$('bzk').value,btw:$('bzb').value,ref:$('bzr').value}}:{}),...(LINK?{link:LINKK}:OVR?{override:1}:{}),items:qty,...(EXT?{ext:PAGE?'page':1,note:$('note')?$('note').value:'',perbag:PB?pb:{}}:{})});
   let j=await post(await Check.get()); // onzichtbare controle bij elke bestelling
   if(j.retry){Check.start();j=await post(await Check.get())} // controle verlopen (bijv. formulier lang open of telefoon in slaapstand): een keer automatisch opnieuw
