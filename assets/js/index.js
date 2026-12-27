@@ -67,7 +67,7 @@ async function init(){
   <p class="xl np"><a href="#" data-onclick="showExt();return false">${NOTE&&PB?'Opmerking of verpakkingswens doorgeven':NOTE?'Opmerking doorgeven':'Verpakkingswens doorgeven'}</a></p>`:''}
   <div id="paywrap">${CASH&&cfg.mollie?`<div class="card"><b>Hoe wilt u betalen?</b>
    <label class="pm"><input type="radio" name="pay" value="online" checked><span class="pt"><b>Online betalen</b><small>Met iDEAL, Wero of een andere methode, direct nadat u op de knop heeft gedrukt.</small></span></label>
-   <label class="pm"><input type="radio" name="pay" value="cash"><span class="pt"><b>${CM==='pickup'?'Contant of met pin betalen bij het afhalen':'Contant of met pin betalen bij de kraam'}</b><small>U kunt later ook nog online betalen, met iDEAL of Wero. De link daarvoor staat in uw bevestigingsmail.</small></span></label>
+   <label class="pm"><input type="radio" name="pay" value="cash"><span class="pt"><b>${CM==='pickup'?'Contant of met pin betalen bij het afhalen':'Contant of met pin betalen bij de kraam'}</b><small>U kunt later ook nog online betalen, met iDEAL of Wero, maar wel voordat u uw bestelling meeneemt. De link daarvoor staat in uw bevestigingsmail.</small></span></label>
    ${cashNote}</div>`
    : CASH?`<input type="radio" name="pay" value="cash" checked hidden><p data-style="margin:10px 0 0"><small>U betaalt contant of met pin ${CM==='pickup'?'bij het afhalen':'bij de kraam'}.</small></p>${cashNote}`
    : `<input type="radio" name="pay" value="online" checked hidden><p><small>U rekent direct online af (iDEAL / Wero e.a.) nadat u op de knop heeft gedrukt.</small></p>`}</div>
