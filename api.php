@@ -304,8 +304,8 @@ function linkMailParts($lk) { // [onderwerp, html] van de linkmail
         'bericht' => trim((string)($lk['message'] ?? '')) !== '' ? '<p>' . nl2br(h(trim($lk['message']))) . '</p>' : '',
         'link' => h(BASE_URL . '/?k=' . $lk['token']),
         'korting' => ($kt = linkDiscText($lk['dtype'] ?? '', $lk['dval'] ?? 0)) !== '' ? '<p>Met deze link krijgt u <b>' . h($kt) . '</b> korting op uw bestelling.</p>' : '',
-        'betaaltekst' => ($cm = linkCash($lk)) === 'off' ? 'U kunt online betalen.' : ($cm === 'pickup' ? 'U kunt online betalen of contant bij het afhalen.'
-            : 'U kunt online betalen of contant bij de kraam' . (date('Y-m-d') <= $dd ? ' (uiterlijk ' . nl($dd) . ')' : '') . '.')];
+        'betaaltekst' => ($cm = linkCash($lk)) === 'off' ? 'U kunt online betalen.' : ($cm === 'pickup' ? 'U kunt online betalen, of bij het afhalen contant of met pin.'
+            : 'U kunt online betalen, of bij de kraam contant of met pin' . (date('Y-m-d') <= $dd ? ' (uiterlijk ' . nl($dd) . ')' : '') . '.')];
     return tplMail('mail/link', $v);
 }
 function dupOrders($em) { // eerdere bestellingen van dit e-mailadres (dit seizoen), als regels voor de waarschuwing bij het mailen van een bestel-link
@@ -598,8 +598,8 @@ function ownerNoteVars($r, $label) {
     $v = view($r); $regels = '';
     foreach ($v['lines'] as $l) $regels .= tpl('mail/melding-link-regel', ['aantal' => (int)$l['qty'], 'naam' => h($l['name'])]);
     if ($r['status'] === 'paid') $betaling = (int)$v['total'] === 0 ? 'Niets te betalen' : 'Betaald';
-    elseif (payAtPick($r)) $betaling = 'Nog te betalen: <b>' . eur($v['due']) . '</b>, contant bij het afhalen';
-    else $betaling = 'Nog te betalen: <b>' . eur($v['due']) . '</b>, contant bij de kraam, uiterlijk ' . h(nl(payDeadlineDate($r)));
+    elseif (payAtPick($r)) $betaling = 'Nog te betalen: <b>' . eur($v['due']) . '</b>, contant of met pin bij het afhalen';
+    else $betaling = 'Nog te betalen: <b>' . eur($v['due']) . '</b>, contant of met pin bij de kraam, uiterlijk ' . h(nl(payDeadlineDate($r)));
     $label = trim(preg_replace('/\s+/', ' ', (string)$label));
     return ['nr' => $v['id'], 'voorwie' => $label !== '' ? h($label) : '(zonder naam)', 'naam' => h($r['name']), 'telefoon' => h($r['phone'] ?: '-'), 'email' => h($r['email'] ?: '-'),
         'afhaaldag' => h(nl($r['date'])), 'tijdblok' => h(fslot($r['slot'])), 'regels' => $regels, 'totaal' => eur($v['total']), 'betaling' => $betaling,
@@ -1153,11 +1153,11 @@ function invoicePage($token) {
     if ($live) {
         if ($r['status'] === 'cancelled') { $stat = 'Deze bestelling is geannuleerd. Deze factuur is vervallen.'; $sred = true; }
         elseif ($r['status'] === 'paid') $stat = (int)$v['total'] === 0 ? 'Er is niets te betalen.' : 'Reeds voldaan. Dank u wel.';
-        else $stat = 'Te betalen: ' . eur($v['due']) . ' ' . ($pp ? 'bij het afhalen' : 'contant bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . '.';
+        else $stat = 'Te betalen: ' . eur($v['due']) . ' ' . ($pp ? 'bij het afhalen' : 'contant of met pin bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . '.';
     } elseif ($cred) $stat = 'Creditfactuur bij factuur ' . $D['ref'] . '. Hiermee vervalt die factuur.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : '');
     else { $cn = q("select no from invdocs where order_id=? and kind='credit' and ref=?", [$r['id'], $no])->fetchColumn(); $stat = 'Deze factuur is gecrediteerd met creditfactuur ' . $cn . '.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : ''); }
     $statHtml = $live && $r['status'] === 'unpaid' ? str_replace(eur($v['due']), '<b>' . eur($v['due']) . '</b>', h($stat)) . (MOLLIE_KEY !== '' && dueOf($r) > 0 ? '. Online betalen kan via <a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">de bestelpagina</a>.' : '') : ($sred ? '<b style="color:#a8161b">' . h($stat) . '</b>' : (($live && $r['status'] === 'paid' && (int)$v['total'] !== 0) ? '<b>Reeds voldaan.</b> Dank u wel.' : h($stat)));
-    if ($live && $r['status'] === 'unpaid') $statHtml = '<b>' . h('Te betalen: ' . eur($v['due'])) . '</b> ' . h($pp ? 'bij het afhalen' : 'contant bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . (MOLLIE_KEY !== '' && dueOf($r) > 0 ? '. Online betalen kan via <a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">de bestelpagina</a>' : '') . '.';
+    if ($live && $r['status'] === 'unpaid') $statHtml = '<b>' . h('Te betalen: ' . eur($v['due'])) . '</b> ' . h($pp ? 'bij het afhalen' : 'contant of met pin bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . (MOLLIE_KEY !== '' && dueOf($r) > 0 ? '. Online betalen kan via <a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">de bestelpagina</a>' : '') . '.';
     // Overzicht van alle documenten bij deze bestelling (alleen op de webpagina)
     $base = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token']; $nav = '';
     if ($docs) {
