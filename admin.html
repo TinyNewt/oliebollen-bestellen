@@ -66,17 +66,17 @@
 <div data-style="margin-top:6px"><label><input type="checkbox" id="lkcaps" checked data-onchange="lkPreview()"> <b>Limieten respecteren</b></label><br><small>Aan: een vol tijdblok (max. bestellingen) en de productlimieten per tijdblok gelden ook voor deze link. Uit: de klant kan altijd bestellen. Staat standaard aan.</small></div>
 <div data-style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">
  <span id="lkfix" data-style="display:contents">
- <label>Dag<br><input id="lkd" placeholder="dd-mm-jjjj" inputmode="numeric" data-style="width:110px" data-oninput="lkFix()" data-onblur="fixD('lkd')"></label>
+ <label>Dag<br><input id="lkd" placeholder="dd-mm-jjjj" inputmode="numeric" data-style="width:7.3em" data-oninput="lkFix()" data-onblur="fixD('lkd')"></label>
  <label>Tijdblok<br><select id="lks" data-onchange="lkFixT()"></select></label>
- <label>of eigen tijd<br><input id="lkt" placeholder="bijv. 13:15" data-style="width:110px" data-oninput="lkFixT()" data-onblur="fixT('lkt')"></label>
- <label>of de klant vult zelf een tijd in tussen<br><input id="lkfa" placeholder="11:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkRng()" data-onblur="fixT('lkfa')"> en <input id="lkfb" placeholder="17:30" inputmode="numeric" maxlength="5" data-style="width:70px" data-oninput="lkRng()" data-onblur="fixT('lkfb')"> uur</label>
+ <label>of eigen tijd<br><input id="lkt" placeholder="bijv. 13:15" data-style="width:7.3em" data-oninput="lkFixT()" data-onblur="fixT('lkt')"></label>
+ <label>of de klant vult zelf een tijd in tussen<br><input id="lkfa" placeholder="11:30" inputmode="numeric" maxlength="5" data-style="width:4.7em" data-oninput="lkRng()" data-onblur="fixT('lkfa')"> en <input id="lkfb" placeholder="17:30" inputmode="numeric" maxlength="5" data-style="width:4.7em" data-oninput="lkRng()" data-onblur="fixT('lkfb')"> uur</label>
  </span>
  <label>Contant betalen<br><select id="lkc" data-onchange="lkPreview()"><option value="default" selected>Volgens de algemene instelling</option><option value="deadline">Bij de kraam, vóór de deadline</option><option value="pickup">Pas bij het afhalen</option><option value="off">Niet toestaan (alleen online)</option></select></label>
- <label>Korting<br><input id="lkdv" type="number" min="0" step="0.01" placeholder="0" data-style="width:80px" data-oninput="lkPreview()"><select id="lkdt" data-onchange="lkPreview()"><option value="pct">%</option><option value="eur">€</option></select></label>
- <label>Voor wie (naam, wordt ingevuld)<br><input id="lkl" placeholder="naam" maxlength="60" data-style="width:150px"></label>
+ <label>Korting<br><input id="lkdv" type="number" min="0" step="0.01" placeholder="0" data-style="width:5.3em" data-oninput="lkPreview()"><select id="lkdt" data-onchange="lkPreview()"><option value="pct">%</option><option value="eur">€</option></select></label>
+ <label>Voor wie (naam, wordt ingevuld)<br><input id="lkl" placeholder="naam" maxlength="60" data-style="width:10em"></label>
 </div>
 <div id="lkdet" data-style="margin-top:10px">
-<label data-style="display:block;margin-top:8px">E-mailadres van de klant <small>(niet verplicht)</small><br><input id="lke" type="email" placeholder="klant@voorbeeld.nl" data-style="width:260px"></label>
+<label data-style="display:block;margin-top:8px">E-mailadres van de klant <small>(niet verplicht)</small><br><input id="lke" type="email" placeholder="klant@voorbeeld.nl" data-style="width:17.3em"></label>
 <small data-style="color:#555">Laat leeg als u de link zelf wilt versturen, bijvoorbeeld via WhatsApp. Is het adres ingevuld, dan vraag ik eerst of de mail nu verstuurd moet worden.</small>
 <div data-style="margin-top:8px"><b>Mail die de klant krijgt</b> <small>(als u mailt; alleen het gele vak kunt u aanpassen; de rest staat vast en volgt de dag en tijd hierboven)</small>
 <div data-style="border:2px solid #a8161b;border-radius:8px;padding:10px 14px;margin-top:6px;background:#fff;max-width:560px">
@@ -118,7 +118,7 @@
 <tr><td><b>/admin</b> (deze pagina)</td><td>beheer, alleen met het beheerwachtwoord</td><td class="pu" data-p="admin"></td></tr>
 </tbody></table>
 <p data-style="margin:12px 0 4px"><b>Programma's die met de site praten</b> <small>(met <code>PRINT_KEY</code> uit config.php, minimaal 16 tekens; dezelfde sleutel voor allemaal)</small></p>
-<table data-style="width:100%;border-collapse:collapse">
+<table data-style="width:100%;border-collapse:collapse" id="proglist">
 <tr><td><b>Windows bonprinter</b></td><td>programma voor de Brother QL-570 op een Windows-pc: labels per overzak (op volgorde van afhalen, ook zoeken op nummer, naam of telefoon) en automatisch de bonnen en stickers voor kraambestellingen. Haalt alles op via <code>api/labels</code> en <code>api/bon/next</code></td></tr>
 <tr><td><b>Pi bonprinter</b></td><td>Raspberry Pi met een Brother QL-570: drukt de bonnen en stickers voor kraambestellingen af. <b>Zet de automatische kraambonnen maar op een plek aan (Pi of Windows-programma), anders komen ze dubbel.</b></td></tr>
 </table>
@@ -126,7 +126,7 @@
 </details>
 <fieldset class="np" id="setbox" hidden><legend>Instellingen &amp; prijzen</legend>
  <p data-style="background:#fff3cd;border:1px solid #e0c36a;border-radius:6px;padding:8px">Let op: wijzigingen gelden direct voor nieuwe bestellingen. <button data-onclick="closeSettings()">Sluiten zonder opslaan</button></p>
- <p>Standaard maximum bestellingen per tijdblok: <input id="cap" type="number" data-style="width:70px"> &nbsp; Zakken per overzak: <input id="ob" type="number" min="1" data-style="width:70px">
+ <p>Standaard maximum bestellingen per tijdblok: <input id="cap" type="number" data-style="width:4.7em"> &nbsp; Zakken per overzak: <input id="ob" type="number" min="1" data-style="width:4.7em">
  Sluitingstijd (DD-MM-JJJJ UU:MM): <input id="dl"></p>
  <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
  <b>Extra opties op het bestelformulier</b>
@@ -168,7 +168,7 @@
   <li><b>Betaalde bestellingen blijven staan</b> (er staan nu <b id="seaspaid">…</b> betaalde bestellingen die nog niet zijn meegegeven; die worden niet geannuleerd). Alle gegevens blijven bewaard voor de administratie.</li>
  </ul>
  <small>Huidige seizoen loopt vanaf: <b id="seasd">…</b>. Maak eerst een kopie van <code>data/orders.sqlite</code> en pas daarna de afhaaldagen en de sluitingstijd aan.</small>
- <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:200px"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
+ <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:13.3em"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
 </details>
 <details class="adm" id="wkbox" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Kraamverkoop: statistiek en K-nummers</b> <small id="wksum" data-style="color:#777"></small></summary>
  <h4 data-style="margin:10px 0 4px">Producten alleen aan de kraam</h4>
@@ -204,9 +204,9 @@
  <p><small>Iedere medewerker logt in met een eigen gebruikersnaam en wachtwoord. <b>Beheerder</b>: alles. <b>Medewerker kraam</b>: bestellingen bekijken, invoeren, wijzigen, betaald zetten en afhalen, plus /prep en /pickup; geen instellingen, links, seizoen of gebruikers. <b>Alleen inpakken/afhalen</b>: alleen /prep en /pickup. <b>Alleen lezen</b>: bestellingen bekijken. Het wachtwoord uit <code>config.php</code> blijft als noodtoegang werken.</small></p>
  <div id="ulist" class="sc"></div>
  <h4>Nieuwe gebruiker</h4>
- <div data-style="display:grid;grid-template-columns:210px 260px;gap:8px;align-items:center;margin:6px 0"><label for="unm">Gebruikersnaam</label><input id="unm" autocomplete="off"></div>
- <div data-style="display:grid;grid-template-columns:210px 260px;gap:8px;align-items:center;margin:6px 0"><label for="upw">Wachtwoord <small>(min. 10 tekens)</small></label><input id="upw" type="password" autocomplete="new-password"></div>
- <div data-style="display:grid;grid-template-columns:210px 260px;gap:8px;align-items:center;margin:6px 0"><label for="urole">Rol</label><select id="urole"></select></div>
+ <div class="urow"><label for="unm">Gebruikersnaam</label><input id="unm" autocomplete="off"></div>
+ <div class="urow"><label for="upw">Wachtwoord <small>(min. 10 tekens)</small></label><input id="upw" type="password" autocomplete="new-password"></div>
+ <div class="urow"><label for="urole">Rol</label><select id="urole"></select></div>
  <p><button class="pri" data-onclick="addUser()">Gebruiker toevoegen</button> <span id="umsg"></span></p>
  <h4>Logboek <small>(laatste 300 wijzigingen)</small></h4>
  <div id="ulog" class="sc" data-style="max-height:360px;overflow:auto"></div>

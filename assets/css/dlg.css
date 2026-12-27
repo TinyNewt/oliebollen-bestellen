@@ -17,3 +17,4 @@ body.dlg-open{overflow:hidden}
 .dlgbox .dlgb a.dlgl small{display:block;color:#666;font-size:13px}
 .dlgbox .dlgb a.dlgl span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-weight:700}
 .dlgbox .dlgb a.dlgl:focus-visible{outline:3px solid #e8a317;outline-offset:2px}
+.dlgbox .dlgb{overflow-wrap:anywhere}

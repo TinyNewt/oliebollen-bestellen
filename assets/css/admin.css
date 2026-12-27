@@ -21,7 +21,7 @@ tr.dim td{opacity:.5}tr.done .nm{text-decoration:line-through}tr.hl{outline:3px 
 .hint{display:block;color:#777;font-size:13px;margin:2px 0 8px}
 .prod{padding:8px 0;border-bottom:1px dashed #ddd}.prod .pn{font-weight:600}.prod small{display:block;font-weight:400;color:#777}
 .qs{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:4px}
-.qi{display:flex;flex-direction:column;font-size:12px;color:#555;width:84px}.qi input{width:100%;text-align:right;font-size:16px}
+.qi{display:flex;flex-direction:column;font-size:12px;color:#555;min-width:84px}.qi input{width:5em;text-align:right;font-size:16px}
 .sum{font-size:13px;color:#176b2c;align-self:center}
 .mfoot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid #ddd}
 #editbar{background:#fff3cd;border:1px solid #e0c36a;border-radius:6px;padding:8px 10px;margin-bottom:10px}
@@ -63,3 +63,16 @@ tr.canc td[data-label="Betaling"]{color:#a8161b;font-weight:700}
 .ocard.canc .sx{color:#555}
 .cbadge{display:block;width:max-content;background:#a8161b;color:#fff;font-weight:700;font-size:13px;letter-spacing:.5px;padding:2px 8px;border-radius:4px;margin-bottom:4px}
 .cxr{color:#333;font-weight:400;text-decoration:none}
+
+/* groot lettertype of smal scherm: niets mag buiten het scherm lopen of afgeknipt worden */
+label{max-width:100%}
+@media(max-width:720px){
+ #pagelist,#pagelist tbody,#pagelist tr,#pagelist td,#proglist,#proglist tbody,#proglist tr,#proglist td{display:block;width:100%}
+ #pagelist tr,#proglist tr{border-top:1px solid #ddd;padding:6px 0}
+ #pagelist td,#proglist td{border:0;padding:2px 8px}
+ p.flt label{flex-wrap:wrap;row-gap:0}
+}
+#lkpre,#lkpost,#lkout,#lklist,#lkwb{overflow-wrap:anywhere}
+.urow{display:grid;grid-template-columns:210px 260px;gap:8px;align-items:center;margin:6px 0}
+@media(max-width:720px){.urow{grid-template-columns:1fr;gap:3px;margin:10px 0}.urow input,.urow select{width:100%}}
+#afbu{overflow-wrap:anywhere}
