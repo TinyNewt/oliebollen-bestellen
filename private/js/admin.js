@@ -628,7 +628,7 @@ function lkCard(l){ // een link als compact kaartje (past ook op een telefoon)
     +(l.label?`<div><small>${lkDesc(l)}</small></div>`:'')
     +(meta.length?`<div data-style="color:#555"><small>${meta.join(' · ')}</small></div>`:'')
     +(info?`<div data-style="color:${l.order?'#555':'#a8161b'}"><small>${info}</small></div>`:'')
-    +`<div data-style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${l.order?'':btn('copyLink','Kopieer link')+btn('mailLinkTo','Mail')}${btn('delLink',l.order?'Verwijder':'Intrekken')}</div></div>`}
+    +`<div data-style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${l.order?'':btn('copyLink','Kopieer link')+btn('mailLinkTo','Mail')+btn('editLink','Bewerk')}${btn('delLink',l.order?'Verwijder':'Intrekken')}</div></div>`}
 const LKS={o:8,g:8}; // aantal getoonde links (lopend / gebruikt); 'Toon meer' voegt er steeds 10 toe
 function lkMore(k){LKS[k]+=10;loadLinks()}
 const lkMoreBtn=(k,n)=>n>0?`<button data-onclick="lkMore('${k}')" data-style="margin-top:8px">Toon meer (${n})</button>`:'';
@@ -641,7 +641,35 @@ async function loadLinks(){
   $('lksum').textContent=r.length?'('+[open.length?open.length+' open':'',verlopen.length?verlopen.length+' verlopen':'',gebruikt.length?gebruikt.length+' gebruikt':''].filter(Boolean).join(', ')+')':'(nog geen)';
   $('lklist').innerHTML=r.length?act.slice(0,LKS.o).map(lkCard).join('')+lkMoreBtn('o',act.length-LKS.o)+(gebruikt.length?`<details id="lkused" data-style="margin-top:8px"${wasOpen?' open':''}><summary data-style="cursor:pointer;color:#555">Gebruikte links (${gebruikt.length})</summary>${gebruikt.slice(0,LKS.g).map(lkCard).join('')}${lkMoreBtn('g',gebruikt.length-LKS.g)}</details>`:''):'<small>Nog geen links gemaakt.</small>';
 }
+let LKEDIT=''; // token van de link die nu bewerkt wordt (leeg: een nieuwe link maken)
+function lkEditOff(){LKEDIT='';$('lked').hidden=true;$('lkem').hidden=false;$('lkgo').textContent='Link maken';$('lksm').textContent='Eenmalige bestel-link maken (en eventueel mailen)'}
+function lkStop(){lkReset();$('lkmsg').textContent=''}
+async function editLink(t){ // een nog niet gebruikte link bewerken in het gewone formulier
+  const l=LK[t];if(!l)return;
+  const pj=v=>{try{return JSON.parse(v||'null')}catch(e){return null}};
+  const xd=pj(l.xdates)||[],cd=pj(l.cdates),cs=pj(l.cslots);
+  if(xd.length>1){await UI.alert('Deze link heeft meer dan één afwijkende dag en kan hier niet bewerkt worden. Maak een nieuwe link en trek deze in.',{title:'Bewerken niet mogelijk'});return}
+  lkReset();
+  const fix=!l.choose||xd.length>0;
+  document.querySelector('input[name=lkmode][value='+(fix?'fix':'choose')+']').checked=true;$('lkch').hidden=fix;
+  if(fix){
+    if(!l.choose){$('lkd').value=nlD(l.date);$('lks').value=l.slot;if($('lks').value!==l.slot){$('lks').value='';$('lkt').value=l.slot}}
+    else{$('lkd').value=nlD(xd[0]);if(l.tfrom&&l.tfrom===l.tto)$('lkt').value=l.tfrom;else{$('lkfa').value=l.tfrom||'';$('lkfb').value=l.tto||''}}
+  }else{
+    document.querySelectorAll('.lkcdc').forEach(e=>e.checked=!cd||cd.includes(e.value));
+    document.querySelectorAll('.lkcsc').forEach(e=>e.checked=!cs||cs.includes(e.value));
+  }
+  $('lkl').value=l.label||'';$('lkm').value=l.message||'';
+  $('lkc').value=['default','deadline','pickup','off'].includes(l.cashmode)?l.cashmode:'deadline';
+  $('lkdt').value=l.dtype==='eur'?'eur':'pct';$('lkdv').value=l.dval>0?String(l.dtype==='eur'?l.dval/100:l.dval):'';
+  $('lkcaps').checked=!!Number(l.caps);$('lkclo').checked=!!Number(l.closing);
+  LKEDIT=t;$('lked').hidden=false;$('lkedn').textContent=l.label?'('+l.label+')':'';$('lkem').hidden=true;
+  $('lkgo').textContent='Wijzigingen opslaan';$('lksm').textContent='Eenmalige bestel-link bewerken';
+  $('lkmsg').textContent='';$('lkout').innerHTML='';$('lkf').open=true;lkPreview();
+  $('lkf').scrollIntoView({behavior:'smooth',block:'start'});
+}
 function lkReset(){ // na het maken van een link: het formulier weer leeg, zodat er geen gegevens van de vorige klant blijven staan
+  lkEditOff();
   document.querySelector('input[name=lkmode][value=choose]').checked=true;$('lkch').hidden=false;
   ['lkd','lkt','lkfa','lkfb','lkl','lke','lkm','lkdv'].forEach(i=>{const e=$(i);e.value='';e.style.outline=''});
   $('lks').value='';$('lkc').value='default';$('lkdt').value='pct';$('lkcaps').checked=true;$('lkclo').checked=true;
@@ -651,11 +679,19 @@ async function makeLink(){
   if(!lkChoose()&&!isoD($('lkd').value)){$('lkmsg').textContent='Vul een geldige dag in (dag-maand-jaar, bijv. 30-12-2026).';return}
   const slot=$('lks').value||$('lkt').value.trim(), em=$('lke').value.trim();
   let mail=false;
-  if(em){ // adres ingevuld: eerst vragen of de mail nu verstuurd moet worden
+  if(em&&!LKEDIT){ // adres ingevuld: eerst vragen of de mail nu verstuurd moet worden
     const c=await UI.dlg({title:'E-mail versturen?',body:'<p>Moet de link nu per e-mail naar <b>'+esc(em)+'</b> worden gestuurd?</p><p>Kies "Nee" als u de link zelf wilt versturen. De link wordt dan alleen aangemaakt.</p>',buttons:[{t:'Ja, mailen',v:'mail',cls:'pri'},{t:'Nee, alleen de link maken',v:'nomail'}]});
     if(!c)return; mail=c.v==='mail';
   }
   const lbody={date:isoD($('lkd').value),slot,label:$('lkl').value,message:$('lkm').value,email:mail?em:'',...lkDisc(),...lkExtra()};
+  if(LKEDIT){ // bestaande link opslaan
+    const old=LK[LKEDIT]||{};
+    const r=await api('api/admin/link/'+LKEDIT,'PUT',lbody);
+    if(r.err){$('lkmsg').textContent=r.err;return}
+    lkReset();await loadLinks();
+    $('lkmsg').textContent='Link bijgewerkt.'+(old.sent?' Let op: deze link is al gemaild naar '+old.email+'. De klant krijgt de wijziging niet vanzelf, gebruik "Mail" bij de link om hem opnieuw te sturen.':'');
+    $('lkov').scrollIntoView({behavior:'smooth',block:'start'});
+    return}
   let j=await api('api/admin/link','POST',lbody);
   if(j.dup){if(!await dupAsk(j.lines))return;j=await api('api/admin/link','POST',{...lbody,confirm_dup:true})}
   if(j.err){$('lkmsg').textContent=j.err;return}
@@ -906,7 +942,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

@@ -53,7 +53,8 @@
 </fieldset>
 
 <div class="np" data-style="margin:12px 0 0"><button class="pri" data-onclick="lkWiz()">Link maken, stap voor stap</button> <small>De wizard stelt u de vragen een voor een. Of vul het formulier hieronder zelf in.</small></div>
-<details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
+<details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b id="lksm">Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
+<div id="lked" hidden data-style="background:#fff3c4;border:2px solid #d8a53a;border-radius:8px;padding:8px 10px;margin:8px 0"><b>U bewerkt een bestaande link</b> <span id="lkedn" data-style="overflow-wrap:anywhere"></span><br><small>De link zelf blijft hetzelfde. Is hij al gemaild, dan krijgt de klant de wijziging niet vanzelf: stuur hem dan opnieuw met "Mail" bij de link.</small><br><button data-onclick="lkStop()" data-style="margin-top:6px">Stop met bewerken</button></div>
 <small>Een klant kan met deze link één keer bestellen (standaard ook als de bestelperiode gesloten is). U bepaalt zelf of de afhaaltijd vastligt of dat de klant kiest, en of de limieten (volle tijdblokken, productlimieten) gelden. Betalen kan online of contant (met de betaaldeadline).</small>
 <div data-style="margin-top:8px"><b>Afhaaltijd</b><br>
  <label><input type="radio" name="lkmode" value="fix" data-onchange="lkMode()"> Vaste dag (u bepaalt; vul hieronder de dag in, met een vaste tijd of een tijd die de klant zelf invult)</label>
@@ -76,8 +77,8 @@
  <label>Voor wie (naam, wordt ingevuld)<br><input id="lkl" placeholder="naam" maxlength="60" data-style="width:10em"></label>
 </div>
 <div id="lkdet" data-style="margin-top:10px">
-<label data-style="display:block;margin-top:8px">E-mailadres van de klant <small>(niet verplicht)</small><br><input id="lke" type="email" placeholder="klant@voorbeeld.nl" data-style="width:17.3em"></label>
-<small data-style="color:#555">Laat leeg als u de link zelf wilt versturen, bijvoorbeeld via WhatsApp. Is het adres ingevuld, dan vraag ik eerst of de mail nu verstuurd moet worden.</small>
+<div id="lkem"><label data-style="display:block;margin-top:8px">E-mailadres van de klant <small>(niet verplicht)</small><br><input id="lke" type="email" placeholder="klant@voorbeeld.nl" data-style="width:17.3em"></label>
+<small data-style="color:#555">Laat leeg als u de link zelf wilt versturen, bijvoorbeeld via WhatsApp. Is het adres ingevuld, dan vraag ik eerst of de mail nu verstuurd moet worden.</small></div>
 <div data-style="margin-top:8px"><b>Mail die de klant krijgt</b> <small>(als u mailt; alleen het gele vak kunt u aanpassen; de rest staat vast en volgt de dag en tijd hierboven)</small>
 <div data-style="border:2px solid #a8161b;border-radius:8px;padding:10px 14px;margin-top:6px;background:#fff;max-width:560px">
  <small data-style="color:#555">Onderwerp: <b id="lksub"></b></small>
@@ -86,7 +87,7 @@
  <textarea id="lkm" rows="3" maxlength="1000" data-style="width:100%;background:#fff3c4;border:2px solid #d8a53a" placeholder="Hier uw eigen bericht, bijvoorbeeld: Hallo Piet, hierbij de link om uw bestelling te plaatsen. (Dit staat ook bovenaan het bestelformulier.)"></textarea>
  <div id="lkpost"></div>
 </div></div></div>
-<div data-style="margin-top:8px"><button class="pri" data-onclick="makeLink()">Link maken</button></div>
+<div data-style="margin-top:8px"><button class="pri" id="lkgo" data-onclick="makeLink()">Link maken</button></div>
 </details>
 <p id="lkmsg" class="vol"></p>
 <div id="lkout"></div>
