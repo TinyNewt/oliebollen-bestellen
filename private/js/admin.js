@@ -598,14 +598,33 @@ function lkPreview(){clearTimeout(lkT);lkT=setTimeout(async()=>{
   document.querySelectorAll('#lkpre a,#lkpost a').forEach(x=>{x.removeAttribute('href');x.style.pointerEvents='none';x.style.cursor='default'}) // voorbeeld: links zijn niet te klikken
   }, 250)}
 const lkUrl=t=>new URL('./?k='+t,location.href.replace(/admin\/?(\?.*)?$/,'')).href;
+function lkDesc(l){ // korte beschrijving van de afhaaltijd van een link
+  if(!l.choose)return day(l.date)+' '+String(l.date).slice(0,4)+', '+esc(fs(l.slot));
+  let x=null,y=null;try{x=JSON.parse(l.cdates||'null')}catch(e){}try{y=JSON.parse(l.xdates||'null')}catch(e){}
+  if(y&&y.length)return 'Vaste dag '+y.map(d=>day(d)+' '+d.slice(0,4)).join(', ')+(l.tfrom&&l.tfrom===l.tto?', vaste tijd '+esc(l.tfrom):', klant vult tijd in ('+esc(l.tfrom)+' - '+esc(l.tto)+')');
+  return 'Klant kiest'+(x&&x.length&&!Number(l.fonly)?': '+x.map(d=>day(d)).join(', '):'')}
+function lkCard(l){ // een link als compact kaartje (past ook op een telefoon)
+  const b=(c,t)=>`<span data-style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:bold;color:#fff;background:${c}">${t}</span>`;
+  const badge=l.order?b('#555','Gebruikt'):l.closed?b('#a8161b','Verlopen'):b('#176b2c','Open');
+  const meta=[l.caps?'limieten gelden':'',l.closing?'sluitingstijd geldt':'',{default:'contant: algemene instelling',pickup:'contant: pas bij afhalen',off:'alleen online betalen'}[l.cashmode]||'',l.dval>0?'korting '+(l.dtype==='pct'?l.dval+'%':eur(l.dval)):'',l.sent?'gemaild naar '+esc(l.email)+' ('+fmtT(l.sent)+')':''].filter(Boolean);
+  const info=l.order?`Bestelling #${l.order.id} ${esc(l.order.name)} (${{paid:'betaald',unpaid:'nog te betalen',pending:'wacht op betaling'}[l.order.status]||esc(l.order.status)})`:(l.closed?'De sluitingstijd is voorbij, klanten kunnen niet meer bestellen. Controleer de datum en het jaar.':'');
+  const btn=(f,t)=>`<button data-onclick="${f}('${l.token}')" data-style="padding:6px 10px">${t}</button>`;
+  return `<div data-style="border-top:1px solid #ddd;padding:8px 0"><div data-style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${badge}<b data-style="overflow-wrap:anywhere">${l.label?esc(l.label):lkDesc(l)}</b></div>`
+    +(l.label?`<div><small>${lkDesc(l)}</small></div>`:'')
+    +(meta.length?`<div data-style="color:#555"><small>${meta.join(' · ')}</small></div>`:'')
+    +(info?`<div data-style="color:${l.order?'#555':'#a8161b'}"><small>${info}</small></div>`:'')
+    +`<div data-style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${l.order?'':btn('copyLink','Kopieer link')+btn('mailLinkTo','Mail')}${btn('delLink',l.order?'Verwijder':'Intrekken')}</div></div>`}
+const LKS={o:8,g:8}; // aantal getoonde links (lopend / gebruikt); 'Toon meer' voegt er steeds 10 toe
+function lkMore(k){LKS[k]+=10;loadLinks()}
+const lkMoreBtn=(k,n)=>n>0?`<button data-onclick="lkMore('${k}')" data-style="margin-top:8px">Toon meer (${n})</button>`:'';
 async function loadLinks(){
   const r=await api('api/admin/links');
-  if(!Array.isArray(r)){$('lklist').textContent='';return}
+  if(!Array.isArray(r)){$('lklist').textContent='';$('lksum').textContent='';return}
   r.forEach(l=>LK[l.token]=l);
-  $('lklist').innerHTML=r.length?'<table data-style="width:100%;border-collapse:collapse;margin-top:8px">'+r.map(l=>{
-    const st=l.order?`<b>Gebruikt</b> door #${l.order.id} ${esc(l.order.name)} (${{paid:'betaald',unpaid:'nog te betalen',pending:'wacht op betaling'}[l.order.status]||esc(l.order.status)})`:(l.closed?'<b data-style="color:#a8161b">Verlopen</b><br><small>De sluitingstijd is voorbij, klanten kunnen niet meer bestellen. Controleer de datum en het jaar.</small>':'<b data-style="color:#176b2c">Open</b>');
-    return `<tr data-style="border-top:1px solid #ddd"><td data-style="padding:5px">${l.choose?'<b>Klant kiest</b>'+(()=>{try{const x=JSON.parse(l.cdates||'null');return x&&!Number(l.fonly)?'<br><small>'+x.map(day).join(', ')+'</small>':''}catch(e){return ''}})()+(()=>{try{const x=JSON.parse(l.xdates||'null');return x&&x.length?'<br><small>vaste dag: '+x.map(d=>day(d)+' '+d.slice(0,4)).join(', ')+(l.tfrom&&l.tfrom===l.tto?', vaste tijd '+esc(l.tfrom):', de klant vult zelf een tijd in van '+esc(l.tfrom)+' tot '+esc(l.tto))+'</small>':''}catch(e){return ''}})():day(l.date)+' '+String(l.date).slice(0,4)+', '+esc(fs(l.slot))}${l.caps?'<br><small>limieten gelden</small>':''}${l.closing?'<br><small>sluitingstijd geldt</small>':''}${l.cashmode==='default'?'<br><small>contant: algemene instelling</small>':''}${l.label?'<br><small>'+esc(l.label)+'</small>':''}${l.cashmode==='pickup'?'<br><small>contant: pas bij afhalen</small>':l.cashmode==='off'?'<br><small>alleen online betalen</small>':''}${l.dval>0?'<br><small>korting '+(l.dtype==='pct'?l.dval+'%':eur(l.dval))+'</small>':''}${l.sent?'<br><small>gemaild naar '+esc(l.email)+' ('+fmtT(l.sent)+')</small>':''}</td><td data-style="padding:5px">${st}</td>
-     <td data-style="padding:5px;white-space:nowrap"><button data-onclick="copyLink('${l.token}')">Kopieer link</button> <button data-onclick="mailLinkTo('${l.token}')">Mail</button> <button data-onclick="delLink('${l.token}')">${l.order?'Verwijder':'Intrekken'}</button></td></tr>`}).join('')+'</table>':'<small>Nog geen links gemaakt.</small>';
+  const gebruikt=r.filter(l=>l.order),open=r.filter(l=>!l.order&&!l.closed),verlopen=r.filter(l=>!l.order&&l.closed);
+  const act=open.concat(verlopen);const wasOpen=!!(document.getElementById('lkused')&&document.getElementById('lkused').open);
+  $('lksum').textContent=r.length?'('+[open.length?open.length+' open':'',verlopen.length?verlopen.length+' verlopen':'',gebruikt.length?gebruikt.length+' gebruikt':''].filter(Boolean).join(', ')+')':'(nog geen)';
+  $('lklist').innerHTML=r.length?act.slice(0,LKS.o).map(lkCard).join('')+lkMoreBtn('o',act.length-LKS.o)+(gebruikt.length?`<details id="lkused" data-style="margin-top:8px"${wasOpen?' open':''}><summary data-style="cursor:pointer;color:#555">Gebruikte links (${gebruikt.length})</summary>${gebruikt.slice(0,LKS.g).map(lkCard).join('')}${lkMoreBtn('g',gebruikt.length-LKS.g)}</details>`:''):'<small>Nog geen links gemaakt.</small>';
 }
 function lkReset(){ // na het maken van een link: het formulier weer leeg, zodat er geen gegevens van de vorige klant blijven staan
   document.querySelector('input[name=lkmode][value=choose]').checked=true;$('lkch').hidden=false;
@@ -841,7 +860,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;
