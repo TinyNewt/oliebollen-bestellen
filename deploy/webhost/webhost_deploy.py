@@ -47,6 +47,18 @@ RE_DB = re.compile(r"^orders-\d{8}-\d{6}\.sqlite$")
 RE_OUD = re.compile(r"^site-vorige-\d{8}-\d{6}\.zip$")
 LAATST = ("api.php", "index.html", ".htaccess")  # deze bestanden gaan als laatste, zodat de site pas omschakelt als de rest er staat
 TIJDELIJK = ".deploy-tmp"
+# Bestanden die vroeger bij de site hoorden en nu nergens meer worden gebruikt. Alleen deze namen worden van de webhost
+# verwijderd (na een kopie in de zip met vorige versies), nooit iets anders.
+VEROUDERD = (
+    "templates/bon/bon-kraam.json",
+    "templates/bon/bon-label.json",
+    "templates/bon/bon-sticker.json",
+    "templates/bon/voorbeeld/bon-kraam.svg",
+    "templates/bon/voorbeeld/bon-label.svg",
+    "templates/bon/voorbeeld/bon-sticker.svg",
+    "templates/site/klantscherm-melding-5-weetjes.html",
+    "templates/site/klantscherm-voorbestelling.html",
+)
 
 
 class Fout(Exception):
@@ -476,6 +488,14 @@ def uitvoeren(doel, cfg, modus, bron, stempel, log=print):
         meld("  nieuw      " + p)
     for p, _ in gewijzigd:
         meld("  gewijzigd  " + p)
+    weg = {}
+    for p in VEROUDERD:
+        if p in bestanden or verboden(p):
+            continue
+        data = doel.lees(p)
+        if data is not None:
+            weg[p] = data
+            meld("  verouderd  " + p + "  (wordt verwijderd)")
     if modus == "controle":
         meld("Controle klaar: er is niets gewijzigd op de webhost.")
         return regels
@@ -485,9 +505,10 @@ def uitvoeren(doel, cfg, modus, bron, stempel, log=print):
         meld("Let op: er staat nog geen database op de webhost, dus er is geen back-up gemaakt.")
     elif webcheck:
         controleer_afscherming(doel, site, naam, meld)
-    if not (nieuw or gewijzigd):
+    if not (nieuw or gewijzigd or weg):
         meld("Alles was al bijgewerkt: er is niets te versturen.")
     else:
+        oud.update(weg)
         if oud:
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -495,12 +516,15 @@ def uitvoeren(doel, cfg, modus, bron, stempel, log=print):
                     z.writestr(p, oud[p])
             zipnaam = "site-vorige-%s.zip" % stempel
             doel.schrijf("%s/%s" % (MAP_BACKUP, zipnaam), buf.getvalue())
-            meld("Vorige versies van %d gewijzigde bestanden bewaard: %s/%s" % (len(oud), MAP_BACKUP, zipnaam))
+            meld("Vorige versies van %d gewijzigde of verwijderde bestanden bewaard: %s/%s" % (len(oud), MAP_BACKUP, zipnaam))
             opruimen(doel, RE_OUD, bewaar, zipnaam, meld)
         volgorde = sorted(nieuw + gewijzigd, key=lambda x: (x[0] in LAATST, x[0]))
         for p, data in volgorde:
             doel.schrijf(p, data)
         meld("Bijgewerkt: %d bestanden verstuurd (config.php en data/ zijn niet aangeraakt)." % len(volgorde))
+        for p in sorted(weg):
+            doel.verwijder(p)
+            meld("Verouderd bestand verwijderd: " + p)
     if site and webcheck:
         smoke_test(site, meld)
     return regels

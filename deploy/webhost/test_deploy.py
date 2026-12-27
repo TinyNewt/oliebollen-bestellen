@@ -130,6 +130,42 @@ def test_vorige_versies_worden_bewaard_ook_een_zelf_aangepast_ontwerp(wereld):
     assert "config.php" not in z.namelist()
 
 
+def test_verouderde_bestanden_gaan_weg_na_een_kopie_en_niets_anders(wereld):
+    bron, host = wereld
+    schrijf(host, "templates/bon/bon-label.json", "oud json")
+    schrijf(host, "templates/site/klantscherm-voorbestelling.html", "oud")
+    schrijf(host, "templates/mail/mijn-eigen.html", "van mij")
+    schrijf(host, "eigen-logo.png", "van mij")
+    uit = deploy.uitvoeren(deploy.Lokaal(host), cfg(host), "live", bron, "20261227-153000", log=lambda t: None)
+    assert not os.path.exists(os.path.join(host, "templates/bon/bon-label.json"))
+    assert not os.path.exists(os.path.join(host, "templates/site/klantscherm-voorbestelling.html"))
+    assert lees(host, "templates/mail/mijn-eigen.html") == b"van mij"
+    assert lees(host, "eigen-logo.png") == b"van mij"
+    assert lees(host, "config.php") == b"<?php // MIJN GEHEIMEN"
+    z = zipfile.ZipFile(io.BytesIO(lees(host, "data/backups/site-vorige-20261227-153000.zip")))
+    assert z.read("templates/bon/bon-label.json") == b"oud json"
+    assert any("Verouderd bestand verwijderd" in r for r in uit)
+
+
+def test_controle_meldt_verouderde_bestanden_maar_verwijdert_niets(wereld):
+    bron, host = wereld
+    schrijf(host, "templates/bon/bon-kraam.json", "oud json")
+    voor = boom(host)
+    uit = deploy.uitvoeren(deploy.Lokaal(host), cfg(host), "controle", bron, "20261227-153000", log=lambda t: None)
+    assert any("verouderd" in r and "bon-kraam.json" in r for r in uit)
+    assert boom(host) == voor
+
+
+def test_alleen_verouderd_opruimen_zonder_andere_wijzigingen(wereld):
+    bron, host = wereld
+    l = lambda t: None
+    deploy.uitvoeren(deploy.Lokaal(host), cfg(host), "live", bron, "20261227-153000", log=l)
+    schrijf(host, "templates/bon/voorbeeld/bon-label.svg", "oud")
+    uit = deploy.uitvoeren(deploy.Lokaal(host), cfg(host), "live", bron, "20261227-153100", log=l)
+    assert not os.path.exists(os.path.join(host, "templates/bon/voorbeeld/bon-label.svg"))
+    assert not any("niets te versturen" in r for r in uit)
+
+
 def test_tweede_keer_is_er_niets_te_doen(wereld):
     bron, host = wereld
     l = lambda t: None
