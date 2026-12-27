@@ -178,6 +178,14 @@ async function startEdit(id){
 // Per tijdblok het verbruik van producten met een limiet (bijv. bollen 84/100)
 const glab=g=>{const ps=cfg.products.filter(p=>(p.group||p.id)===g);return ps.length>1?g:(ps[0]?ps[0].name:g)};
 const pl=(d,s)=>Object.entries(cfg.plimit||{}).map(([g,m])=>{const u=((((cfg.pused||{})[d]||{})[s])||{})[g]||0;return `<br><small class="${u>=m?'vol':''}">${esc(glab(g))}: ${u}/${m}</small>`}).join('');
+function paySplit(d){ // hoeveel er online en contant is betaald (alle bestellingen van de gekozen dag of het seizoen, ook al afgehaald)
+  const S={on:[0,0],cash:[0,0],owe:[0,0]};
+  orders.filter(o=>vis(o)&&(!d||o.date===d)&&(o.status==='paid'||o.status==='unpaid')&&o.total>0).forEach(o=>{
+    if(o.status==='paid'){const k=o.method==='mollie'?'on':'cash';S[k][0]++;S[k][1]+=o.total}
+    else if(o.done){S.cash[0]++;S.cash[1]+=o.due!=null?o.due:o.total} // afgehaald zonder als betaald te zijn gezet: telt als contant meegegeven
+    else{S.owe[0]++;S.owe[1]+=o.due!=null?o.due:o.total}});
+  const f=(l,v,c)=>`<span class="nw"><span ${c?'class="'+c+'" ':''}>${l}:</span> <b>${eur(v[1])}</b> <small>(${v[0]} bestelling${v[0]===1?'':'en'})</small></span>`;
+  return `<p title="Een bestelling telt als online als de klant via iDEAL of Wero heeft betaald, anders als contant. Alle bestellingen van ${d?'deze dag':'het hele seizoen'} tellen mee, ook als ze al zijn afgehaald. Geannuleerde bestellingen en bestellingen zonder bedrag tellen niet mee.">Betalingen ${d?'op '+esc(day(d)):'dit seizoen'}: `+f('online betaald',S.on)+'<span class="sep"> &middot; </span>'+f('contant betaald',S.cash)+'<span class="sep"> &middot; </span>'+f('nog te betalen',S.owe,S.owe[0]?'vol':'')+'</p>'}
 function render(){
   $('occ').innerHTML='<table><tr><th></th>'+cfg.slots.map(s=>`<th>${esc(fs(s))}</th>`).join('')+'</tr>'+cfg.dates.map(d=>
    `<tr><th>${day(d)}</th>`+cfg.slots.map(s=>{const n=cfg.used[d][s], c=cfg.limits[d][s], full=n>=c;
@@ -188,7 +196,7 @@ function render(){
   open.forEach(o=>o.items.forEach(i=>t[i.name]=(t[i.name]||0)+i.qty));
   const due=open.filter(o=>o.status==='unpaid').reduce((a,o)=>a+(o.due!=null?o.due:o.total),0);
   $('sum').innerHTML=`<p><b>${open.length}</b> bestellingen nog af te halen<span class="sep"> &middot; </span><span class="nw">nog te ontvangen: <b>${eur(due)}</b></span></p><p>`+
-   (Object.entries(t).map(([n,q])=>`<b>${q}&times;</b> ${esc(n)}`).join(' &middot; ')||'Niets meer af te halen')+'</p>';
+   (Object.entries(t).map(([n,q])=>`<b>${q}&times;</b> ${esc(n)}`).join(' &middot; ')||'Niets meer af te halen')+'</p>'+paySplit(d);
   const pay=o=>(o.status==='unpaid'?`<b class="vol">Nog te betalen ${eur(o.due!=null?o.due:o.total)}</b>${o.paypick?'<br><small class="pdt">bij het afhalen</small>':''}`:o.status==='paid'?'Betaald'+pdt(o,true):{paid:'Betaald',pending:'Wacht op betaling',cancelled:'Geannuleerd'}[o.status]||o.status)+rfdTxt(o);
   const rowH=o=>{const off=o.status==='cancelled'||o.status==='pending';
     const h=`<tr class="${o.status==='cancelled'?'canc ':''}${o.source==='manual'?'c ':''}${o.done||off?'dim ':''}${o.done?'done ':''}${o.token===HL?'hl':''}">
