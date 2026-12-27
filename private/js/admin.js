@@ -934,7 +934,11 @@ async function copyLink(t){
   try{await navigator.clipboard.writeText(u);$('lkmsg').textContent='Link gekopieerd.'}catch(e){await UI.prompt('Automatisch kopiëren lukt niet. Kopieer de link hieronder zelf:',{value:u,readonly:true,ok:'Sluiten',title:'Link kopiëren'})}
 }
 async function delLink(t){
-  if(!await UI.confirm('Deze link verwijderen?\n\nHij werkt dan niet meer.',{ok:'Verwijderen'}))return;
+  const l=LK[t]||{},wie=(l.label?l.label+', ':'')+lkDesc(l).replace(/<[^>]*>/g,'');
+  const ok=l.order
+    ?await UI.confirm('Link uit het overzicht verwijderen?\n\n'+wie+'\n\nDe bestelling #'+l.order.id+' blijft gewoon bestaan, alleen de link verdwijnt uit deze lijst.',{ok:'Ja, verwijderen',title:'Link verwijderen?'})
+    :await UI.confirm('Link intrekken?\n\n'+wie+'\n\nDe klant kan er dan niet meer mee bestellen, ook niet als hij de link al heeft'+(l.sent?' (hij is al gemaild naar '+l.email+')':'')+'. Dit kunt u niet ongedaan maken: u moet dan een nieuwe link maken.',{ok:'Ja, intrekken',title:'Link intrekken?'});
+  if(!ok)return;
   await api('api/admin/link/'+t,'DELETE');loadLinks();
 }
 
