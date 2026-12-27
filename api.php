@@ -230,10 +230,13 @@ function linkMailParts($lk) { // [onderwerp, html] van de linkmail
     $dd = $ch && !empty($lk['fonly']) && $xd ? payDeadlineDate(['date' => $xd[0], 'slot' => '']) : payDeadlineDate(['date' => $lk['date'], 'slot' => $lk['slot']]);
     $fr = $xd && !empty($lk['tfrom']) && !empty($lk['tto']) ? ' tussen ' . h($lk['tfrom']) . ' en ' . h($lk['tto']) . ' uur' : '';
     $xt = $xd ? implode(' of ', array_map(function ($d) { return h(nl($d)); }, $xd)) : '';
-    $kz = !$ch ? '' : (!empty($lk['fonly']) && $xd ? 'en daarbij zelf uw afhaaltijd kiezen: op ' . $xt . $fr . '.'
-        : 'en daarbij zelf uw afhaaldag en tijdblok kiezen.' . ($xd ? ' Op ' . $xt . ' kunt u zelf uw afhaaltijd kiezen' . $fr . '.' : ''));
-    $v = ['afhaaltekst' => $ch ? $kz . ' Afhalen kan bij <a href="' . h(MAPS_URL) . '" style="color:inherit">' . h(PICKUP_LOCATION) . '</a>.'
-            : 'voor afhalen op <b>' . nl($lk['date']) . ', ' . h(fslot($lk['slot'])) . '</b> bij <a href="' . h(MAPS_URL) . '" style="color:inherit">' . h(PICKUP_LOCATION) . '</a>.',
+    $fixT = $xd && !empty($lk['tfrom']) && $lk['tfrom'] === ($lk['tto'] ?? ''); // vaste tijd op de afwijkende dag(en)
+    $kz = !$ch ? '' : ($fixT && count($xd) > 1 ? 'en daarbij zelf uw afhaaldag kiezen: op ' . $xt . ', telkens om ' . h($lk['tfrom']) . ' uur.'
+        : (!empty($lk['fonly']) && $xd ? 'en daarbij zelf uw afhaaltijd kiezen: op ' . $xt . $fr . '.'
+        : 'en daarbij zelf uw afhaaldag en tijdblok kiezen.' . ($xd ? ' Op ' . $xt . ' kunt u zelf uw afhaaltijd kiezen' . $fr . '.' : '')));
+    $v = ['afhaaltekst' => $fixT && count($xd) === 1 ? 'voor afhalen op <b>' . h(nl($xd[0])) . ', ' . h($lk['tfrom']) . '</b> bij <a href="' . h(MAPS_URL) . '" style="color:inherit">' . h(PICKUP_LOCATION) . '</a>.'
+        : ($ch ? $kz . ' Afhalen kan bij <a href="' . h(MAPS_URL) . '" style="color:inherit">' . h(PICKUP_LOCATION) . '</a>.'
+            : 'voor afhalen op <b>' . nl($lk['date']) . ', ' . h(fslot($lk['slot'])) . '</b> bij <a href="' . h(MAPS_URL) . '" style="color:inherit">' . h(PICKUP_LOCATION) . '</a>.'),
         'bericht' => trim((string)($lk['message'] ?? '')) !== '' ? '<p>' . nl2br(h(trim($lk['message']))) . '</p>' : '',
         'link' => h(BASE_URL . '/?k=' . $lk['token']),
         'korting' => ($kt = linkDiscText($lk['dtype'] ?? '', $lk['dval'] ?? 0)) !== '' ? '<p>Met deze link krijgt u <b>' . h($kt) . '</b> korting op uw bestelling.</p>' : '',
@@ -1114,7 +1117,7 @@ if (preg_match('#^link/([0-9a-f]{20})$#', $path, $x) && $m === 'GET') { // gegev
     [$std, $xd] = !empty($lk['choose']) ? linkDays($lk) : [[], []];
     $px = []; foreach ($xd as $d) $px[$d] = payDeadlineDate(['date' => $d, 'slot' => '']);
     $pb = !empty($lk['choose']) && !empty($lk['fonly']) && $xd ? $px[$xd[0]] : payDeadlineDate(['date' => $lk['date'], 'slot' => $lk['slot']]);
-    out(['ok' => true, 'choose' => !empty($lk['choose']), 'caps' => !empty($lk['caps']), 'dates' => $std, 'xdates' => $xd, 'slots' => json_decode((string)($lk['cslots'] ?? ''), true) ?: [], 'free' => (!empty($lk['choose']) && $xd && !empty($lk['tfrom']) && !empty($lk['tto'])) ? ['from' => $lk['tfrom'], 'to' => $lk['tto']] : null, 'date' => $lk['date'], 'slot' => $lk['slot'], 'label' => $lk['label'], 'email' => (string)($lk['email'] ?? ''), 'disc' => linkDiscText($lk['dtype'] ?? '', $lk['dval'] ?? 0), 'message' => (string)($lk['message'] ?? ''), 'cashmode' => linkCash($lk), 'closing' => !empty($lk['closing']), 'closed' => linkClosed($lk), 'payBy' => $pb, 'payByX' => (object)$px]);
+    out(['ok' => true, 'choose' => !empty($lk['choose']), 'caps' => !empty($lk['caps']), 'dates' => $std, 'xdates' => $xd, 'slots' => json_decode((string)($lk['cslots'] ?? ''), true) ?: [], 'free' => (!empty($lk['choose']) && $xd && !empty($lk['tfrom']) && !empty($lk['tto'])) ? ['from' => $lk['tfrom'], 'to' => $lk['tto'], 'fixed' => $lk['tfrom'] === $lk['tto']] : null, 'date' => $lk['date'], 'slot' => $lk['slot'], 'label' => $lk['label'], 'email' => (string)($lk['email'] ?? ''), 'disc' => linkDiscText($lk['dtype'] ?? '', $lk['dval'] ?? 0), 'message' => (string)($lk['message'] ?? ''), 'cashmode' => linkCash($lk), 'closing' => !empty($lk['closing']), 'closed' => linkClosed($lk), 'payBy' => $pb, 'payByX' => (object)$px]);
 }
 if ($path === 'order' && $m === 'POST') {
     if ((getS()['seasonStopped'] ?? false) && empty($body['link']) && (empty($body['override']) || !(getS()['allowOverride'] ?? true))) out(['err' => 'Het seizoen is afgelopen. Bestellen is niet meer mogelijk.'], 400);
@@ -1129,9 +1132,9 @@ if ($path === 'order' && $m === 'POST') {
             [$ad, $xd] = linkDays($lk); $as = json_decode((string)($lk['cslots'] ?? ''), true) ?: getS()['slots'];
             $dd = (string)($body['date'] ?? '');
             if (in_array($dd, json_decode((string)($lk['xdates'] ?? ''), true) ?: [], true) && !in_array($dd, $xd, true)) out(['err' => 'Bestellen voor deze dag is gesloten.'], 400);
-            if (in_array($dd, $xd, true) && !empty($lk['tfrom']) && !empty($lk['tto'])) { // extra dag buiten de ingestelde dagen: eigen tijd binnen het door u ingestelde venster (op 5 minuten nauwkeurig); limieten per tijdblok gelden niet
-                $ft = normTime(trim((string)($body['free'] ?? '')));
-                if (!preg_match('/^\d{2}:\d{2}$/', (string)$ft) || $ft < $lk['tfrom'] || $ft > $lk['tto'] || (int)substr($ft, 3) % 5) out(['err' => 'Kies een tijd tussen ' . $lk['tfrom'] . ' en ' . $lk['tto'] . ' uur (op 5 minuten nauwkeurig).'], 400);
+            if (in_array($dd, $xd, true) && !empty($lk['tfrom']) && !empty($lk['tto'])) { // afwijkende dag buiten de ingestelde dagen: de vaste tijd van de link, of een eigen tijd binnen het door u ingestelde venster (op 5 minuten nauwkeurig); limieten per tijdblok gelden niet
+                $ft = $lk['tfrom'] === $lk['tto'] ? $lk['tfrom'] : normTime(trim((string)($body['free'] ?? '')));
+                if ($lk['tfrom'] !== $lk['tto'] && (!preg_match('/^\d{2}:\d{2}$/', (string)$ft) || $ft < $lk['tfrom'] || $ft > $lk['tto'] || (int)substr($ft, 3) % 5)) out(['err' => 'Kies een tijd tussen ' . $lk['tfrom'] . ' en ' . $lk['tto'] . ' uur (op 5 minuten nauwkeurig).'], 400);
                 $body['slot'] = $ft; $body['custom_time'] = $ft; $body['custom_date'] = $dd; $body['_free'] = 1;
             } else {
                 $body['slot'] = normSlot($body['slot'] ?? '');
@@ -1640,7 +1643,7 @@ if (strpos($path, 'admin/') === 0) {
         if (($d = normDate($d)) === null) $d = date('Y-m-d');
         if ($t === '') $t = '[tijdblok]'; elseif (($t = normTime($t)) === null) $t = '[tijd]';
         if (!empty($body['choose'])) { $d = ''; $t = ''; }
-        [$subject, $html] = linkMailParts(['date' => $d, 'slot' => $t, 'message' => '@@BERICHT@@', 'token' => 'xxxxxxxxxxxxxxxxxxxx', 'dtype' => (string)($body['dtype'] ?? ''), 'dval' => (int)($body['dval'] ?? 0), 'cashmode' => (string)($body['cashmode'] ?? ''), 'choose' => !empty($body['choose']), 'tfrom' => linkHm($body['tfrom'] ?? ''), 'tto' => linkHm($body['tto'] ?? ''), 'xdates' => json_encode(linkXdates($body['xdates'] ?? [])), 'fonly' => !empty($body['fonly'])]);
+        [$subject, $html] = linkMailParts(['date' => $d, 'slot' => $t, 'message' => '@@BERICHT@@', 'token' => 'xxxxxxxxxxxxxxxxxxxx', 'dtype' => (string)($body['dtype'] ?? ''), 'dval' => (int)($body['dval'] ?? 0), 'cashmode' => (string)($body['cashmode'] ?? ''), 'choose' => !empty($body['choose']), 'tfrom' => linkHm($body['tfrom'] ?? ''), 'tto' => !empty($body['xfix']) ? linkHm($body['tfrom'] ?? '') : linkHm($body['tto'] ?? ''), 'xdates' => json_encode($pxd = linkXdates($body['xdates'] ?? [])), 'fonly' => $pxd ? 1 : 0]);
         $parts = explode('<p>@@BERICHT@@</p>', $html, 2);
         out(['subject' => $subject, 'before' => $parts[0], 'after' => $parts[1] ?? '']);
     }
@@ -1650,20 +1653,26 @@ if (strpos($path, 'admin/') === 0) {
             $cd = array_values(array_intersect($s0['dates'], (array)($body['cdates'] ?? [])));
             $want = array_map('normSlot', (array)($body['cslots'] ?? [])); $cs = array_values(array_filter($s0['slots'], function ($t) use ($want) { return in_array(normSlot($t), $want, true); })); // tolerant voor 10.30 / 10:30
             $xd = linkXdates($body['xdates'] ?? []);
-            foreach ((array)($body['xdates'] ?? []) as $x) if (normDate((string)$x) === null) out(['err' => 'Ongeldige extra dag "' . h(mb_substr((string)$x, 0, 20)) . '". Gebruik dag-maand-jaar, bijvoorbeeld 31-12-2026.'], 400);
+            foreach ((array)($body['xdates'] ?? []) as $x) if (normDate((string)$x) === null) out(['err' => 'Ongeldige afwijkende dag "' . h(mb_substr((string)$x, 0, 20)) . '". Gebruik dag-maand-jaar, bijvoorbeeld 31-12-2026.'], 400);
             foreach ($xd as $x) {
-                if ($x < date('Y-m-d')) out(['err' => 'De extra dag ' . nl($x) . ' ' . substr($x, 0, 4) . ' is al voorbij.'], 400);
+                if ($x < date('Y-m-d')) out(['err' => 'De afwijkende dag ' . nl($x) . ' ' . substr($x, 0, 4) . ' is al voorbij.'], 400);
                 if (in_array($x, $s0['dates'], true)) out(['err' => nl($x) . ' staat al bij de ingestelde dagen. Vink die dag daar aan, dan kiest de klant een tijdblok.'], 400);
             }
-            if (count($xd) > 10) out(['err' => 'Kies hooguit 10 extra dagen.'], 400);
-            if ($xd) { // op de extra dagen kiest de klant zelf een tijd tussen twee tijden
-                $tf = linkHm($body['tfrom'] ?? ''); $tt = linkHm($body['tto'] ?? '');
-                if ($tf === '' || $tt === '') out(['err' => 'Vul bij de extra dag een geldige begin- en eindtijd in, bijvoorbeeld 11:30 en 17:30.'], 400);
-                if ($tf >= $tt) out(['err' => 'De begintijd moet vóór de eindtijd liggen.'], 400);
+            if (count($xd) > 10) out(['err' => 'Kies hooguit 10 afwijkende dagen.'], 400);
+            if ($xd) { // afwijkende dag(en): de gewone dagen en tijdblokken vervallen; een vaste tijd, of een tijd die de klant zelf invult tussen twee tijden
+                $cd = []; $cs = []; $fonly = 1;
+                $tf = linkHm($body['tfrom'] ?? '');
+                if (!empty($body['xfix'])) {
+                    if ($tf === '') out(['err' => 'Vul bij de afwijkende dag een geldige vaste tijd in, bijvoorbeeld 13:15.'], 400);
+                    $tt = $tf;
+                } else {
+                    $tt = linkHm($body['tto'] ?? '');
+                    if ($tf === '' || $tt === '') out(['err' => 'Vul bij de afwijkende dag een geldige begin- en eindtijd in, bijvoorbeeld 11:30 en 17:30.'], 400);
+                    if ($tf >= $tt) out(['err' => 'De begintijd moet vóór de eindtijd liggen.'], 400);
+                }
             }
-            if (!$cd && !$xd) out(['err' => 'Kies minstens één dag, of voeg een extra dag toe.'], 400);
-            if (!$cd) { $fonly = 1; $cs = []; } // alleen de extra dagen: geen tijdblokken
-            elseif (!$cs) out(['err' => 'Kies minstens één tijdblok. Mag de klant alleen op de extra dag(en) bestellen, haal dan alle vinkjes bij de dagen weg.'], 400);
+            if (!$cd && !$xd) out(['err' => 'Kies minstens één dag, of voeg een afwijkende dag toe.'], 400);
+            if ($cd && !$cs) out(['err' => 'Kies minstens één tijdblok.'], 400);
             $d = ''; $t = '';
         } else {
         $d = trim((string)($body['date'] ?? '')); $t = normSlot(mb_substr((string)($body['slot'] ?? ''), 0, 40));
@@ -1672,7 +1681,7 @@ if (strpos($path, 'admin/') === 0) {
         if (($t = normTime($t)) === null) out(['err' => 'Ongeldige tijd. Gebruik bijvoorbeeld 12:00.'], 400);
         }
         if (!empty($body['closing']) && $choose && $xd && linkClosed(['closing' => 1, 'choose' => 1, 'fonly' => $fonly, 'cdates' => $cd ? json_encode($cd) : null, 'xdates' => json_encode($xd)]))
-            out(['err' => 'Bestellen op de extra dag kan niet meer: de sluitingstijd daarvoor (de dag ervoor om 23:59) is al verstreken, de link zou meteen gesloten zijn. Controleer de datum en het jaar, of zet "sluitingstijd geldt" uit.'], 400);
+            out(['err' => 'Bestellen op de afwijkende dag kan niet meer: de sluitingstijd daarvoor (de dag ervoor om 23:59) is al verstreken, de link zou meteen gesloten zijn. Controleer de datum en het jaar, of zet "sluitingstijd geldt" uit.'], 400);
         if (!empty($body['closing']) && !($choose && $xd) && date('Y-m-d H:i') > closingAt($d, $t)) // een link die meteen gesloten is, heeft geen zin
             out(['err' => $d === '' ? 'De sluitingstijd uit de instellingen is al verstreken, de link zou meteen gesloten zijn. Pas eerst de sluitingstijd aan, of zet "sluitingstijd geldt" uit.' : 'Afhalen op ' . nl($d) . ' ' . substr($d, 0, 4) . ' kan niet meer: de sluitingstijd daarvoor (de dag ervoor om 23:59) is al verstreken, de link zou meteen gesloten zijn. Controleer de datum en het jaar, of zet "sluitingstijd geldt" uit.'], 400);
         $tok = bin2hex(random_bytes(10));
