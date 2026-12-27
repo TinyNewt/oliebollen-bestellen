@@ -1,0 +1,52 @@
+name: Site op de webhost zetten
+
+# Alleen op verzoek: GitHub > Actions > "Site op de webhost zetten" > Run workflow.
+#   controle = alleen kijken wat er zou veranderen (er wordt niets geschreven)
+#   live     = eerst een back-up van de database, dan de site bijwerken, dan een test
+#   backup   = alleen een back-up van de database
+# Inloggegevens staan als secrets in GitHub (DEPLOY_HOST, DEPLOY_USER, DEPLOY_PASS), nooit in de code. Uitleg: docs/webhost-deploy.md
+on:
+  workflow_dispatch:
+    inputs:
+      actie:
+        description: "controle (alleen kijken), live (back-up + bijwerken) of backup (alleen back-up)"
+        type: choice
+        default: controle
+        options:
+          - controle
+          - live
+          - backup
+
+permissions:
+  contents: read
+
+# Nooit twee keer tegelijk naar dezelfde webhost.
+concurrency:
+  group: webhost
+  cancel-in-progress: false
+
+jobs:
+  webhost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r deploy/webhost/requirements.txt
+      - name: Tests van het deploy-script
+        run: python -m pytest -q -p no:cacheprovider deploy/webhost
+      - name: Webhost
+        env:
+          ACTIE: ${{ inputs.actie }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PASS: ${{ secrets.DEPLOY_PASS }}
+          DEPLOY_PROTOCOL: ${{ vars.DEPLOY_PROTOCOL }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+          DEPLOY_HOSTKEY: ${{ vars.DEPLOY_HOSTKEY }}
+          DEPLOY_BACKUPS: ${{ vars.DEPLOY_BACKUPS }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: python deploy/webhost/webhost_deploy.py --modus "$ACTIE"

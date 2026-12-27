@@ -15,3 +15,7 @@ deploy/docker/config.php
 deploy/docker/msmtprc
 deploy/docker/data/
 deploy/docker/letsencrypt/
+
+# Python
+__pycache__/
+*.pyc

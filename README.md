@@ -59,6 +59,7 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 ## Documentatie
 
 - [Kijkscherm `/kiosk`, kraambestellingen `/kraam` en klantscherm `/klantscherm`](docs/kiosk.md): instellen van het scherm voor in de kraam, wat erop staat, de kraamwachtrij en tips voor een oude tablet.
+- [Site op de webhost zetten, met back-up van de database](docs/webhost-deploy.md): een GitHub-workflow die de site via SFTP bijwerkt en eerst `orders.sqlite` veiligstelt.
 - [CSV, QR-codes, voorbereiden en afhalen](docs/csv-en-qr-codes.md): wat er in de CSV staat, hoe de zakken en labels werken, en hoe `/prep` en `/pickup` scannen.
 
 ## Mappen
