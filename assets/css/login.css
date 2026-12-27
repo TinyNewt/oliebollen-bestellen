@@ -10,3 +10,4 @@ button:disabled{opacity:.5}
 button.link{background:none;color:#a8161b;text-decoration:underline;width:auto;padding:0;margin:0;font-weight:400}
 .err{color:#a8161b;font-weight:700;min-height:1.4em;margin:10px 0 0}
 .note{color:#666;font-size:14px}
+#pl{padding-left:18px;margin:6px 0 4px}#pl li{margin:8px 0;font-size:15px}#pl a{font-weight:700;color:#a8161b}

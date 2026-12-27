@@ -2,7 +2,9 @@
   const $ = id => document.getElementById(id);
   // Al ingelogd met een account zonder toegang tot deze pagina? Dan wordt dat getoond, met de mogelijkheid om uit te loggen.
   fetch('api/me').then(r => r.json()).then(j => {
-    if (j && j.name) { $('who').textContent = 'U bent ingelogd als ' + j.name + ' (' + (j.roleName || j.role) + '). Dit account heeft geen toegang tot deze pagina; log in met een ander account.'; $('who').hidden = false; $('out').hidden = false }
+    if (j && j.name) { $('who').textContent = 'U bent ingelogd als ' + j.name + ' (' + (j.roleName || j.role) + '). Dit account heeft geen toegang tot deze pagina; log in met een ander account.'; $('who').hidden = false; $('out').hidden = false
+      const L = $('pl'); (j.pages || []).forEach(x => { const li = document.createElement('li'), a = document.createElement('a'); a.href = x.url; a.textContent = x.name; li.appendChild(a); li.appendChild(document.createTextNode(' ' + x.desc)); L.appendChild(li) })
+      if ((j.pages || []).length) $('pg').hidden = false }
   }).catch(() => {});
   $('f').addEventListener('submit', async e => {
     e.preventDefault(); $('err').textContent = ''; $('go').disabled = true;

@@ -997,7 +997,20 @@ if ($path === 'login' && $m === 'POST') {
     sessSet($w[3], $w[0], $w[4]); out(['ok' => true, 'name' => $w[0], 'role' => $w[1]]);
 }
 if ($path === 'logout') { sessClear(); out(['ok' => true]); }
-if ($path === 'me') { $w = whoAmI(); out($w ? ['name' => $w[0], 'role' => $w[1], 'roleName' => ROLES[$w[1]] ?? ''] : ['name' => null]); }
+// Pagina's per rol, voor de melding 'geen toegang tot deze pagina' (alleen de pagina's waar dit account wel bij mag)
+const PAGES = [
+    ['path' => 'prep', 'name' => '/prep', 'desc' => 'voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
+    ['path' => 'pickup', 'name' => '/pickup', 'desc' => 'afhalen: bon en overzakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
+    ['path' => 'kraam', 'name' => '/kraam', 'desc' => 'bestellingen aan de kraam invoeren, op klaar zetten, meegeven en de bon nog een keer printen', 'roles' => ['admin', 'staff', 'pickup']],
+    ['path' => 'kiosk', 'name' => '/kiosk', 'desc' => 'kijkscherm voor het personeel: online bestellingen en kraambestellingen per tijdblok', 'roles' => ['admin', 'staff', 'pickup']],
+    ['path' => 'admin', 'name' => '/admin', 'desc' => 'beheer: bestellingen bekijken en beheren', 'roles' => ['admin', 'staff', 'readonly']],
+    ['path' => '', 'name' => 'Bestelformulier', 'desc' => 'hier bestellen klanten', 'roles' => ['admin', 'staff', 'pickup', 'readonly']],
+];
+if ($path === 'me') {
+    $w = whoAmI(); $pg = [];
+    if ($w) foreach (PAGES as $x) if (in_array($w[1], $x['roles'], true)) $pg[] = ['url' => BASE_URL . '/' . $x['path'], 'name' => $x['name'], 'desc' => $x['desc']];
+    out($w ? ['name' => $w[0], 'role' => $w[1], 'roleName' => ROLES[$w[1]] ?? '', 'pages' => $pg] : ['name' => null]);
+}
 if ($path === 'admin-page') { pageGate(['admin', 'staff', 'readonly']); header('Content-Type: text/html; charset=utf-8'); servePage('admin.html'); exit; }
 // ---- Factuur voor zakelijke bestellingen: eigen nummer (JJJJ-NNNN) zodra de factuur voor het eerst wordt opgevraagd ----
 // Volgend factuurnummer (JJJJ-NNNN); alleen aanroepen binnen een lopende transactie
