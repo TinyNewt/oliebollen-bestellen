@@ -3,6 +3,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = (location.search.match(/[?&]key=([^&]*)/) || [])[1] || '';
+  var PREVIEW = (location.search.match(/[?&]preview=([\w-]+)/) || [])[1] || ''; // voorbeeld vanuit het beheer: een slide tonen, niets verversen
   var TV = ''; // versie van de meldingen die dit scherm al heeft
   var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
@@ -30,6 +31,19 @@
       else { errMsg = (j && j.err) ? j.err : 'Geen verbinding'; if (x.status === 403) D = null; draw(); }
     };
     try { x.send(); } catch (e) { errMsg = 'Geen verbinding'; draw(); setTimeout(get, 5000); }
+  }
+
+  // voorbeeld vanuit het beheer (klantscherm?preview=naam): een slide, zoals het scherm hem laat zien; de inlogsessie van het beheer geeft toegang
+  function slide() {
+    var x = new XMLHttpRequest(), e = $('vb');
+    x.open('GET', 'api/admin/klant-slide?n=' + PREVIEW, true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var j = null; try { j = JSON.parse(x.responseText); } catch (er) {}
+      e.innerHTML = j && j.html ? j.html : '<div class="vb"><div class="vbt"><div class="vb1">' + esc(j && j.err ? j.err : 'Voorbeeld niet beschikbaar') + '</div></div></div>';
+      e.className = 'vbw on'; e.hidden = false;
+    };
+    try { x.send(); } catch (er) {}
   }
 
   function chips(list, ready) {
@@ -236,6 +250,7 @@
   })();
   $('tick').innerHTML = esc(TICK[0]);
   (function tickLoop() { setTimeout(function () { ti = (ti + 1) % TICK.length; $('tick').innerHTML = esc(TICK[ti]); tickLoop(); }, inst().wissel * 1000); })();
+  if (PREVIEW) { slide(); return; }
   setInterval(vbCheck, 1000);
   window.onresize = function () { sig = ''; draw(); };
   get(); setInterval(function () { if (D) draw(); }, 5000);

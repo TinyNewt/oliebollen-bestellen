@@ -158,6 +158,16 @@ function payDeadlineDate($r) {
     return substr($s['deadline'], 0, 10);
 }
 // Eenmalige link: een link is 'gebruikt' zolang er een betaalde, contante of net gestarte online bestelling aan hangt
+function klantSlides() { // [bestandsnaam => etiket]: de meldingen van het klantscherm in dezelfde volgorde als op het scherm, plus de 'te laat'-meldingen (voor het voorbeeld in het beheer)
+    $mel = [];
+    foreach (glob(__DIR__ . '/templates/klantscherm/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
+    sort($mel, SORT_NATURAL);
+    $out = [];
+    foreach (array_slice($mel, 0, 20) as $b) { preg_match('/^klantscherm-melding-0*(\d+)-?(.*)$/', $b, $x); $out[$b] = ($x[1] ?? '') . '. ' . ucfirst(trim(str_replace('-', ' ', $x[2] ?? $b))); }
+    $out['klantscherm-telaat-online'] = 'Te laat: online bestelling';
+    $out['klantscherm-telaat-kraam'] = 'Te laat: kraambestelling (voorbeeld: 15 minuten)';
+    return $out;
+}
 function linkRow($t) { return preg_match('/^[0-9a-f]{20}$/', (string)$t) ? q("select * from links where token=?", [$t])->fetch(PDO::FETCH_ASSOC) : false; }
 function linkDiscAmt($type, $val, $total) { // extra korting via de link, in centen (percentage van het totaal of vast bedrag)
     $val = max(0, (int)$val);
@@ -1432,6 +1442,12 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
 if (strpos($path, 'admin/') === 0) {
     $adminOnly = preg_match('#^admin/(season|settings|link|users|log|walkin)#', $path) && !($path === 'admin/links' && $m === 'GET');
     if ($adminOnly) authAdmin(); elseif ($m === 'GET') auth(); else auth(['admin', 'staff']); // alleen lezen mag alleen GET
+    if ($path === 'admin/klant-slides' && $m === 'GET') { $r = []; foreach (klantSlides() as $n => $l) $r[] = ['n' => $n, 'label' => $l]; out($r); }
+    if ($path === 'admin/klant-slide' && $m === 'GET') { // een slide zoals het klantscherm hem toont (voorbeeld in het beheer)
+        $n = (string)($_GET['n'] ?? ''); $l = klantSlides();
+        if (!isset($l[$n])) out(['err' => 'Onbekende slide.'], 404);
+        out(['label' => $l[$n], 'html' => trim(tpl('klantscherm/' . $n, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0), 'wacht' => 15]))]);
+    }
     if ($path === 'admin/me') out(['name' => $ME[0], 'role' => $ME[1], 'roleName' => ROLES[$ME[1]]]);
     if ($path === 'admin/log' && $m === 'GET') out(q("select ts,user,role,action,detail from audit order by id desc limit 300")->fetchAll(PDO::FETCH_ASSOC));
     if ($path === 'admin/users' || strpos($path, 'admin/users/') === 0) {

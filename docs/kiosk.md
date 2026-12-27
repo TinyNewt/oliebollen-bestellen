@@ -137,6 +137,10 @@ Voorbeeld: `const KLANT_BEURT_SEC = 90;`. Een wijziging werkt binnen een paar se
 
 **Instellen:** zet in `config.php` een eigen sleutel van minimaal 16 tekens (`const KLANT_KEY = '...';`) en open op het scherm `https://uw-site.nl/klantscherm?key=...`. Een `KIOSK_KEY` werkt hier ook, maar dan geeft de link van het klantscherm ook toegang tot het personeelsscherm. Gebruik dus liever een aparte sleutel. De pagina werkt op dezelfde manier als het kijkscherm: zonder aanraking, voor oude tablets, en ze vernieuwt zichzelf elke 5 seconden.
 
+### Slides bekijken in het beheer
+
+In het beheer staat boven de eenmalige links het uitklapmenu **Klantscherm-slides bekijken**. Kies een slide (of de "te laat"-meldingen) en u ziet hem zoals het klantscherm hem toont, liggend of staand, met de teksten zoals ze nu op de website staan. Na het aanpassen van een bestand in `templates/klantscherm/` kiest u **Vernieuwen**. Het voorbeeld werkt alleen als u bent ingelogd en maakt geen verbinding met de bestellingen.
+
 ## Instellen
 
 1. Bedenk een lange, willekeurige sleutel (minimaal 16 tekens) en zet die in `config.php`:

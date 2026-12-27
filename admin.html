@@ -52,6 +52,16 @@
 <div class="mfoot"><b id="mt" data-style="font-size:17px">Totaal € 0,00</b><button class="pri" id="msave" data-onclick="saveOrder()">Opslaan</button><button id="mcancel" hidden data-onclick="resetForm()">Stop met bewerken</button><span id="mm"></span></div>
 </fieldset>
 
+<details class="np adm" id="ksl" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Klantscherm-slides bekijken</b></summary>
+<div data-style="margin-top:8px"><small data-style="color:#555">Zo ziet een slide er op het klantscherm uit (met de teksten zoals ze nu op de website staan). Aanpassen doet u in de map templates/klantscherm.</small></div>
+<div data-style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+ <label>Slide<br><select id="kss" data-onchange="ksShow()" data-style="min-width:240px"></select></label>
+ <label>Weergave<br><select id="ksv" data-onchange="ksShow()"><option value="l">Liggend</option><option value="s">Staand (tablet)</option></select></label>
+ <button data-onclick="ksNext(-1)">&larr; Vorige</button><button data-onclick="ksNext(1)">Volgende &rarr;</button><button data-onclick="ksShow()">Vernieuwen</button>
+</div>
+<div id="ksw" data-style="position:relative;width:100%;max-width:760px;padding-top:42.75%;margin-top:8px;background:#0a0e2b;border-radius:6px;overflow:hidden"><iframe id="ksf" title="Voorbeeld klantscherm" data-style="position:absolute;left:0;top:0;width:100%;height:100%;border:0"></iframe></div>
+<p id="ksm" class="vol"></p>
+</details>
 <details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
 <small>Een klant kan met deze link één keer bestellen (standaard ook als de bestelperiode gesloten is). U bepaalt zelf of de afhaaltijd vastligt of dat de klant kiest, en of de limieten (volle tijdblokken, productlimieten) gelden. Betalen kan online of contant (met de betaaldeadline).</small>
 <div data-style="margin-top:8px"><b>Afhaaltijd</b><br>

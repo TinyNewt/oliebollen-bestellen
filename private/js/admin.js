@@ -620,6 +620,23 @@ async function makeLink(){
   $('lkl').value='';loadLinks();
 }
 const LK={};
+// voorbeeld van de klantscherm-slides (uitklapmenu boven de links)
+let KSL=null;
+async function ksLoad(){
+  if(KSL)return;
+  const r=await api('api/admin/klant-slides');
+  if(!Array.isArray(r)){$('ksm').textContent=(r&&r.err)||'Slides ophalen mislukt.';return}
+  KSL=r;$('kss').innerHTML=r.map(x=>'<option value="'+esc(x.n)+'">'+esc(x.label)+'</option>').join('');
+  ksShow();
+}
+function ksShow(){
+  const n=$('kss').value;if(!n)return;
+  const st=$('ksv').value==='s', w=$('ksw');
+  w.style.maxWidth=st?'420px':'760px';w.style.paddingTop=st?'133.33%':'42.75%'; // 16:9 liggend, 3:4 staand (tablet)
+  $('ksf').src=new URL('klantscherm?preview='+encodeURIComponent(n),location.href.replace(/admin\/?(\?.*)?$/,'')).href;
+}
+function ksNext(d){const s=$('kss');if(!s.options.length)return;s.selectedIndex=(s.selectedIndex+d+s.options.length)%s.options.length;ksShow()}
+$('ksl').addEventListener('toggle',()=>{if($('ksl').open)ksLoad()});
 const dupAsk=async lines=>await UI.confirm('Naar dit e-mailadres is al een bestelling met bon gestuurd:\n\n'+lines.join('\n')+'\n\nOm die bestelling te betalen is geen nieuwe bestel-link nodig: de bon bevat al de betaalmogelijkheid. Heeft de klant de mail niet gekregen, kies dan bij die bestelling "Mail" om de bon opnieuw te sturen. Een nieuwe bestel-link is voor een tweede bestelling.',{ok:'Toch link mailen',title:'Er is al een bestelling'});
 async function mailLinkTo(t){
   const em=await UI.prompt('E-mailadres van de klant:',{value:(LK[t]&&LK[t].email)||'',type:'email',ok:'Link mailen',title:'Link mailen'});if(!em)return;
@@ -641,7 +658,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;
