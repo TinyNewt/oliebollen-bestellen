@@ -83,3 +83,29 @@ label{max-width:100%}
 .kcf input[type=number],.ksr input[type=number]{width:5em}
 .ksr{border-top:1px solid #ddd;padding:8px 0}.ksh{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .ksr small{color:#555}
+
+/* kalender bij datumvelden */
+.calw{display:inline-flex;align-items:center;gap:6px;max-width:100%;vertical-align:middle}
+.mform .calw{display:flex}
+.calw>input,.calw>textarea{min-width:0;flex:0 1 auto}
+.mform .calw>input{flex:1}
+.calw>textarea{align-self:flex-start}
+.calbtn{padding:6px 8px;line-height:0;color:#a8161b;background:#fff}
+.calwd{color:#555;white-space:nowrap}.calwd:empty{display:none}
+.calpop{position:fixed;z-index:20000;width:20em;max-width:calc(100vw - 16px);background:#fff;border:2px solid #a8161b;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.35);padding:10px;font-size:16px;color:#2b2118}
+.calpop button{font:inherit}
+.calpop .calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.calpop .calh b{text-transform:capitalize;font-size:1.05em}
+.calpop .calnav{width:2.4em;padding:4px 0;font-size:1.3em;line-height:1}
+.calpop .calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.calpop .calwk{text-align:center;font-size:.8em;font-weight:700;color:#7d1015;padding:2px 0;text-transform:uppercase}
+.calpop .cald{min-height:2.4em;padding:0;border:0;border-radius:8px;background:transparent;color:inherit}
+.calpop .cald:hover{background:#f3e7c9}
+.calpop .calo{opacity:.4}
+.calpop .calp{color:#999}
+.calpop .calstd{box-shadow:inset 0 -4px 0 #d8a53a}
+.calpop .calt{outline:2px solid #2b2118;outline-offset:-2px}
+.calpop .cals,.calpop .cals:hover{background:#a8161b;color:#fff;font-weight:700}
+.calpop .calf{display:flex;gap:8px;justify-content:space-between;margin-top:8px}
+.calpop .calk{margin-top:8px;font-size:.8em;color:#555}
+.calpop .calk i{display:inline-block;width:1.4em;height:.3em;background:#d8a53a;vertical-align:middle;border-radius:2px}

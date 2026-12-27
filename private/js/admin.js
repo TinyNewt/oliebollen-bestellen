@@ -753,7 +753,7 @@ const WZS=[
  {t:d=>d.kind==='choose'?'Op welke dagen mag de klant kiezen?':'Voor welke dag is de link?',
   h:d=>d.kind==='choose'
       ?(wzCanChoose()?wzStdDays().map(x=>wzCheck('wzd',x,!d.days||d.days.includes(x),esc(wzDay(x)))).join('')+'<small>Dit zijn de afhaaldagen uit de instellingen die nog niet voorbij zijn.</small>':'<p>Er zijn nog geen afhaaldagen ingesteld.</p>')
-      :wzIn('wzday','Dag (dag-maand-jaar)','placeholder="dd-mm-jjjj" inputmode="numeric" value="'+esc(nlD(d.day))+'"','170px')+(d.kind==='range'?'<small>Een dag buiten de gewone afhaaldagen.</small>':''),
+      :wzIn('wzday','Dag (dag-maand-jaar)','placeholder="dd-mm-jjjj" inputmode="numeric" data-cal value="'+esc(nlD(d.day))+'"','170px')+(d.kind==='range'?'<small>Een dag buiten de gewone afhaaldagen.</small>':''),
   r:d=>{
     if(d.kind==='choose'){d.days=[...document.querySelectorAll('.wzd:checked')].map(x=>x.value);return d.days.length?'':'Kies minstens één dag.'}
     const i=isoD($('wzday').value);
@@ -834,6 +834,7 @@ function wzRender(){
   $('lkwp').innerHTML=`<small data-style="color:#666">Stap ${s+1} van ${WZ_N}</small><div data-style="height:6px;background:#eee;border-radius:3px;margin:4px 0 10px"><div data-style="height:6px;background:#a8161b;border-radius:3px;width:${Math.round((s+1)/WZ_N*100)}%"></div></div>`;
   $('lkwt').textContent=typeof S.t==='function'?S.t(d):S.t;
   $('lkwb').innerHTML=S.h(d);
+  CAL.scan($('lkwb'));
   $('lkwn').innerHTML='<div data-style="display:flex;gap:8px">'+(s>0?'<button type="button" data-onclick="wzPrev()" data-style="text-align:center">Vorige</button>':'')+`<button type="button" class="pri" data-onclick="wzNext()" data-style="text-align:center">${s===WZ_N-1?'Link maken':'Volgende'}</button></div><button type="button" class="dlgx" data-onclick="wzCancel()">Annuleren</button>`;
   const f=$('lkwb').querySelector('input[type=text],input:not([type]),input[type=email],textarea');if(f&&f.type!=='radio'&&f.type!=='checkbox')f.focus();
 }
@@ -942,6 +943,73 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
+/* ---------- kalender bij datumvelden: elk veld met data-cal krijgt een kalenderknop en de naam van de dag ----------
+   data-cal="" (of "date"): een dag, "datetime": dag + tijd (de tijd blijft staan), "multi": meerdere dagen, een per regel */
+const CAL=(()=>{
+  const WD=['ma','di','wo','do','vr','za','zo'],pad=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  const at=k=>{const m=k.split('-');return new Date(+m[0],+m[1]-1,+m[2])};
+  const fLong=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),fWd=new Intl.DateTimeFormat('nl-NL',{weekday:'long'}),fMon=new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'});
+  const std=()=>new Set((typeof cfg!=='undefined'&&cfg&&cfg.dates)||[]);
+  let pop=null,cur=null,view=null;
+  const mode=e=>e.getAttribute('data-cal')||'date';
+  const TIME=/^(\S+)\s+(\d{1,2}\s*[.:;,hu]\s*\d{2})$/;
+  const list=e=>e.value.split('\n').map(x=>isoD(x.trim())).filter(Boolean);
+  function val(e){ // gekozen dag(en) als JJJJ-MM-DD
+    if(mode(e)==='multi')return list(e);
+    const v=e.value.trim(),m=mode(e)==='datetime'?v.match(TIME):null,i=isoD(m?m[1]:v);return i?[i]:[]}
+  function upd(e){ // naam van de dag naast het veld
+    const c=e._cal;if(!c||!c.l)return;const k=val(e)[0];
+    c.l.textContent=k?fWd.format(at(k))+(std().has(k)?' (afhaaldag)':''):''}
+  function deco(e){
+    if(e._cal||!e.parentNode)return;
+    const had=document.activeElement===e,w=document.createElement('span'),b=document.createElement('button');
+    w.className='calw';b.type='button';b.className='calbtn';b.title='Kies in de kalender';b.setAttribute('aria-label','Kies in de kalender');
+    b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    e.parentNode.insertBefore(w,e);w.appendChild(e);w.appendChild(b);
+    let l=null;if(mode(e)!=='multi'){l=document.createElement('small');l.className='calwd';w.appendChild(l)}
+    e._cal={b,l};b.addEventListener('click',ev=>{ev.preventDefault();pop&&cur===e?close():open(e)});
+    if(had)e.focus();upd(e)}
+  function scan(r){if(!r||r.nodeType!==1)return;if(r.matches('[data-cal]'))deco(r);r.querySelectorAll('[data-cal]').forEach(deco)}
+  function render(){
+    const e=cur,Y=view[0],M=view[1],sel=val(e),multi=mode(e)==='multi',today=ymd(new Date()),sd=std(),first=new Date(Y,M,1),start=new Date(Y,M,1-((first.getDay()+6)%7));
+    let h='<div class="calh"><button type="button" class="calnav" data-m="-1" aria-label="Vorige maand">&#8249;</button><b>'+esc(fMon.format(first))+'</b><button type="button" class="calnav" data-m="1" aria-label="Volgende maand">&#8250;</button></div><div class="calg">'+WD.map(x=>'<span class="calwk">'+x+'</span>').join('');
+    for(let i=0;i<42;i++){
+      const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=ymd(d),c=['cald'];
+      if(d.getMonth()!==M)c.push('calo');if(k<today)c.push('calp');if(k===today)c.push('calt');if(sd.has(k))c.push('calstd');if(sel.includes(k))c.push('cals');
+      h+='<button type="button" class="'+c.join(' ')+'" data-k="'+k+'" aria-label="'+esc(fLong.format(d))+'"'+(multi?' aria-pressed="'+sel.includes(k)+'"':'')+'>'+d.getDate()+'</button>'}
+    h+='</div><div class="calf"><button type="button" data-a="today">Vandaag</button><button type="button" data-a="close"'+(multi?' class="pri"':'')+'>'+(multi?'Klaar':'Sluiten')+'</button></div><div class="calk"><i></i> gewone afhaaldag'+(multi?' &middot; klik op een dag om hem aan of uit te zetten':'')+'</div>';
+    pop.innerHTML=h}
+  function place(){
+    if(!pop||!cur||!cur.isConnected)return;const r=cur._cal.b.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+    let top=r.bottom+6;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
+    pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';pop.style.top=top+'px'}
+  function open(e){
+    close();cur=e;const k=val(e)[0],d=k?at(k):new Date();view=[d.getFullYear(),d.getMonth()];
+    pop=document.createElement('div');pop.className='calpop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Kalender');
+    pop.addEventListener('click',onPop);document.body.appendChild(pop);render();place()}
+  function close(){if(pop){pop.remove();pop=null}cur=null}
+  function pick(k){
+    const e=cur;
+    if(mode(e)==='multi'){const L=list(e),i=L.indexOf(k);if(i<0)L.push(k);else L.splice(i,1);L.sort();e.value=L.map(nlD).join('\n')}
+    else if(mode(e)==='datetime'){const m=e.value.trim().match(TIME);e.value=nlD(k)+' '+(m?m[2]:'23:59')}
+    else e.value=nlD(k);
+    e.style.outline='';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));upd(e);
+    if(mode(e)==='multi')render();else close()}
+  function onPop(ev){
+    const t=ev.target.closest('button');if(!t||!cur)return;ev.preventDefault();
+    if(t.dataset.k)pick(t.dataset.k);
+    else if(t.dataset.m){const d=new Date(view[0],view[1]+ +t.dataset.m,1);view=[d.getFullYear(),d.getMonth()];render();place()}
+    else if(t.dataset.a==='today'){const d=new Date();view=[d.getFullYear(),d.getMonth()];render();place()}
+    else if(t.dataset.a==='close')close()}
+  document.addEventListener('click',ev=>{if(pop&&!ev.composedPath().includes(pop)&&!(cur&&cur._cal&&ev.composedPath().includes(cur._cal.b)))close()});
+  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pop){close();ev.stopPropagation()}},true);
+  ['input','focusout'].forEach(n=>document.addEventListener(n,ev=>{const e=ev.target;if(e&&e._cal)upd(e)}));
+  addEventListener('resize',place);addEventListener('scroll',place,true);
+  setInterval(()=>{if(!document.hidden)document.querySelectorAll('[data-cal]').forEach(upd)},800); // waarden die het beheer zelf invult (bijv. bij bewerken of laden van de instellingen)
+  new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(scan));if(pop&&cur&&!cur.isConnected)close()}).observe(document.body,{childList:true,subtree:true});
+  scan(document.body);
+  return {scan,upd};
+})();
 UI.reg({editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
