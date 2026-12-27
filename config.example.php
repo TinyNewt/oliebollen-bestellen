@@ -31,19 +31,4 @@ const VAT_RATE        = 9;    // BTW-percentage op oliebollen e.d. (laag tarief)
 // const ORDER_CHECK_BITS = 16;    // moeilijkheid van de onzichtbare rekenopdracht (16 = ongeveer een halve seconde, maximaal 20)
 // const ORDER_IP_MAX     = 6;     // maximaal zoveel bestellingen per uur vanaf hetzelfde IP-adres
 
-// Timing van het klantscherm (/klantscherm), allemaal in seconden. Verwijder de // voor een regel om de waarde te veranderen.
-// const KLANT_VERVERS       = 5;   // hoe vaak het scherm de nummers ophaalt (2 tot 60)
-// const KLANT_BEURT_SEC     = 60;  // een beurt duurt zoveel seconden; elke beurt komt er een melding over het hele scherm (0 = nooit een melding)
-// const KLANT_MELDING_DUUR  = 10;  // hoe lang een melding blijft staan
-// const KLANT_OVERZICHT_DUUR = 45; // hoe lang het overzicht met de nummers blijft staan tussen twee meldingen. Vult u dit in, dan bepaalt dit samen met KLANT_MELDING_DUUR de lengte van een beurt en telt KLANT_BEURT_SEC niet meer mee (behalve 0 = nooit een melding)
-// const KLANT_MELDING_PAUZE = 15;  // na een wijziging (nieuw nummer, klaar, afgehaald) komt er zoveel seconden geen melding
-// const KLANT_TEKST_WISSEL  = 7;   // de tekst onderaan wisselt om de zoveel seconden
-// const KLANT_NIEUW_DUUR    = 30;  // een nummer dat net klaar is, pulseert zoveel seconden (0 = niet)
-// const KLANT_LEEG_MELDINGEN = true; // staat er niets in de wachtrij, dan wisselen alleen de meldingen elkaar af, elk KLANT_LEEG_DUUR seconden (false = gewoon om de KLANT_BEURT_SEC seconden)
-// const KLANT_LEEG_DUUR       = 20;  // bij een lege wachtrij blijft elke melding zoveel seconden staan (3 tot 300)
-// const KLANT_TELAAT_ONLINE_BEURTEN = 4;  // melding "online bestellingen te laat" (met excuses): om de zoveel beurten (hier: elke 4e), zolang er te late online bestellingen op het scherm staan (2 tot 100; 0 = nooit)
-// const KLANT_TELAAT_ONLINE_VANAF = 1; // vanaf hoeveel te late online bestellingen die melding komt
-// const KLANT_TELAAT_KRAAM_BEURTEN  = 5;  // melding met de verwachte wachttijd aan de kraam: om de zoveel beurten (hier: elke 5e), zolang een K-bestelling te lang openstaat (2 tot 100; 0 = nooit)
-// const KLANT_TELAAT_KRAAM_MIN   = 15; // na hoeveel minuten een K-bestelling "te lang" openstaat
-// const KLANT_MELDING_1_BEURTEN  = 3;   // melding 1 (afhalen voor online bestellingen) komt om de zoveel beurten terug (hier: elke 3e; 2 tot 100; 0 = gewoon om de beurt)
-// const KLANT_MELDING_5_BEURTEN  = 5;   // dit kan voor elke melding: gebruik het nummer uit de bestandsnaam, hier melding 5 (opwarmen) om de 5 beurten
+// Timing en slides van het klantscherm stelt u in het beheer in (Klantscherm: slides en timing); hier is daarvoor niets meer nodig.

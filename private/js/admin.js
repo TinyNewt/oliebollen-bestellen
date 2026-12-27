@@ -839,6 +839,30 @@ document.addEventListener('keydown',e=>{
 
 // voorbeeld van de klantscherm-slides (uitklapmenu boven de links)
 let KSL=null;
+const KCN=['poll','beurt','duur','overzicht','pauze','wissel','nieuw','leegduur'];
+async function ksSettings(){ // timing en slides uit het beheer laden
+  const r=await api('api/admin/klant-instellingen');
+  if(!r||r.err){$('kcm').textContent=(r&&r.err)||'Instellingen ophalen mislukt.';return}
+  KCN.forEach(k=>{$('kc-'+k).value=r.cfg[k]});$('kc-leeg').checked=!!r.cfg.leeg;
+  $('ksrows').innerHTML=r.slides.map(x=>{
+    const te=x.kind!=='melding';
+    const extra=x.kind==='online'?'Pas zichtbaar vanaf <input class="ksx" type="number" min="1" max="50" value="'+x.x+'"> te late online bestellingen.'
+      :x.kind==='kraam'?'Pas zichtbaar als een kraambestelling langer dan <input class="ksx" type="number" min="1" max="240" value="'+x.x+'"> minuten openstaat.':'';
+    return `<div class="ksr" data-n="${esc(x.n)}" data-kind="${x.kind}"><div class="ksh"><label><input type="checkbox" class="kson"${x.on?' checked':''}> <b>${esc(x.label)}</b></label> <button data-onclick="ksPick('${esc(x.n)}')">Bekijken</button></div>`
+      +`<div><small>${te?'Komt op elke':'Komt extra vaak terug: elke'} <input class="ksk" type="number" min="${te?2:0}" max="100" value="${x.k||''}"${te?'':' placeholder="-"'}>e beurt${te?' (alleen als het speelt)':''}.</small></div>`
+      +(extra?`<div><small>${extra}</small></div>`:'')+'</div>'}).join('');
+  $('kcm').textContent='';
+}
+async function ksSave(){
+  const b={leeg:$('kc-leeg').checked,slides:{}};KCN.forEach(k=>b[k]=$('kc-'+k).value);
+  document.querySelectorAll('#ksrows .ksr').forEach(r=>{const on=r.querySelector('.kson').checked,k=r.querySelector('.ksk').value,x=r.querySelector('.ksx'),kind=r.dataset.kind;
+    if(kind==='melding')b.slides[r.dataset.n]={on,k};else b[kind]={on,k,[kind==='online'?'vanaf':'min']:x.value}});
+  const j=await api('api/admin/klant-instellingen','PUT',b);
+  if(j&&j.err){$('kcm').textContent=j.err;return}
+  $('kcm').textContent='';KSL=null;await ksSettings();await ksLoad();
+  $('kcm').textContent='Opgeslagen. Het klantscherm pakt het bij de volgende verversing op.';
+}
+function ksPick(n){const s=$('kss');if([...s.options].some(o=>o.value===n)){s.value=n;ksShow();$('ksw').scrollIntoView({behavior:'smooth',block:'center'})}}
 async function ksLoad(){
   if(KSL)return;
   const r=await api('api/admin/klant-slides');
@@ -853,7 +877,7 @@ function ksShow(){
   $('ksf').src=new URL('klantscherm?preview='+encodeURIComponent(n),location.href.replace(/admin\/?(\?.*)?$/,'')).href;
 }
 function ksNext(d){const s=$('kss');if(!s.options.length)return;s.selectedIndex=(s.selectedIndex+d+s.options.length)%s.options.length;ksShow()}
-$('ksl').addEventListener('toggle',()=>{if($('ksl').open)ksLoad()});
+$('ksl').addEventListener('toggle',()=>{if($('ksl').open){ksSettings();ksLoad()}});
 const dupAsk=async lines=>await UI.confirm('Naar dit e-mailadres is al een bestelling met bon gestuurd:\n\n'+lines.join('\n')+'\n\nOm die bestelling te betalen is geen nieuwe bestel-link nodig: de bon bevat al de betaalmogelijkheid. Heeft de klant de mail niet gekregen, kies dan bij die bestelling "Mail" om de bon opnieuw te sturen. Een nieuwe bestel-link is voor een tweede bestelling.',{ok:'Toch link mailen',title:'Er is al een bestelling'});
 async function mailLinkTo(t){
   const em=await UI.prompt('E-mailadres van de klant:',{value:(LK[t]&&LK[t].email)||'',type:'email',ok:'Link mailen',title:'Link mailen'});if(!em)return;
@@ -875,7 +899,7 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-UI.reg({notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzSlot,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

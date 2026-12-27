@@ -194,8 +194,35 @@
  <div><b id="wkn">…</b> kraambestellingen vandaag (<b id="wkact">…</b> nog open of klaar). Het volgende nummer wordt nu <b id="wknext">…</b>.</div>
  <div data-style="margin-top:8px"><button type="button" id="wk1" data-onclick="wkReset('today')" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Kraambestellingen van vandaag wissen</button> <button type="button" id="wk2" data-onclick="wkReset('all')" data-style="padding:8px 12px">Alle kraambestellingen wissen (ook eerdere dagen)</button> <span id="wkm"></span></div>
 </details>
-<details class="adm" id="ksl" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Klantscherm-slides bekijken</b></summary>
-<div data-style="margin-top:8px"><small data-style="color:#555">Zo ziet een slide er op het klantscherm uit (met de teksten zoals ze nu op de website staan). Aanpassen doet u in de map templates/klantscherm.</small></div>
+<details class="adm" id="ksl" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Klantscherm: slides en timing</b></summary>
+<div data-style="margin-top:8px"><small data-style="color:#555">Het klantscherm toont de nummers en wisselt dat af met slides over het hele scherm (koffie, weetjes en dergelijke). Hier stelt u in hoe vaak en hoe lang, en welke slides meedoen. De teksten zelf staan in de map templates/klantscherm; nieuwe bestanden daar doen vanzelf mee.</small></div>
+<h3 class="kh">Timing</h3>
+<div class="kcf">
+ <label for="kc-poll">Nummers verversen</label><span><input id="kc-poll" type="number" min="2" max="60"> sec</span>
+ <small>Hoe vaak het scherm de nieuwste nummers ophaalt (2 tot 60). Vaker is actueler, maar kost meer mobiel internet.</small>
+ <label for="kc-beurt">Een beurt duurt</label><span><input id="kc-beurt" type="number" min="0" max="3600"> sec</span>
+ <small>Elke beurt komt er één slide over het hele scherm. 0 = nooit een slide, alleen de nummers.</small>
+ <label for="kc-duur">Een slide blijft staan</label><span><input id="kc-duur" type="number" min="3" max="300"> sec</span>
+ <small>3 tot 300. Dit moet korter zijn dan een beurt.</small>
+ <label for="kc-overzicht">Nummers tussen twee slides</label><span><input id="kc-overzicht" type="number" min="0" max="3600"> sec</span>
+ <small>0 = het overzicht met de nummers vult de rest van de beurt. Vult u hier iets in, dan is een beurt zo lang als dit plus de duur van een slide.</small>
+ <label for="kc-pauze">Rust na een wijziging</label><span><input id="kc-pauze" type="number" min="0" max="300"> sec</span>
+ <small>Na een nieuw nummer, een klaar of een afgehaald nummer komt er zoveel seconden geen slide, zodat klanten het rustig kunnen zien.</small>
+ <label for="kc-wissel">Tekst onderaan wisselt</label><span><input id="kc-wissel" type="number" min="3" max="60"> sec</span>
+ <small>De tekst onderaan wisselt om de zoveel seconden (3 tot 60).</small>
+ <label for="kc-nieuw">Net klaar: nummer pulseert</label><span><input id="kc-nieuw" type="number" min="0" max="300"> sec</span>
+ <small>Een nummer dat net klaar is valt zoveel seconden extra op. 0 = niet.</small>
+ <label for="kc-leeg">Lege wachtrij</label><span><input id="kc-leeg" type="checkbox"> alleen slides afwisselen</span>
+ <small>Staat er niets in de wachtrij, dan wisselen alleen de slides elkaar af. Uit: gewoon om de beurt.</small>
+ <label for="kc-leegduur">Slide bij lege wachtrij</label><span><input id="kc-leegduur" type="number" min="3" max="300"> sec</span>
+ <small>Zo lang blijft elke slide staan als de wachtrij leeg is (3 tot 300).</small>
+</div>
+<h3 class="kh">Slides</h3>
+<small data-style="color:#555">Zet een slide uit om hem over te slaan. Bij "elke ... beurt" komt een slide extra vaak terug: bijvoorbeeld 3 betekent elke derde beurt. De andere slides vullen de beurten daartussen. Leeg of 0 = gewoon om de beurt.</small>
+<div id="ksrows"></div>
+<div data-style="margin-top:10px"><button class="pri" data-onclick="ksSave()">Opslaan</button> <span id="kcm" class="vol"></span></div>
+<h3 class="kh">Slides bekijken</h3>
+<div data-style="margin-top:4px"><small data-style="color:#555">Zo ziet een slide er op het klantscherm uit, met de teksten zoals ze nu op de website staan.</small></div>
 <div data-style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:end">
  <label>Slide<br><select id="kss" data-onchange="ksShow()" data-style="min-width:240px"></select></label>
  <label>Weergave<br><select id="ksv" data-onchange="ksShow()"><option value="l">Liggend</option><option value="s">Staand (tablet)</option></select></label>

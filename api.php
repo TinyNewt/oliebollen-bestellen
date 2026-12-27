@@ -8,7 +8,6 @@ if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5
 if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
 if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/linux-bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
 foreach (['KLANT_MELDING_ELKE' => 'KLANT_BEURT_SEC', 'KLANT_TELAAT_ONLINE_ELKE' => 'KLANT_TELAAT_ONLINE_BEURTEN', 'KLANT_TELAAT_KRAAM_ELKE' => 'KLANT_TELAAT_KRAAM_BEURTEN', 'KLANT_MELDING_1_ELKE' => 'KLANT_MELDING_1_BEURTEN'] as $old => $new) if (defined($old) && !defined($new)) define($new, constant($old)); // oude namen uit een eerdere versie blijven werken
-foreach (['KLANT_VERVERS' => 5, 'KLANT_BEURT_SEC' => 60, 'KLANT_MELDING_DUUR' => 10, 'KLANT_MELDING_PAUZE' => 15, 'KLANT_TEKST_WISSEL' => 7, 'KLANT_NIEUW_DUUR' => 30, 'KLANT_LEEG_MELDINGEN' => true, 'KLANT_LEEG_DUUR' => 20, 'KLANT_MELDING_1_BEURTEN' => 3, 'KLANT_OVERZICHT_DUUR' => 0, 'KLANT_TELAAT_ONLINE_BEURTEN' => 4, 'KLANT_TELAAT_ONLINE_VANAF' => 1, 'KLANT_TELAAT_KRAAM_BEURTEN' => 5, 'KLANT_TELAAT_KRAAM_MIN' => 15] as $k => $v) if (!defined($k)) define($k, $v); // timing van het klantscherm, zie config.example.php
 if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
@@ -169,6 +168,29 @@ function klantSlides() { // [bestandsnaam => etiket]: de meldingen van het klant
     $out['klantscherm-telaat-kraam'] = 'Te laat: kraambestelling (voorbeeld: 15 minuten)';
     return $out;
 }
+// ---- Klantscherm: timing en per slide in/uit en herhaling, instelbaar in het beheer (tabel settings, sleutel 'klant'). Waarden uit een oudere config.php (KLANT_*) gelden alleen nog als beginwaarde. ----
+function klantDef() {
+    $c = function ($n, $d) { return defined($n) ? constant($n) : $d; };
+    $eo = (int)$c('KLANT_TELAAT_ONLINE_BEURTEN', 4); $ek = (int)$c('KLANT_TELAAT_KRAAM_BEURTEN', 5);
+    return ['poll' => (int)$c('KLANT_VERVERS', 5), 'beurt' => (int)$c('KLANT_BEURT_SEC', 60), 'duur' => (int)$c('KLANT_MELDING_DUUR', 10), 'overzicht' => (int)$c('KLANT_OVERZICHT_DUUR', 0),
+        'pauze' => (int)$c('KLANT_MELDING_PAUZE', 15), 'wissel' => (int)$c('KLANT_TEKST_WISSEL', 7), 'nieuw' => (int)$c('KLANT_NIEUW_DUUR', 30), 'leeg' => (bool)$c('KLANT_LEEG_MELDINGEN', true), 'leegduur' => (int)$c('KLANT_LEEG_DUUR', 20),
+        'online' => ['on' => $eo > 0, 'k' => max(2, min(100, $eo ?: 4)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_ONLINE_VANAF', 1))],
+        'kraam' => ['on' => $ek > 0, 'k' => max(2, min(100, $ek ?: 5)), 'min' => max(1, (int)$c('KLANT_TELAAT_KRAAM_MIN', 15))], 'slides' => []];
+}
+function klantSlideDef($b) { // beginwaarde van een slide: aan; herhaling uit config.php (KLANT_MELDING_<nr>_BEURTEN) of, voor slide 1, om de 3 beurten
+    $n = preg_match('/^klantscherm-melding-0*(\d+)-/', $b, $x) ? $x[1] : ''; $k = 0;
+    if ($n !== '') $k = defined("KLANT_MELDING_{$n}_BEURTEN") ? constant("KLANT_MELDING_{$n}_BEURTEN") : (defined("KLANT_MELDING_{$n}_ELKE") ? constant("KLANT_MELDING_{$n}_ELKE") : ($n === '1' ? 3 : 0));
+    return ['on' => true, 'k' => (int)$k];
+}
+function klantCfg() {
+    $d = klantDef(); $v = json_decode((string)q("select v from settings where k='klant'")->fetchColumn(), true);
+    if (!is_array($v)) return $d;
+    foreach (['poll', 'beurt', 'duur', 'overzicht', 'pauze', 'wissel', 'nieuw', 'leeg', 'leegduur'] as $k) if (array_key_exists($k, $v)) $d[$k] = $v[$k];
+    foreach (['online', 'kraam'] as $k) if (isset($v[$k]) && is_array($v[$k])) $d[$k] = array_intersect_key($v[$k], $d[$k]) + $d[$k];
+    if (isset($v['slides']) && is_array($v['slides'])) foreach ($v['slides'] as $n => $x) if (is_array($x)) $d['slides'][$n] = ['on' => !empty($x['on']), 'k' => (int)($x['k'] ?? 0)];
+    return $d;
+}
+function klantSlideCfg($kc, $b) { return $kc['slides'][$b] ?? klantSlideDef($b); }
 function linkXdates($a) { // extra dagen uit het beheer: geldige datums, zonder dubbelen, op volgorde
     $o = []; foreach ((array)$a as $x) { $n = normDate((string)$x); if ($n !== null) $o[$n] = $n; }
     $o = array_values($o); sort($o); return $o;
@@ -846,6 +868,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/settings') $a = ['Instellingen gewijzigd', ''];
     elseif ($path === 'admin/settings/notify' && $m === 'PUT') $a = ['Meldingsadres gewijzigd', trim((string)($b['email'] ?? '')) !== '' ? trim((string)$b['email']) : 'uitgezet'];
     elseif ($path === 'admin/settings/notify/test') $a = ['Testmelding verstuurd', ''];
+    elseif ($path === 'admin/klant-instellingen' && $m === 'PUT') $a = ['Klantscherm-instellingen gewijzigd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
     elseif ($path === 'admin/walkin/products') $a = ['Kraamproducten gewijzigd', ''];
@@ -896,6 +919,7 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $w = whoAmI(); $given = (string)($_GET['key'] ?? ''); $keyOk = false;
     foreach ([KLANT_KEY, KIOSK_KEY] as $k) if (strlen($k) >= 16 && hash_equals($k, $given)) $keyOk = true;
     if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => (strlen(KLANT_KEY) < 16 && strlen(KIOSK_KEY) < 16) ? 'Het klantscherm staat uit. Zet KLANT_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
+    $kc = klantCfg(); // timing en slides uit het beheer
     $today = date('Y-m-d'); $nowMin = (int)date('G') * 60 + (int)date('i'); $open = []; $ready = [];
     foreach (q("select nr,status,created,ready_at from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // aan de kraam besteld: K-nummer
         if ($r['status'] === 'ready') $ready[] = [(int)$r['ready_at'], ['n' => 'K' . $r['nr'], 't' => 'k']]; else $open[] = [0, (int)$r['created'], ['n' => 'K' . $r['nr'], 't' => 'k']];
@@ -916,25 +940,25 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $mel = []; // meldingen over het hele scherm: elk bestand templates/klantscherm/klantscherm-melding-*.html is er een; geen bestanden = nooit een melding
     foreach (glob(__DIR__ . '/templates/klantscherm/klantscherm-melding-*.html') ?: [] as $f) { $b = basename($f, '.html'); if (preg_match('/^klantscherm-melding-[\w-]+$/', $b)) $mel[] = $b; }
     sort($mel, SORT_NATURAL); // op nummer: 10 komt na 9
-    $meldingen = []; $beurt = []; // beurt: welke meldingen vaker terugkomen, als [plaats in de lijst, elke zoveelste beurt] (KLANT_MELDING_<nummer>_BEURTEN in config.php)
+    $meldingen = []; $beurt = []; // beurt: welke meldingen vaker terugkomen, als [plaats in de lijst, elke zoveelste beurt] (instelbaar per slide in het beheer)
     foreach (array_slice($mel, 0, 20) as $b) {
+        if (!klantSlideCfg($kc, $b)['on']) continue; // uitgeschakeld in het beheer
         $h = trim(tpl('klantscherm/' . $b, ['jaar' => (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0)]));
         if ($h === '') continue;
-        $c = preg_match('/^klantscherm-melding-0*(\d+)-/', $b, $x) ? 'KLANT_MELDING_' . $x[1] . '_BEURTEN' : ''; $c0 = $c !== '' ? 'KLANT_MELDING_' . $x[1] . '_ELKE' : ''; // c0: de oude naam, werkt nog
-        $k = $c !== '' && defined($c) ? (int)constant($c) : ($c0 !== '' && defined($c0) ? (int)constant($c0) : 0);
+        $k = (int)klantSlideCfg($kc, $b)['k'];
         if ($k >= 2) $beurt[] = [count($meldingen), min(100, $k)];
         $meldingen[] = $h;
     }
     $cl = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
-    $elke = $cl(KLANT_BEURT_SEC, 0, 3600);
-    if ($elke && (int)KLANT_OVERZICHT_DUUR > 0) $elke = $cl(KLANT_OVERZICHT_DUUR, 3, 3600) + $cl(KLANT_MELDING_DUUR, 3, 300); // vaste duur voor het overzicht: KLANT_BEURT_SEC telt dan niet mee
-    $inst = ['poll' => $cl(KLANT_VERVERS, 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl(KLANT_MELDING_DUUR, 3, max(3, $elke - 1)) : 0, 'pauze' => $cl(KLANT_MELDING_PAUZE, 0, 300), 'wissel' => $cl(KLANT_TEKST_WISSEL, 3, 60), 'nieuw' => $cl(KLANT_NIEUW_DUUR, 0, 300), 'leeg' => KLANT_LEEG_MELDINGEN ? 1 : 0, 'leegduur' => $cl(KLANT_LEEG_DUUR, 3, 300), 'beurt' => $beurt];
+    $elke = $cl($kc['beurt'], 0, 3600);
+    if ($elke && (int)$kc['overzicht'] > 0) $elke = $cl($kc['overzicht'], 3, 3600) + $cl($kc['duur'], 3, 300); // vaste duur voor het overzicht: de beurtlengte telt dan niet mee
+    $inst = ['poll' => $cl($kc['poll'], 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl($kc['duur'], 3, max(3, $elke - 1)) : 0, 'pauze' => $cl($kc['pauze'], 0, 300), 'wissel' => $cl($kc['wissel'], 3, 60), 'nieuw' => $cl($kc['nieuw'], 0, 300), 'leeg' => $kc['leeg'] ? 1 : 0, 'leegduur' => $cl($kc['leegduur'], 3, 300), 'beurt' => $beurt];
     // 'Te laat'-meldingen: alleen zolang het speelt. Online bestellingen te laat (staan als #nummer bij 'Wordt gebakken'), of kraambestellingen die al langer dan KLANT_TELAAT_KRAAM_MIN minuten openstaan (met de verwachte wachttijd).
-    $extra = []; $eo = (int)KLANT_TELAAT_ONLINE_BEURTEN; $ek = (int)KLANT_TELAAT_KRAAM_BEURTEN; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_BEURTEN
-    if ($eo > 0 && count($po) >= max(1, (int)KLANT_TELAAT_ONLINE_VANAF) && ($h = trim(tpl('klantscherm/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
+    $extra = []; $eo = $kc['online']['on'] ? (int)$kc['online']['k'] : 0; $ek = $kc['kraam']['on'] ? (int)$kc['kraam']['k'] : 0; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_BEURTEN
+    if ($eo > 0 && count($po) >= max(1, (int)$kc['online']['vanaf']) && ($h = trim(tpl('klantscherm/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
     if ($ek > 0 && $open) {
         $now = time(); $oud = 0; foreach ($open as $x) $oud = max($oud, $now - (int)$x[1]);
-        if ($oud >= max(1, (int)KLANT_TELAAT_KRAAM_MIN) * 60) {
+        if ($oud >= max(1, (int)$kc['kraam']['min']) * 60) {
             $dur = []; foreach (q("select created,ready_at from walkin where day=? and ready_at>=? and status in ('ready','done')", [$today, $now - 3600])->fetchAll(PDO::FETCH_ASSOC) as $r) if ((int)$r['ready_at'] > (int)$r['created']) $dur[] = (int)$r['ready_at'] - (int)$r['created']; // zo lang duurde het de afgelopen uur
             $wacht = max($dur ? array_sum($dur) / count($dur) : 0, $oud); // verwacht: het gemiddelde van het afgelopen uur, minstens zo lang als de oudste bestelling nu al wacht
             $min = max(5, (int)(ceil($wacht / 60 / 5) * 5)); // naar boven afgerond op 5 minuten
@@ -1527,8 +1551,31 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
     out(['err' => 'Niet gevonden'], 404);
 }
 if (strpos($path, 'admin/') === 0) {
-    $adminOnly = preg_match('#^admin/(season|settings|link|users|log|walkin)#', $path) && !($path === 'admin/links' && $m === 'GET');
+    $adminOnly = preg_match('#^admin/(season|settings|link|users|log|walkin|klant-instellingen)#', $path) && !($path === 'admin/links' && $m === 'GET');
     if ($adminOnly) authAdmin(); elseif ($m === 'GET') auth(); else auth(['admin', 'staff']); // alleen lezen mag alleen GET
+    if ($path === 'admin/klant-instellingen' && $m === 'GET') {
+        $kc = klantCfg(); $sl = [];
+        foreach (klantSlides() as $n => $l) {
+            if ($n === 'klantscherm-telaat-online') $sl[] = ['n' => $n, 'label' => 'Te laat: online bestelling', 'kind' => 'online', 'on' => $kc['online']['on'], 'k' => $kc['online']['k'], 'x' => $kc['online']['vanaf']];
+            elseif ($n === 'klantscherm-telaat-kraam') $sl[] = ['n' => $n, 'label' => 'Te laat: kraambestelling', 'kind' => 'kraam', 'on' => $kc['kraam']['on'], 'k' => $kc['kraam']['k'], 'x' => $kc['kraam']['min']];
+            else { $c = klantSlideCfg($kc, $n); $sl[] = ['n' => $n, 'label' => $l, 'kind' => 'melding', 'on' => (bool)$c['on'], 'k' => (int)$c['k']]; }
+        }
+        unset($kc['slides'], $kc['online'], $kc['kraam']);
+        out(['cfg' => $kc, 'slides' => $sl]);
+    }
+    if ($path === 'admin/klant-instellingen' && $m === 'PUT') {
+        $n = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
+        $o = ['poll' => $n($body['poll'] ?? 5, 2, 60), 'beurt' => $n($body['beurt'] ?? 60, 0, 3600), 'duur' => $n($body['duur'] ?? 10, 3, 300), 'overzicht' => (int)($body['overzicht'] ?? 0) > 0 ? $n($body['overzicht'], 3, 3600) : 0,
+            'pauze' => $n($body['pauze'] ?? 15, 0, 300), 'wissel' => $n($body['wissel'] ?? 7, 3, 60), 'nieuw' => $n($body['nieuw'] ?? 30, 0, 300), 'leeg' => !empty($body['leeg']), 'leegduur' => $n($body['leegduur'] ?? 20, 3, 300),
+            'online' => ['on' => !empty($body['online']['on']), 'k' => $n($body['online']['k'] ?? 4, 2, 100), 'vanaf' => $n($body['online']['vanaf'] ?? 1, 1, 50)],
+            'kraam' => ['on' => !empty($body['kraam']['on']), 'k' => $n($body['kraam']['k'] ?? 5, 2, 100), 'min' => $n($body['kraam']['min'] ?? 15, 1, 240)], 'slides' => []];
+        if ($o['beurt'] > 0 && $o['overzicht'] === 0 && $o['duur'] >= $o['beurt']) out(['err' => 'Een slide moet korter duren dan een beurt (nu duurt een slide ' . $o['duur'] . ' en een beurt ' . $o['beurt'] . ' seconden).'], 400);
+        foreach (klantSlides() as $nm => $l) if (strpos($nm, 'klantscherm-melding-') === 0 && isset($body['slides'][$nm]) && is_array($body['slides'][$nm])) {
+            $k = $n($body['slides'][$nm]['k'] ?? 0, 0, 100); $o['slides'][$nm] = ['on' => !empty($body['slides'][$nm]['on']), 'k' => $k >= 2 ? $k : 0];
+        }
+        q("insert or replace into settings values('klant',?)", [json_encode($o)]);
+        out(['ok' => true]);
+    }
     if ($path === 'admin/klant-slides' && $m === 'GET') { $r = []; foreach (klantSlides() as $n => $l) $r[] = ['n' => $n, 'label' => $l]; out($r); }
     if ($path === 'admin/klant-slide' && $m === 'GET') { // een slide zoals het klantscherm hem toont (voorbeeld in het beheer)
         $n = (string)($_GET['n'] ?? ''); $l = klantSlides();
