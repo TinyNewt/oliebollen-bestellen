@@ -109,3 +109,13 @@ label{max-width:100%}
 .calpop .calf{display:flex;gap:8px;justify-content:space-between;margin-top:8px}
 .calpop .calk{margin-top:8px;font-size:.8em;color:#555}
 .calpop .calk i{display:inline-block;width:1.4em;height:.3em;background:#d8a53a;vertical-align:middle;border-radius:2px}
+
+/* tijdkiezer */
+.calpop.caltm{width:19em}
+.calpop .tg{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.calpop .tl{font-size:.8em;font-weight:700;color:#7d1015;text-transform:uppercase;margin:6px 0 2px}
+.calpop .tl:first-child{margin-top:0}
+.calpop .tb{min-height:2.4em;padding:0;border:0;border-radius:8px;background:transparent;color:inherit}
+.calpop .tb:hover:not(:disabled){background:#f3e7c9}
+.calpop .tb:disabled{color:#bbb;cursor:default}
+.calpop .tb.cals,.calpop .tb.cals:hover{background:#a8161b;color:#fff;font-weight:700}

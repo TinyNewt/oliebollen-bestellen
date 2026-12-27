@@ -37,7 +37,7 @@
   <div class="f"><label for="md">Dag</label><select id="md" data-onchange="clrD()"></select></div>
   <div class="f"><label for="ms">Tijdblok</label><select id="ms" data-onchange="clrT()"></select></div>
   <div class="f"><label for="mcd">Afwijkende datum</label><input id="mcd" placeholder="dd-mm-jjjj" inputmode="numeric" data-cal data-oninput="whenSum()" data-onblur="fixD('mcd')"></div>
-  <div class="f"><label for="mct">Afwijkende tijd</label><input id="mct" placeholder="bijv. 17:30" data-oninput="whenSum()" data-onblur="fixT('mct')"></div>
+  <div class="f"><label for="mct">Afwijkende tijd</label><input id="mct" placeholder="bijv. 17:30" data-time data-oninput="whenSum()" data-onblur="fixT('mct')"></div>
   <div id="msum" data-style="margin:4px 0 6px;padding:6px 8px;border-radius:6px;background:#eef3ea"></div>
   <small class="hint">Kiest u een dag of tijdblok, dan wordt de bijbehorende afwijkende datum of tijd gewist. Alleen invullen als de afspraak buiten de vaste dagen of tijdblokken valt. Dit gaat dan voor op de lijst en de bezetting wordt niet gecontroleerd.</small>
   <div class="f"><label for="mst">Betaling</label><select id="mst"><option value="" id="mpick" selected disabled>— kies een betaling —</option><option value="unpaid">Nog te betalen (uiterlijk de betaaldeadline, contant of via betaallink)</option><option value="pickup">Nog te betalen bij het afhalen (geen betaaldeadline)</option><option value="paid">Al betaald</option><option value="" id="mkeep" disabled hidden>Ongewijzigd</option></select></div>
@@ -69,8 +69,8 @@
  <span id="lkfix" data-style="display:contents">
  <label>Dag<br><input id="lkd" placeholder="dd-mm-jjjj" inputmode="numeric" data-cal data-style="width:7.3em" data-oninput="lkFix()" data-onblur="fixD('lkd')"></label>
  <label>Tijdblok<br><select id="lks" data-onchange="lkFixT()"></select></label>
- <label>of eigen tijd<br><input id="lkt" placeholder="bijv. 13:15" data-style="width:7.3em" data-oninput="lkFixT()" data-onblur="fixT('lkt')"></label>
- <label>of de klant vult zelf een tijd in tussen<br><input id="lkfa" placeholder="11:30" inputmode="numeric" maxlength="5" data-style="width:4.7em" data-oninput="lkRng()" data-onblur="fixT('lkfa')"> en <input id="lkfb" placeholder="17:30" inputmode="numeric" maxlength="5" data-style="width:4.7em" data-oninput="lkRng()" data-onblur="fixT('lkfb')"> uur</label>
+ <label>of eigen tijd<br><input id="lkt" placeholder="bijv. 13:15" data-time data-style="width:7.3em" data-oninput="lkFixT()" data-onblur="fixT('lkt')"></label>
+ <label>of de klant vult zelf een tijd in tussen<br><input id="lkfa" placeholder="11:30" inputmode="numeric" maxlength="5" data-time data-style="width:4.7em" data-oninput="lkRng()" data-onblur="fixT('lkfa')"> en <input id="lkfb" placeholder="17:30" inputmode="numeric" maxlength="5" data-time data-style="width:4.7em" data-oninput="lkRng()" data-onblur="fixT('lkfb')"> uur</label>
  </span>
  <label>Contant betalen<br><select id="lkc" data-onchange="lkPreview()"><option value="default" selected>Volgens de algemene instelling</option><option value="deadline">Bij de kraam, vóór de deadline</option><option value="pickup">Pas bij het afhalen</option><option value="off">Niet toestaan (alleen online)</option></select></label>
  <label>Korting<br><input id="lkdv" type="number" min="0" step="0.01" placeholder="0" data-style="width:5.3em" data-oninput="lkPreview()"><select id="lkdt" data-onchange="lkPreview()"><option value="pct">%</option><option value="eur">€</option></select></label>

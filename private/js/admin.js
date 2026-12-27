@@ -764,10 +764,10 @@ const WZS=[
  {t:d=>d.kind==='choose'?'Welke tijdblokken mag de klant kiezen?':d.kind==='fix'?'Op welke tijd mag de klant afhalen?':'Tussen welke tijden mag de klant kiezen?',
   h:d=>{
     if(d.kind==='choose')return (cfg.slots||[]).map(x=>wzCheck('wzs',x,!d.slots||d.slots.includes(x),esc(fs(x)))).join('');
-    if(d.kind==='fix')return wzIn('wzown','Tijd','placeholder="bijv. 13:15" inputmode="numeric" maxlength="5" value="'+esc(d.own)+'"','130px')+'<small>De klant kan op deze dag alleen op deze tijd afhalen.</small>';
+    if(d.kind==='fix')return wzIn('wzown','Tijd','placeholder="bijv. 13:15" inputmode="numeric" maxlength="5" data-time value="'+esc(d.own)+'"','130px')+'<small>De klant kan op deze dag alleen op deze tijd afhalen.</small>';
     const t=(cfg.slots||[]).map(x=>String(x).match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/)).filter(Boolean).map(m=>[m[1].padStart(2,'0')+':'+m[2],m[3].padStart(2,'0')+':'+m[4]]);
     const f=d.from||(t.length?t.map(x=>x[0]).sort()[0]:''),e=d.to||(t.length?t.map(x=>x[1]).sort().pop():'');
-    return '<p>De klant vult zelf een tijd in tussen deze twee tijden, op 5 minuten nauwkeurig. Bijvoorbeeld de openingstijden.</p><div data-style="display:flex;gap:10px">'+wzIn('wzfrom','Vanaf','placeholder="11:30" inputmode="numeric" maxlength="5" value="'+esc(f)+'"','110px')+wzIn('wzto','Tot','placeholder="17:30" inputmode="numeric" maxlength="5" value="'+esc(e)+'"','110px')+'</div>'},
+    return '<p>De klant vult zelf een tijd in tussen deze twee tijden, op 5 minuten nauwkeurig. Bijvoorbeeld de openingstijden.</p><div data-style="display:flex;gap:10px">'+wzIn('wzfrom','Vanaf','placeholder="11:30" inputmode="numeric" maxlength="5" data-time value="'+esc(f)+'"','110px')+wzIn('wzto','Tot','placeholder="17:30" inputmode="numeric" maxlength="5" data-time value="'+esc(e)+'"','110px')+'</div>'},
   r:d=>{
     if(d.kind==='choose'){d.slots=[...document.querySelectorAll('.wzs:checked')].map(x=>x.value);return d.slots.length?'':'Kies minstens één tijdblok.'}
     if(d.kind==='fix'){const t=wzT($('wzown').value);if(!t)return 'Vul een geldige tijd in, bijvoorbeeld 13:15.';d.own=t;d.slot='';return ''}
@@ -943,18 +943,20 @@ async function delLink(t){
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
 const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
-/* ---------- kalender bij datumvelden: elk veld met data-cal krijgt een kalenderknop en de naam van de dag ----------
-   data-cal="" (of "date"): een dag, "datetime": dag + tijd (de tijd blijft staan), "multi": meerdere dagen, een per regel */
+/* ---------- kalender en tijdkiezer bij datum- en tijdvelden: elk veld met data-cal of data-time krijgt een knop ----------
+   data-cal="" (of "date"): een dag, "datetime": dag + tijd (de tijd blijft staan), "multi": meerdere dagen, een per regel; data-time: een tijd (uur en minuut) */
 const CAL=(()=>{
   const WD=['ma','di','wo','do','vr','za','zo'],pad=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   const at=k=>{const m=k.split('-');return new Date(+m[0],+m[1]-1,+m[2])};
   const fLong=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),fWd=new Intl.DateTimeFormat('nl-NL',{weekday:'long'}),fMon=new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'});
   const std=()=>new Set((typeof cfg!=='undefined'&&cfg&&cfg.dates)||[]);
-  let pop=null,cur=null,view=null;
+  let pop=null,cur=null,view=null,th=null,tm=null;
+  const isT=e=>e.hasAttribute('data-time');
   const mode=e=>e.getAttribute('data-cal')||'date';
   const TIME=/^(\S+)\s+(\d{1,2}\s*[.:;,hu]\s*\d{2})$/;
   const list=e=>e.value.split('\n').map(x=>isoD(x.trim())).filter(Boolean);
   function val(e){ // gekozen dag(en) als JJJJ-MM-DD
+    if(isT(e))return [];
     if(mode(e)==='multi')return list(e);
     const v=e.value.trim(),m=mode(e)==='datetime'?v.match(TIME):null,i=isoD(m?m[1]:v);return i?[i]:[]}
   function upd(e){ // naam van de dag naast het veld
@@ -964,13 +966,27 @@ const CAL=(()=>{
     if(e._cal||!e.parentNode)return;
     const had=document.activeElement===e,w=document.createElement('span'),b=document.createElement('button');
     w.className='calw';b.type='button';b.className='calbtn';b.title='Kies in de kalender';b.setAttribute('aria-label','Kies in de kalender');
-    b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    if(isT(e)){b.title='Kies een tijd';b.setAttribute('aria-label','Kies een tijd')}
+    b.innerHTML=isT(e)?'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      :'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     e.parentNode.insertBefore(w,e);w.appendChild(e);w.appendChild(b);
-    let l=null;if(mode(e)!=='multi'){l=document.createElement('small');l.className='calwd';w.appendChild(l)}
+    let l=null;if(!isT(e)&&mode(e)!=='multi'){l=document.createElement('small');l.className='calwd';w.appendChild(l)}
     e._cal={b,l};b.addEventListener('click',ev=>{ev.preventDefault();pop&&cur===e?close():open(e)});
     if(had)e.focus();upd(e)}
-  function scan(r){if(!r||r.nodeType!==1)return;if(r.matches('[data-cal]'))deco(r);r.querySelectorAll('[data-cal]').forEach(deco)}
+  function scan(r){if(!r||r.nodeType!==1)return;if(r.matches('[data-cal],[data-time]'))deco(r);r.querySelectorAll('[data-cal],[data-time]').forEach(deco)}
+  function tval(e){const t=normT(e.value),m=/^(\d{2}):(\d{2})$/.exec(t);return m&&+m[1]<24&&+m[2]<60?[+m[1],+m[2]]:[null,null]}
+  function openHours(){ // uren waarop de tijdblokken uit de instellingen lopen
+    const o=new Set();((typeof cfg!=='undefined'&&cfg&&cfg.slots)||[]).forEach(x=>{const m=String(x).match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);if(!m)return;const a=+m[1]*60+ +m[2],z=+m[3]*60+ +m[4];for(let i=Math.floor(a/60);i<=Math.floor((z-1)/60);i++)o.add(i)});return o}
+  function renderTime(){
+    const op=openHours();
+    let h='<div class="tl">Uur</div><div class="tg">';
+    for(let i=0;i<24;i++)h+='<button type="button" class="tb'+(i===th?' cals':'')+(op.has(i)?' calstd':'')+'" data-h="'+i+'">'+pad(i)+'</button>';
+    h+='</div><div class="tl">Minuten</div><div class="tg">';
+    for(let i=0;i<60;i+=5)h+='<button type="button" class="tb'+(i===tm?' cals':'')+'" data-mi="'+i+'"'+(th===null?' disabled':'')+'>'+pad(i)+'</button>';
+    h+='</div><div class="calf"><button type="button" data-a="close">Sluiten</button></div><div class="calk">'+(th===null?'Kies eerst het uur, daarna de minuten.':'Kies de minuten om af te ronden.')+(op.size?'<br><i></i> tijdens de tijdblokken':'')+'</div>';
+    pop.innerHTML=h}
   function render(){
+    if(isT(cur))return renderTime();
     const e=cur,Y=view[0],M=view[1],sel=val(e),multi=mode(e)==='multi',today=ymd(new Date()),sd=std(),first=new Date(Y,M,1),start=new Date(Y,M,1-((first.getDay()+6)%7));
     let h='<div class="calh"><button type="button" class="calnav" data-m="-1" aria-label="Vorige maand">&#8249;</button><b>'+esc(fMon.format(first))+'</b><button type="button" class="calnav" data-m="1" aria-label="Volgende maand">&#8250;</button></div><div class="calg">'+WD.map(x=>'<span class="calwk">'+x+'</span>').join('');
     for(let i=0;i<42;i++){
@@ -984,8 +1000,8 @@ const CAL=(()=>{
     let top=r.bottom+6;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
     pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';pop.style.top=top+'px'}
   function open(e){
-    close();cur=e;const k=val(e)[0],d=k?at(k):new Date();view=[d.getFullYear(),d.getMonth()];
-    pop=document.createElement('div');pop.className='calpop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Kalender');
+    close();cur=e;const k=val(e)[0],d=k?at(k):new Date();view=[d.getFullYear(),d.getMonth()];if(isT(e)){const t=tval(e);th=t[0];tm=t[1]}
+    pop=document.createElement('div');pop.className='calpop'+(isT(e)?' caltm':'');pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Kalender');
     pop.addEventListener('click',onPop);document.body.appendChild(pop);render();place()}
   function close(){if(pop){pop.remove();pop=null}cur=null}
   function pick(k){
@@ -995,9 +1011,13 @@ const CAL=(()=>{
     else e.value=nlD(k);
     e.style.outline='';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));upd(e);
     if(mode(e)==='multi')render();else close()}
+  function pickT(h,m){
+    const e=cur;e.value=pad(h)+':'+pad(m);e.style.outline='';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
   function onPop(ev){
-    const t=ev.target.closest('button');if(!t||!cur)return;ev.preventDefault();
-    if(t.dataset.k)pick(t.dataset.k);
+    const t=ev.target.closest('button');if(!t||!cur||t.disabled)return;ev.preventDefault();
+    if(t.dataset.h!==undefined){th=+t.dataset.h;if(tm===null)tm=0;pickT(th,tm);render();place()}
+    else if(t.dataset.mi!==undefined){tm=+t.dataset.mi;pickT(th,tm);close()}
+    else if(t.dataset.k)pick(t.dataset.k);
     else if(t.dataset.m){const d=new Date(view[0],view[1]+ +t.dataset.m,1);view=[d.getFullYear(),d.getMonth()];render();place()}
     else if(t.dataset.a==='today'){const d=new Date();view=[d.getFullYear(),d.getMonth()];render();place()}
     else if(t.dataset.a==='close')close()}
