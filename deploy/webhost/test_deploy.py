@@ -76,6 +76,7 @@ def wereld(tmp_path):
     schrijf(b, "deploy/webhost/webhost_deploy.py", "niet op de webhost")
     schrijf(b, "windows-bonprinter/x.py", "niet op de webhost")
     schrijf(b, "README.md", "niet op de webhost")
+    schrijf(b, "config.example.php", "<?php // voorbeeld, niet op de webhost")
     # webhost: oude versie met eigen config en database
     schrijf(h, "api.php", "<?php // oud\n")
     schrijf(h, "index.html", "oud")
@@ -107,6 +108,7 @@ def test_live_werkt_bij_en_laat_config_en_database_met_rust(wereld):
     assert not os.path.exists(os.path.join(host, "deploy"))
     assert not os.path.exists(os.path.join(host, "windows-bonprinter"))
     assert not os.path.exists(os.path.join(host, "README.md"))
+    assert not os.path.exists(os.path.join(host, "config.example.php"))
     assert not [p for p in boom(host) if p.endswith(deploy.TIJDELIJK)]
 
 
@@ -145,6 +147,17 @@ def test_verouderde_bestanden_gaan_weg_na_een_kopie_en_niets_anders(wereld):
     z = zipfile.ZipFile(io.BytesIO(lees(host, "data/backups/site-vorige-20261227-153000.zip")))
     assert z.read("templates/bon/bon-label.json") == b"oud json"
     assert any("Verouderd bestand verwijderd" in r for r in uit)
+
+
+def test_oud_voorbeeldbestand_op_de_webhost_wordt_opgeruimd_config_php_blijft(wereld):
+    bron, host = wereld
+    schrijf(host, "config.example.php", "<?php // oud voorbeeld")
+    uit = deploy.uitvoeren(deploy.Lokaal(host), cfg(host), "live", bron, "20261227-153000", log=lambda t: None)
+    assert not os.path.exists(os.path.join(host, "config.example.php"))
+    assert lees(host, "config.php") == b"<?php // MIJN GEHEIMEN"
+    z = zipfile.ZipFile(io.BytesIO(lees(host, "data/backups/site-vorige-20261227-153000.zip")))
+    assert z.read("config.example.php") == b"<?php // oud voorbeeld"
+    assert any("Verouderd bestand verwijderd" in r and "config.example.php" in r for r in uit)
 
 
 def test_controle_meldt_verouderde_bestanden_maar_verwijdert_niets(wereld):
@@ -267,6 +280,7 @@ def test_verboden_paden_nooit_naar_de_webhost(wereld):
     bron, _ = wereld
     lijst = deploy.serverbestanden(bron)
     assert "config.php" not in lijst and "data/orders.sqlite" not in lijst
+    assert "config.example.php" not in lijst
     assert "data/.htaccess" in lijst
     assert lijst[-2:] == ["api.php", "index.html"]  # de bestanden waar de site van afhangt gaan als laatste
 

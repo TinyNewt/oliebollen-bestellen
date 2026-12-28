@@ -40,7 +40,7 @@ import zipfile
 from datetime import datetime, timezone
 
 UITGESLOTEN_MAPPEN = ("linux-bonprinter/", "windows-bonprinter/", ".github/", "docs/", "deploy/")
-UITGESLOTEN_BESTANDEN = {"LICENSE", "README.md", ".gitignore", ".dockerignore"}
+UITGESLOTEN_BESTANDEN = {"LICENSE", "README.md", ".gitignore", ".dockerignore", "config.example.php"}  # het voorbeeld hoort bij de code, niet op de webhost
 DB = "data/orders.sqlite"
 MAP_BACKUP = "data/backups"
 RE_DB = re.compile(r"^orders-\d{8}-\d{6}\.sqlite$")
@@ -50,6 +50,7 @@ TIJDELIJK = ".deploy-tmp"
 # Bestanden die vroeger bij de site hoorden en nu nergens meer worden gebruikt. Alleen deze namen worden van de webhost
 # verwijderd (na een kopie in de zip met vorige versies), nooit iets anders.
 VEROUDERD = (
+    "config.example.php",  # werd per ongeluk meegestuurd; de echte config.php blijft ongemoeid
     "templates/bon/bon-kraam.json",
     "templates/bon/bon-label.json",
     "templates/bon/bon-sticker.json",
