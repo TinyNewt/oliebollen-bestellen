@@ -797,20 +797,23 @@ function reinvoice($cur, $o) {
 function changeMail($id, $how, $diff, $got, $inv = null) {
     $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
     if (!$r || !filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) return false;
-    $v = view($r); $a = eur(abs($diff)); $rows = '';
-    foreach ($v['lines'] as $l) $rows .= '<tr><td>' . (int)$l['qty'] . ' &times; ' . h($l['name']) . '</td><td style="text-align:right">' . eur($l['qty'] * $l['price']) . '</td></tr>';
-    if ($v['discount']) $rows .= '<tr><td>Staffelkorting</td><td style="text-align:right">&minus;' . eur($v['discount']) . '</td></tr>';
-    if ($v['adjust']) $rows .= '<tr><td>Korting</td><td style="text-align:right">&minus;' . eur($v['adjust']) . '</td></tr>';
-    $rows .= '<tr><td><b>Totaal</b></td><td style="text-align:right"><b>' . eur($v['total']) . '</b></td></tr>';
+    $v = view($r); $a = eur(abs($diff)); $regels = ''; $kort = ''; $link = h(BASE_URL . '/?o=' . $r['token']);
+    foreach ($v['lines'] as $l) $regels .= tpl('mail/bon-regel', ['aantal' => (int)$l['qty'], 'naam' => h($l['name']), 'bedrag' => eur($l['qty'] * $l['price'])]);
+    if ($v['discount']) $kort .= tpl('mail/bon-korting', ['omschrijving' => 'Staffelkorting', 'bedrag' => eur($v['discount'])]);
+    if ($v['adjust']) $kort .= tpl('mail/bon-korting', ['omschrijving' => 'Korting', 'bedrag' => eur($v['adjust'])]);
+    $knop = ''; $open = $diff > 0 && $how !== 'cash'; // verschil staat open: de klant kan het afhalen contant betalen of online (Mollie, als aparte betaling van alleen het restbedrag)
     $pay = '';
     if ($diff === 0) $pay = '';
-    elseif ($diff > 0) $pay = $how === 'cash' ? 'Het totaal is <b>' . $a . '</b> hoger geworden. Dit verschil heeft u contant betaald; uw bestelling is volledig betaald.' : 'Het totaal is <b>' . $a . '</b> hoger geworden. U betaalt het resterende bedrag van <b>' . $a . '</b> contant bij het afhalen' . (MOLLIE_KEY !== '' ? ', of direct online via de bestelpagina hieronder' : '') . '.';
+    elseif ($diff > 0) $pay = $how === 'cash' ? 'Het totaal is <b>' . $a . '</b> hoger geworden. Dit verschil heeft u contant betaald; uw bestelling is volledig betaald.' : 'Het totaal is <b>' . $a . '</b> hoger geworden. U betaalt het resterende bedrag van <b>' . $a . '</b> contant of met pin bij het afhalen' . (MOLLIE_KEY !== '' ? ', of direct online met de knop hieronder' : '') . '.';
     else $pay = $how === 'cash' ? 'Het totaal is <b>' . $a . '</b> lager geworden. Dit verschil heeft u contant terug gekregen.' : ($how === 'mollie' ? 'Het totaal is <b>' . $a . '</b> lager geworden. Wij hebben dit bedrag teruggestort; het staat meestal binnen enkele werkdagen op de rekening waarmee u heeft betaald.' : 'Het totaal is <b>' . $a . '</b> lager geworden. U krijgt dit bedrag van ons terug bij het afhalen.');
+    if ($open && MOLLIE_KEY !== '' && $v['due'] > 0) $knop = tpl('mail/wijziging-knop', ['link' => $link, 'bedrag' => eur($v['due'])]);
     $ib = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'];
     $fac = ($inv && ($inv[0] || $inv[1])) ? '<p>Omdat uw bestelling is gewijzigd, hebben wij uw factuur vervangen:' . ($inv[0] ? '<br>&bull; <a href="' . h($ib . '?no=' . urlencode($inv[0])) . '">Creditfactuur ' . h($inv[0]) . '</a> (vervangt de eerdere factuur)' : '') . ($inv[1] ? '<br>&bull; <a href="' . h($ib) . '">Nieuwe factuur ' . h($inv[1]) . '</a>' : '') . '</p>' : '';
-    $html = '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling #' . (int)$r['id'] . ' is gewijzigd.</p><table cellpadding="4" cellspacing="0" style="border-collapse:collapse">' . $rows . '</table>' . ($pay !== '' ? '<p>' . $pay . '</p>' : '') . $fac
-        . '<p><b>Afhalen:</b> ' . nl($r['date']) . ', ' . h(fslot($r['slot'])) . '<br>' . h(PICKUP_LOCATION) . '</p><p><a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">Bekijk uw bestelling en QR-code</a></p>' . mailEnd();
-    return sendMail($r['email'], 'Uw bestelling #' . (int)$r['id'] . ' is gewijzigd', $html);
+    [$subject, $html] = tplMail('mail/wijziging', ['nr' => (int)$r['id'], 'naam' => h($r['name']), 'regels' => $regels, 'kortingen' => $kort, 'totaal' => eur($v['total']),
+        'btw_percentage' => $v['vatRate'], 'excl' => eur($v['excl']), 'btw' => eur($v['vat']), 'betaling' => $pay !== '' ? '<p>' . $pay . '</p>' : '', 'knop' => $knop, 'factuur' => $fac,
+        'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])), 'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'link' => $link]);
+    if ($html === '') return false; // sjabloon ontbreekt
+    return sendMail($r['email'], $subject !== '' ? $subject : 'Uw bestelling #' . (int)$r['id'] . ' is gewijzigd', $html);
 }
 // Alle betaalde Mollie-betalingen van een bestelling: de eerste (pay_id) plus eventuele aanvullende betalingen voor een bijbetaling
 function molPays($r) {

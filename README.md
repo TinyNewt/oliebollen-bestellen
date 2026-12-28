@@ -73,7 +73,7 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 | `kraam.html`, `private/js/kraam.js` | Bestellingen aan de kraam (alleen na inloggen) |
 | `klantscherm.html`, `assets/js/klantscherm.js` | Klantscherm (alleen nummers; sleutel `KLANT_KEY` of `KIJKSCHERM_KEY`) |
 | `kijkscherm.html`, `assets/js/kijkscherm.js` | Kijkscherm (gegevens alleen met de sleutel `KIJKSCHERM_KEY` of na inloggen) |
-| `templates/mail/` | E-mailtemplates (bon, betalingen, links, melding aan u bij een bestelling via een eenmalige link) |
+| `templates/mail/` | E-mailtemplates (bon, betalingen, links, melding aan u bij een bestelling via een eenmalige link, mail aan de klant bij een gewijzigde bestelling) |
 | `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
 | `templates/klantscherm/` | Teksten en slides van het klantscherm |
 | `templates/bon/` | Layout van bon, sticker en label (SVG, te bewerken in Inkscape, zie `docs/bonnen-svg.md`) |
