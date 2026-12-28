@@ -627,7 +627,7 @@ function ownerNoteVars($r, $label) {
     $label = trim(preg_replace('/\s+/', ' ', (string)$label));
     return ['nr' => $v['id'], 'voorwie' => $label !== '' ? h($label) : '(zonder naam)', 'naam' => h($r['name']), 'telefoon' => h($r['phone'] ?: '-'), 'email' => h($r['email'] ?: '-'),
         'afhaaldag' => h(nl($r['date'])), 'afhaaldag_kort' => nlKort($r['date']), 'tijdblok' => h(fslot($r['slot'])), 'regels' => $regels, 'totaal' => eur($v['total']), 'betaling' => $betaling,
-        'opmerking' => $v['note'] !== '' ? tpl('mail/melding-link-opmerking', ['opmerking' => nl2br(h($v['note']))]) : '', 'beheerlink' => h(BASE_URL . '/admin')];
+        'opmerking' => $v['note'] !== '' ? tpl('mail/melding-link-opmerking', ['opmerking' => nl2br(h($v['note']))]) : '', 'beheerlink' => h(BASE_URL . '/admin' . (preg_match('/^[0-9a-f]{24}$/', (string)($r['token'] ?? '')) ? '?c=' . $r['token'] : ''))]; // met ?c= opent het beheer meteen deze bestelling
 }
 // Meldt de eigenaar dat er via een eenmalige link is besteld (precies één keer per bestelling; pas als de bestelling echt geplaatst is: contant of betaald)
 function ownerNote($id) {
