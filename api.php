@@ -337,6 +337,12 @@ function nl($d) {
     $m = ['', 'januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
     return $w[date('w', $t)] . ' ' . date('j', $t) . ' ' . $m[(int)date('n', $t)];
 }
+function nlKort($d) { // kort, voor onderwerpregels: 'ma 28 dec'
+    $t = strtotime($d . ' 12:00'); if ($t === false) return (string)$d;
+    $w = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+    $m = ['', 'jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    return $w[date('w', $t)] . ' ' . date('j', $t) . ' ' . $m[(int)date('n', $t)];
+}
 // ---- Inloggen: HTTP Basic met gebruikersnaam + wachtwoord. Rollen: admin, staff (medewerker kraam), pickup (alleen /prep en /pickup), readonly.
 // Noodtoegang blijft bestaan: ADMIN_PASS (met elke gebruikersnaam) = beheerder, PICKUP_PASS = pickup. ----
 const ROLES = ['admin' => 'Beheerder', 'staff' => 'Medewerker kraam', 'pickup' => 'Alleen inpakken/afhalen', 'readonly' => 'Alleen lezen'];
@@ -614,7 +620,7 @@ function ownerNoteVars($r, $label) {
     else $betaling = 'Nog te betalen: <b>' . eur($v['due']) . '</b>, contant of met pin bij de kraam, uiterlijk ' . h(nl(payDeadlineDate($r)));
     $label = trim(preg_replace('/\s+/', ' ', (string)$label));
     return ['nr' => $v['id'], 'voorwie' => $label !== '' ? h($label) : '(zonder naam)', 'naam' => h($r['name']), 'telefoon' => h($r['phone'] ?: '-'), 'email' => h($r['email'] ?: '-'),
-        'afhaaldag' => h(nl($r['date'])), 'tijdblok' => h(fslot($r['slot'])), 'regels' => $regels, 'totaal' => eur($v['total']), 'betaling' => $betaling,
+        'afhaaldag' => h(nl($r['date'])), 'afhaaldag_kort' => nlKort($r['date']), 'tijdblok' => h(fslot($r['slot'])), 'regels' => $regels, 'totaal' => eur($v['total']), 'betaling' => $betaling,
         'opmerking' => $v['note'] !== '' ? tpl('mail/melding-link-opmerking', ['opmerking' => nl2br(h($v['note']))]) : '', 'beheerlink' => h(BASE_URL . '/admin')];
 }
 // Meldt de eigenaar dat er via een eenmalige link is besteld (precies één keer per bestelling; pas als de bestelling echt geplaatst is: contant of betaald)

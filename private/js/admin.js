@@ -456,6 +456,8 @@ function adoptLim(el){ // groep ingevuld: staffel, maximum per tijdblok en total
     if(m)r.cells[c].firstChild.value=m.cells[c].firstChild.value;else if(r.cells[c].firstChild.value)others.forEach(x=>x.cells[c].firstChild.value=r.cells[c].firstChild.value)})}
 function groupDeals(p){ // staffels van een groep gelden voor alle producten in de groep (zoals de prijsberekening): samenvoegen, eerste per aantal wint
   const g=p.group||p.id,seen={},out=[];(cfg.products||[]).filter(x=>(x.group||x.id)===g).forEach(x=>(x.deals||[]).forEach(q=>{if(!seen[q.qty]){seen[q.qty]=1;out.push(q)}}));return out}
+const prSum=()=>{const n=prodRows().length;$('prsum').textContent='('+n+(n===1?' product':' producten')+')'};
+new MutationObserver(prSum).observe($('pt'),{childList:true,subtree:true}); // aantal in de kop van het uitklapmenu, ook na toevoegen of verwijderen
 function addP(p){const id=p?p.id:'n'+Date.now(), r=$('pt').insertRow();r.dataset.id=id;
   r.innerHTML=`<td><input name="p-naam" value="${p?esc(p.name):''}" size="22" placeholder="Naam"></td><td>€ <input name="p-prijs" value="${p?(p.price/100).toFixed(2):''}" size="5"></td>
    <td><input name="p-groep" value="${p?esc(p.group||''):''}" size="9" placeholder="optioneel" data-onchange="adoptLim(this)"></td><td><input name="p-staffel" value="${p?dl(groupDeals(p)):''}" size="22" placeholder="12=12.50 6=7.00" data-oninput="syncLim(this,3)"></td>
@@ -564,12 +566,12 @@ async function save(){
   const gdl={};products.forEach(p=>{const g=p.group||p.id;if(p.deals.length&&!(g in gdl))gdl[g]=p.deals});products.forEach(p=>{p.deals=gdl[p.group||p.id]||[]}); // één staffel per groep
   const gs={};products.forEach(p=>{const g=p.group||p.id;if(p.gstock>0&&!(g in gs))gs[g]=p.gstock});products.forEach(p=>{p.gstock=gs[p.group||p.id]||0}); // idem voor de totale voorraad van de groep
   const l=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
-  const dts=[];for(const x of l($('dates').value)){const i=isoD(x);if(!i){await UI.alert('Ongeldige afhaaldag: "'+x+'". Gebruik dag-maand-jaar, bijv. 30-12-2026.');return}if(!dts.includes(i))dts.push(i)}
-  const dlv=fixDL();if(!dlv){await UI.alert('Ongeldige sluitingstijd. Gebruik bijv. 29-12-2026 16:00.');return}
-  const sv=slotCheck();if(sv.errs.length){await UI.alert('Controleer de tijdblokken:\n'+sv.errs.join('\n'));return}
+  const dts=[];for(const x of l($('dates').value)){const i=isoD(x);if(!i){$('grpdag').open=true;await UI.alert('Ongeldige afhaaldag: "'+x+'". Gebruik dag-maand-jaar, bijv. 30-12-2026.');return}if(!dts.includes(i))dts.push(i)}
+  const dlv=fixDL();if(!dlv){$('grpdag').open=true;await UI.alert('Ongeldige sluitingstijd. Gebruik bijv. 29-12-2026 16:00.');return}
+  const sv=slotCheck();if(sv.errs.length){$('grpdag').open=true;await UI.alert('Controleer de tijdblokken:\n'+sv.errs.join('\n'));return}
   const sls=sv.slots;
-  const nm=$('nmail').value.trim();if(nm&&!mailOk(nm)){await UI.alert('Het e-mailadres voor meldingen klopt niet. Controleer het, of laat het leeg om geen meldingen te krijgen.');return}
-  if(!dts.length||!sls.length){await UI.alert('Vul minstens één afhaaldag en één tijdblok in.');return}
+  const nm=$('nmail').value.trim();if(nm&&!mailOk(nm)){$('grpmeld').open=true;await UI.alert('Het e-mailadres voor meldingen klopt niet. Controleer het, of laat het leeg om geen meldingen te krijgen.');return}
+  if(!dts.length||!sls.length){$('grpdag').open=true;await UI.alert('Vul minstens één afhaaldag en één tijdblok in.');return}
   const caps={};
   document.querySelectorAll('#capt input').forEach(i=>{if(i.value.trim()!==''&&+i.value!==+$('cap').value)(caps[i.dataset.d]=caps[i.dataset.d]||{})[i.dataset.t]=Math.max(0,parseInt(i.value,10)||0)});
   await api('api/admin/settings','PUT',{cap:+$('cap').value,overbag:Math.max(1,parseInt($('ob').value,10)||3),allowNote:$('anote').checked,allowPerbag:$('apb').checked,allowCash:$('acash').checked,noPayDeadline:$('anodl').checked,allowOverride:$('aovr').checked,forceBase:$('afb').checked,caps,deadline:dlv,dates:dts,slots:sls,products});

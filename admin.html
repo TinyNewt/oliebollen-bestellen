@@ -127,56 +127,41 @@
 </details>
 <fieldset class="np" id="setbox" hidden><legend>Instellingen &amp; prijzen</legend>
  <p data-style="background:#fff3cd;border:1px solid #e0c36a;border-radius:6px;padding:8px">Let op: wijzigingen gelden direct voor nieuwe bestellingen. <button data-onclick="closeSettings()">Sluiten zonder opslaan</button></p>
- <p>Standaard maximum bestellingen per tijdblok: <input id="cap" type="number" data-style="width:4.7em"> &nbsp; Zakken per overzak: <input id="ob" type="number" min="1" data-style="width:4.7em">
- Sluitingstijd (DD-MM-JJJJ UU:MM): <input id="dl" data-cal="datetime"></p>
- <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
- <b>Extra opties op het bestelformulier</b>
- <div data-style="margin-top:6px"><label><input type="checkbox" id="anote"> <b>Opmerking</b> mogelijk</label><br><small>Klanten zien onder het formulier een link om een opmerking te plaatsen.</small></div>
- <div data-style="margin-top:6px"><label><input type="checkbox" id="apb"> <b>Aantal per zakje</b> mogelijk</label><br><small>Klanten kunnen per product opgeven hoeveel stuks in een zakje moeten (via dezelfde link onder het formulier).</small></div>
- <small data-style="display:block;margin-top:6px;color:#555">De pagina /opmerking toont opmerking en aantal per zakje altijd, ook als deze twee uit staan.</small>
- </div>
- <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
- <b>Betalen</b>
- <div data-style="margin-top:6px"><label><input type="checkbox" id="acash"> <b>Contant betalen bij de kraam</b> mogelijk</label><br><small>Uit: klanten kunnen alleen online betalen. Aan: ze kiezen op het formulier tussen online en contant (met de betaaldeadline erbij).</small></div>
- <div data-style="margin-top:6px"><label><input type="checkbox" id="anodl"> <b>Betaaldeadline opschorten</b> (voor iedereen)</label><br><small>Aan: niemand hoeft vóór een deadline te betalen. Contante bestellingen worden gewoon ingepakt en klaargezet; betalen kan bij het afhalen (de bestelling wordt pas meegegeven als deze betaald is). Op het formulier, de bon en de mail staat dan &lsquo;betalen bij het afhalen&rsquo; zonder deadline, ook voor bestaande bestellingen. Weer uit: de deadline geldt weer.</small></div>
- </div>
- <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
- <b>Speciale link /voorrang</b>
- <div data-style="margin-top:6px"><label><input type="checkbox" id="aovr"> Link <b>/voorrang</b> actief</label><br><small>Aan: via die link kan altijd besteld worden (tijdblok vol en productlimiet worden genegeerd) en contant betalen kan altijd. Uit: de link stuurt door naar het gewone formulier.</small></div>
- </div>
- <div data-style="margin-top:6px"><label><input type="checkbox" id="afb"> Doorsturen naar het hoofdadres (<span id="afbu"></span>)</label><br><small>Aan: wie de site via een ander adres opent (bijv. www of een tweede domein) wordt doorgestuurd naar het adres uit <code>BASE_URL</code> in config.php. Dit geldt voor het bestelformulier, /opmerking en /voorrang; /admin, /prep en /pickup worden nooit doorgestuurd. Controleer eerst of dat adres klopt; met <code>?nobase=1</code> achter het adres slaat u de doorverwijzing over.</small></div>
- <div data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafafa">
- <b>Melding bij een bestelling via een eenmalige link</b>
- <div data-style="margin-top:6px"><label>Uw eigen e-mailadres<br><input id="nmail" type="email" placeholder="u@voorbeeld.nl" maxlength="120" autocomplete="off" data-style="width:20em"></label> <button data-onclick="notifyTest()">Stuur een testmelding</button> <span id="nmsg" data-style="color:#176b2c"></span></div>
- <small>Zodra een klant met een eenmalige link een bestelling heeft geplaatst (contant gekozen, of online betaald), krijgt u hier een mail met wie, wat en wanneer. Leeg laten = geen meldingen. Alleen bestellingen via een eenmalige link, niet de gewone bestellingen. De testmelding bewaart het adres meteen.</small>
- </div>
+  <p class="sgi">Kies hieronder een onderdeel om het uit te klappen. Wat onder <b>Bestellen, betalen en meldingen</b> staat bewaart u samen met <b>Instellingen opslaan</b>; kraam, klantscherm, gebruikers en seizoen hebben hun eigen knoppen.</p>
+  <h3 class="sgh">Bestellen, betalen en meldingen</h3>
+  <details class="sg" id="grpdag"><summary><b>Afhaaldagen en tijdblokken</b> <small class="sgd">afhaaldagen, tijdblokken, sluitingstijd en maximum per tijdblok</small></summary>
+   <p>Sluitingstijd (DD-MM-JJJJ UU:MM): <input id="dl" data-cal="datetime"></p>
+   <p>Standaard maximum bestellingen per tijdblok: <input id="cap" type="number" data-style="width:4.7em"></p>
  <p>Afhaaldagen (DD-MM-JJJJ, één per regel)<br><textarea id="dates" rows="3" data-cal="multi" data-onblur="valDates(true)" data-oninput="valDates(false)"></textarea><div id="datesval" data-style="font-size:13px"></div>
  &nbsp;Tijdblokken (één per regel)<br><textarea id="slots" rows="6" cols="26" data-onblur="valSlots(true)" data-oninput="valSlots(false)" placeholder="10:30 - 11:00"></textarea><div id="slotsval" data-style="font-size:13px"></div></p>
  <p><b>Maximum per tijdblok</b> (leeg = standaard, 0 = geblokkeerd)</p><div id="capt" data-style="overflow-x:auto"></div>
- <div class="sc"><table id="pt"><tr><th>Product</th><th>Prijs per stuk</th><th>Groep (telt samen)</th><th>Staffel: aantal=prijs <small>(geldt voor de hele groep)</small></th><th>Zakgroep</th><th>Max. per zak</th><th>Max. per tijdblok <small>(geldt voor de hele groep)</small></th><th>Voorraad totaal <small>(alleen dit product)</small></th><th>Voorraad totaal <small>(hele groep)</small></th><th>Verkocht</th><th></th></tr></table></div><button data-onclick="addP()">+ Product</button> <button data-onclick="save()"><b>Instellingen opslaan</b></button> <span id="sm"></span>
- <div data-style="margin-top:22px;padding-top:14px;border-top:2px solid #ddd">
-  <h4 data-style="margin:0 0 8px;color:#a8161b">Export voor labels en pakbon (CSV)</h4>
-  <div data-style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-   <label>Dag <select id="csvday"></select></label>
-   <button class="pri" data-onclick="exportCsv()">⬇ CSV downloaden</button>
-  </div>
-  <small data-style="color:#777">Alleen betaalde bestellingen die nog niet zijn afgehaald, gesorteerd op dag en tijd.</small>
- </div>
-<details id="seasbox" data-style="margin-top:22px;border:2px solid #c0392b;border-radius:8px;padding:8px 12px;background:#fff6f5"><summary data-style="cursor:pointer;color:#c0392b"><b>⚠ Seizoen stoppen / nieuw seizoen starten</b></summary>
- <div data-style="margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #e0c0bc;border-radius:6px"><b>Seizoen stoppen</b> <span id="stopst"></span><br>
-  <small>Het bestelformulier toont dan dat het seizoen afgelopen is en stuurt na 20 seconden door naar uw website; bestellen via het formulier is niet meer mogelijk. Het beheer, /pickup, /prep, bestaande bestellingen en bon-links werken gewoon door, evenals eenmalige links en /voorrang. Dit is omkeerbaar.</small><br>
-  <button type="button" id="stopbtn" data-onclick="stopSeason()" data-style="margin-top:6px"></button></div>
- <div data-style="margin-top:12px"><b>Nieuw seizoen starten</b><br><b data-style="color:#c0392b;font-size:16px">LET OP: dit kan niet ongedaan gemaakt worden.</b>
- <ul data-style="margin:8px 0 8px 18px;padding:0">
-  <li>Alle <b>openstaande bestellingen</b> (nog te betalen en wachtend op betaling) worden <b>geannuleerd</b>: <b id="seasopen">…</b> nu.</li>
-  <li>Ongebruikte eenmalige links worden verwijderd.</li>
-  <li>De voorraadtelling begint opnieuw bij nul. Bij klanten die hun bestelling opvragen worden alleen nog bestellingen van het nieuwe seizoen getoond.</li>
-  <li><b>Betaalde bestellingen blijven staan</b> (er staan nu <b id="seaspaid">…</b> betaalde bestellingen die nog niet zijn meegegeven; die worden niet geannuleerd). Alle gegevens blijven bewaard voor de administratie.</li>
- </ul>
- <small>Huidige seizoen loopt vanaf: <b id="seasd">…</b>. Maak eerst een kopie van <code>data/orders.sqlite</code> en pas daarna de afhaaldagen en de sluitingstijd aan.</small>
- <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:13.3em"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
-</details>
-<details class="adm" id="wkbox" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Kraamverkoop: statistiek en K-nummers</b> <small id="wksum" data-style="color:#777"></small></summary>
+  </details>
+  <details class="sg" id="prbox"><summary><b>Producten en prijzen</b> <small id="prsum" class="sgd"></small> <small class="sgd">prijzen, staffels, groepen, zakken en voorraad</small></summary>
+   <p>Zakken per overzak: <input id="ob" type="number" min="1" data-style="width:4.7em"></p>
+ <div class="sc"><table id="pt"><tr><th>Product</th><th>Prijs per stuk</th><th>Groep (telt samen)</th><th>Staffel: aantal=prijs <small>(geldt voor de hele groep)</small></th><th>Zakgroep</th><th>Max. per zak</th><th>Max. per tijdblok <small>(geldt voor de hele groep)</small></th><th>Voorraad totaal <small>(alleen dit product)</small></th><th>Voorraad totaal <small>(hele groep)</small></th><th>Verkocht</th><th></th></tr></table></div>
+ <button data-onclick="addP()">+ Product</button>
+  </details>
+  <details class="sg" id="grpbet"><summary><b>Betalen</b> <small class="sgd">contant of met pin, betaaldeadline</small></summary>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="acash"> <b>Contant betalen bij de kraam</b> mogelijk</label><br><small>Uit: klanten kunnen alleen online betalen. Aan: ze kiezen op het formulier tussen online en contant (met de betaaldeadline erbij).</small></div>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="anodl"> <b>Betaaldeadline opschorten</b> (voor iedereen)</label><br><small>Aan: niemand hoeft vóór een deadline te betalen. Contante bestellingen worden gewoon ingepakt en klaargezet; betalen kan bij het afhalen (de bestelling wordt pas meegegeven als deze betaald is). Op het formulier, de bon en de mail staat dan &lsquo;betalen bij het afhalen&rsquo; zonder deadline, ook voor bestaande bestellingen. Weer uit: de deadline geldt weer.</small></div>
+  </details>
+  <details class="sg" id="grpform"><summary><b>Bestelformulier en links</b> <small class="sgd">opmerking, aantal per zakje, /voorrang en doorsturen</small></summary>
+   <b>Extra opties op het bestelformulier</b>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="anote"> <b>Opmerking</b> mogelijk</label><br><small>Klanten zien onder het formulier een link om een opmerking te plaatsen.</small></div>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="apb"> <b>Aantal per zakje</b> mogelijk</label><br><small>Klanten kunnen per product opgeven hoeveel stuks in een zakje moeten (via dezelfde link onder het formulier).</small></div>
+ <small data-style="display:block;margin-top:6px;color:#555">De pagina /opmerking toont opmerking en aantal per zakje altijd, ook als deze twee uit staan.</small>
+   <p data-style="margin:14px 0 0"><b>Speciale link /voorrang</b></p>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="aovr"> Link <b>/voorrang</b> actief</label><br><small>Aan: via die link kan altijd besteld worden (tijdblok vol en productlimiet worden genegeerd) en contant betalen kan altijd. Uit: de link stuurt door naar het gewone formulier.</small></div>
+   <p data-style="margin:14px 0 0"><b>Hoofdadres</b></p>
+ <div data-style="margin-top:6px"><label><input type="checkbox" id="afb"> Doorsturen naar het hoofdadres (<span id="afbu"></span>)</label><br><small>Aan: wie de site via een ander adres opent (bijv. www of een tweede domein) wordt doorgestuurd naar het adres uit <code>BASE_URL</code> in config.php. Dit geldt voor het bestelformulier, /opmerking en /voorrang; /admin, /prep en /pickup worden nooit doorgestuurd. Controleer eerst of dat adres klopt; met <code>?nobase=1</code> achter het adres slaat u de doorverwijzing over.</small></div>
+  </details>
+  <details class="sg" id="grpmeld"><summary><b>Meldingen</b> <small class="sgd">mail aan u bij een bestelling via een eenmalige link</small></summary>
+ <div data-style="margin-top:6px"><label>Uw eigen e-mailadres<br><input id="nmail" type="email" placeholder="u@voorbeeld.nl" maxlength="120" autocomplete="off" data-style="width:20em"></label> <button data-onclick="notifyTest()">Stuur een testmelding</button> <span id="nmsg" data-style="color:#176b2c"></span></div>
+ <small>Zodra een klant met een eenmalige link een bestelling heeft geplaatst (contant gekozen, of online betaald), krijgt u hier een mail met wie, wat en wanneer. Leeg laten = geen meldingen. Alleen bestellingen via een eenmalige link, niet de gewone bestellingen. De testmelding bewaart het adres meteen.</small>
+  </details>
+  <p><button data-onclick="save()"><b>Instellingen opslaan</b></button> <span id="sm"></span></p>
+  <h3 class="sgh">Kraam en schermen</h3>
+<details class="adm sg" id="wkbox"><summary data-style="cursor:pointer"><b>Kraamverkoop: statistiek en K-nummers</b> <small id="wksum" data-style="color:#777"></small></summary>
  <h4 data-style="margin:10px 0 4px">Producten alleen aan de kraam</h4>
  <p><small>Producten die u niet online verkoopt maar wel aan de kraam. Ze verschijnen op <code>/kraam</code> achter de online producten, tellen mee in het totaalbedrag en de statistiek, en staan op de bon en het kijkscherm. Naam, prijs per stuk en eventueel een staffel (aantal=prijs, bijvoorbeeld <code>6=7,00 12=12,50</code>, net als bij de online producten; voor elk product apart) en eventueel het aantal per zak (geeft een snelknop +n op <code>/kraam</code>). De online producten staan bij de instellingen hierboven.</small></p>
  <div id="wkpl"></div>
@@ -195,7 +180,7 @@
  <div><b id="wkn">…</b> kraambestellingen vandaag (<b id="wkact">…</b> nog open of klaar). Het volgende nummer wordt nu <b id="wknext">…</b>.</div>
  <div data-style="margin-top:8px"><button type="button" id="wk1" data-onclick="wkReset('today')" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Kraambestellingen van vandaag wissen</button> <button type="button" id="wk2" data-onclick="wkReset('all')" data-style="padding:8px 12px">Alle kraambestellingen wissen (ook eerdere dagen)</button> <span id="wkm"></span></div>
 </details>
-<details class="adm" id="ksl" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Klantscherm: slides en timing</b></summary>
+<details class="adm sg" id="ksl"><summary data-style="cursor:pointer"><b>Klantscherm: slides en timing</b> <small class="sgd">slides, timing en live voorbeeld</small></summary>
 <div data-style="margin-top:8px"><small data-style="color:#555">Het klantscherm toont de nummers en wisselt dat af met slides over het hele scherm (koffie, weetjes en dergelijke). Hier stelt u in hoe vaak en hoe lang, en welke slides meedoen. De teksten zelf staan in de map templates/klantscherm; nieuwe bestanden daar doen vanzelf mee.</small></div>
 <h3 class="kh">Als er nummers op het scherm staan</h3>
 <div class="kcf">
@@ -245,7 +230,15 @@
 <div id="ksw" data-style="position:relative;width:100%;max-width:760px;padding-top:42.75%;margin-top:8px;background:#0a0e2b;border-radius:6px;overflow:hidden"><iframe id="ksf" title="Voorbeeld klantscherm" data-style="position:absolute;left:0;top:0;width:100%;height:100%;border:0"></iframe></div>
 <p id="ksm" class="vol"></p>
 </details>
-<details id="usr" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer"><b>Gebruikers en logboek</b></summary>
+  <h3 class="sgh">Beheer</h3>
+  <details class="sg" id="grpcsv"><summary><b>Export voor labels en pakbon (CSV)</b> <small class="sgd">alleen betaalde bestellingen die nog niet zijn afgehaald</small></summary>
+  <div data-style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+   <label>Dag <select id="csvday"></select></label>
+   <button class="pri" data-onclick="exportCsv()">⬇ CSV downloaden</button>
+  </div>
+  <small data-style="color:#777">Alleen betaalde bestellingen die nog niet zijn afgehaald, gesorteerd op dag en tijd.</small>
+  </details>
+<details class="sg" id="usr"><summary data-style="cursor:pointer"><b>Gebruikers en logboek</b> <small class="sgd">medewerkers, rollen en wijzigingen</small></summary>
  <div id="ulocks"></div>
  <p><small>Iedere medewerker logt in met een eigen gebruikersnaam en wachtwoord. <b>Beheerder</b>: alles. <b>Medewerker kraam</b>: bestellingen bekijken, invoeren, wijzigen, betaald zetten en afhalen, plus /prep en /pickup; geen instellingen, links, seizoen of gebruikers. <b>Alleen inpakken/afhalen</b>: alleen /prep en /pickup. <b>Alleen lezen</b>: bestellingen bekijken. Het wachtwoord uit <code>config.php</code> blijft als noodtoegang werken.</small></p>
  <div id="ulist" class="sc"></div>
@@ -256,6 +249,20 @@
  <p><button class="pri" data-onclick="addUser()">Gebruiker toevoegen</button> <span id="umsg"></span></p>
  <h4>Logboek <small>(laatste 300 wijzigingen)</small></h4>
  <div id="ulog" class="sc" data-style="max-height:360px;overflow:auto"></div>
+</details>
+<details id="seasbox" data-style="margin-top:16px;border:2px solid #c0392b;border-radius:8px;padding:8px 12px;background:#fff6f5"><summary data-style="cursor:pointer;color:#c0392b"><b>⚠ Seizoen stoppen / nieuw seizoen starten</b></summary>
+ <div data-style="margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #e0c0bc;border-radius:6px"><b>Seizoen stoppen</b> <span id="stopst"></span><br>
+  <small>Het bestelformulier toont dan dat het seizoen afgelopen is en stuurt na 20 seconden door naar uw website; bestellen via het formulier is niet meer mogelijk. Het beheer, /pickup, /prep, bestaande bestellingen en bon-links werken gewoon door, evenals eenmalige links en /voorrang. Dit is omkeerbaar.</small><br>
+  <button type="button" id="stopbtn" data-onclick="stopSeason()" data-style="margin-top:6px"></button></div>
+ <div data-style="margin-top:12px"><b>Nieuw seizoen starten</b><br><b data-style="color:#c0392b;font-size:16px">LET OP: dit kan niet ongedaan gemaakt worden.</b>
+ <ul data-style="margin:8px 0 8px 18px;padding:0">
+  <li>Alle <b>openstaande bestellingen</b> (nog te betalen en wachtend op betaling) worden <b>geannuleerd</b>: <b id="seasopen">…</b> nu.</li>
+  <li>Ongebruikte eenmalige links worden verwijderd.</li>
+  <li>De voorraadtelling begint opnieuw bij nul. Bij klanten die hun bestelling opvragen worden alleen nog bestellingen van het nieuwe seizoen getoond.</li>
+  <li><b>Betaalde bestellingen blijven staan</b> (er staan nu <b id="seaspaid">…</b> betaalde bestellingen die nog niet zijn meegegeven; die worden niet geannuleerd). Alle gegevens blijven bewaard voor de administratie.</li>
+ </ul>
+ <small>Huidige seizoen loopt vanaf: <b id="seasd">…</b>. Maak eerst een kopie van <code>data/orders.sqlite</code> en pas daarna de afhaaldagen en de sluitingstijd aan.</small>
+ <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:13.3em"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
 </details>
 </fieldset>
 <div id="lkw" class="dlgback" hidden><div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="lkwt" data-style="max-width:520px"><div id="lkwp"></div><h3 id="lkwt"></h3><div id="lkwb" class="dlgb"></div><p id="lkwe" data-style="color:#a8161b;font-weight:700;margin:0 0 10px"></p><div id="lkwn" class="dlgbtns"></div></div></div>

@@ -119,3 +119,10 @@ label{max-width:100%}
 .calpop .tb:hover:not(:disabled){background:#f3e7c9}
 .calpop .tb:disabled{color:#bbb;cursor:default}
 .calpop .tb.cals,.calpop .tb.cals:hover{background:#a8161b;color:#fff;font-weight:700}
+
+/* instellingen: groepen die uitklappen */
+.sg{margin:8px 0;border:1px solid #ccc;border-radius:8px;padding:8px 12px;background:#fff}
+.sg>summary{cursor:pointer}
+.sgd{color:#777;font-weight:400;margin-left:6px}
+.sgh{margin:22px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#777}
+.sgi{color:#555;margin:6px 0}
