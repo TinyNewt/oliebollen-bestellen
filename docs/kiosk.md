@@ -9,7 +9,7 @@ Een scherm voor in de kraam (bijvoorbeeld een oude tablet) dat laat zien wat er 
 - Zodra een bestelling is **ingepakt** (scannen in `/prep`, of de knop daar), verdwijnt de kaart van het scherm. Is een blok klaar, dan springt het scherm naar het volgende blok.
 - **Voor het blok begint:** alles moet ingepakt zijn voordat het afhaalblok begint. Boven de kaarten staat daarom hoe lang het nog duurt tot het blok begint ("begint over 12 min"), en oranje als dat nog maar 10 minuten of minder is.
 - **Achterstallig:** is een blok al begonnen en staat er nog iets open, dan staat dat rood bovenaan, ook voor blokken die eerder waren.
-- Is alles ingepakt, dan staat er een groen vinkje. Is er vandaag niets, dan toont het scherm de eerstvolgende afhaaldag.
+- Is alles ingepakt, dan staat er een groen vinkje. Is er vandaag niets, dan staat er dat er geen online bestellingen voor vandaag zijn. Het scherm toont alleen de bestellingen van vandaag; bestellingen voor een latere dag verschijnen pas op die dag.
 - Past een blok niet leesbaar op het scherm, dan wisselt het scherm elke 8 seconden van pagina ("Pagina 1 van 3").
 - Het scherm ververst zichzelf elke 10 seconden. Valt de verbinding weg, dan blijven de laatste gegevens staan met een rode balk "Geen verbinding". Zodra de verbinding terug is, verdwijnt de balk vanzelf.
 

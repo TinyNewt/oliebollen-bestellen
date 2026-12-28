@@ -43,11 +43,9 @@
     var wk = D.walkin || [], kq = {}, w, n;
     v.kr = { o: [], r: [] };
     for (i = 0; i < wk.length; i++) { w = wk[i]; (w.st === 'ready' ? v.kr.r : v.kr.o).push({ nr: w.nr, paid: w.paid, c: w.created, items: w.items }); if (w.st !== 'ready') for (n = 0; n < w.items.length; n++) kq[w.items[n].name] = (kq[w.items[n].name] || 0) + w.items[n].qty; }
-    var today = D.today, all = D.orders, days = [];
-    for (i = 0; i < all.length; i++) if (days.indexOf(all[i].date) < 0) days.push(all[i].date);
-    days.sort();
-    var day = !days.length || days.indexOf(today) >= 0 ? today : days[0]; v.day = day === today ? dayName(day) : 'Eerstvolgende afhaaldag: ' + dayName(day);
-    if (!days.length) v.empty = 'Geen online bestellingen meer';
+    var today = D.today, all = D.orders, day = today; // alleen vandaag: de server stuurt geen bestellingen van andere dagen
+    v.day = dayName(day);
+    if (!all.length) v.empty = 'Geen online bestellingen voor vandaag';
     var os = [], open = [];
     for (i = 0; i < all.length; i++) { o = all[i]; if (o.date !== day) continue; os.push(o); if (!o.packed) open.push(o); }
     v.total = os.length; v.left = open.length;

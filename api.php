@@ -1062,7 +1062,7 @@ if ($path === 'kijkscherm/data' && $m === 'GET') { // kijkscherm zonder aanrakin
     $w = whoAmI(); $keyOk = strlen(KIJKSCHERM_KEY) >= 16 && hash_equals(KIJKSCHERM_KEY, (string)($_GET['key'] ?? ''));
     if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => strlen(KIJKSCHERM_KEY) < 16 ? 'Het kijkscherm staat uit. Zet KIJKSCHERM_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
     $s = getS(); $today = date('Y-m-d');
-    $rows = q("select id,name,date,slot,items,status,done,packed_at,note,perbag,paypick from orders where status in ('paid','unpaid') and date>=? order by date,slot,id", [$today])->fetchAll(PDO::FETCH_ASSOC);
+    $rows = q("select id,name,date,slot,items,status,done,packed_at,note,perbag,paypick from orders where status in ('paid','unpaid') and date=? order by slot,id", [$today])->fetchAll(PDO::FETCH_ASSOC); // alleen vandaag: geen bestellingen van volgende dagen
     $res = [];
     foreach ($rows as $r) {
         if ($r['status'] === 'unpaid' && !payAtPick($r)) continue; // nog niet betaald en niet 'betalen bij afhalen': nog niet inpakken
