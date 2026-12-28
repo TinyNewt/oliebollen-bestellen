@@ -68,6 +68,11 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .kc.rd .kh{margin:0}.kc.rd .it{font-size:.85em;line-height:1.2;margin-top:.1em}
 .km{font-size:2.2vh;font-weight:700;color:#ffd77a;text-align:right;min-height:2.6vh}
 .pr .n .kx{display:block;font-size:2vh;color:#6fe0e3;line-height:1.1}
+@media (orientation:landscape){
+  .kr.c2 #krl{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:flex-start;align-content:flex-start}
+  .kr.c2 #krl .kc{width:48.5%;margin-right:1.5%}
+  .kr.c2 #krl .kl2{width:100%}
+}
 @media (orientation:portrait){
   .main{-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
   .side{-webkit-flex:0 0 auto;flex:0 0 auto;border-right:0;border-bottom:.5vh solid #150c07;padding:1.2vh 3vw}

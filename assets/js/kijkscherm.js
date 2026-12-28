@@ -78,12 +78,31 @@
     return '<div class="c"><div class="hd"><span class="no">#' + o.id + '</span><span class="nm">' + esc(o.name) + '</span></div><ul>' + li + '</ul>' + (o.note ? '<div class="nt">' + esc(o.note) + '</div>' : '') + '</div>';
   }
 
+  // Breedte van de kolommen (liggend scherm): de kraamkolom groeit mee met het aantal bestellingen aan de kraam, de online kaarten met het aantal online kaarten.
+  // Is er online niets te doen, dan krijgt de kraam de meeste ruimte. Bij veel chips komen ze in twee kolommen, zodat de letters groot genoeg blijven.
+  function layout(v, k) {
+    var nK = k ? k.o.length + k.r.length : 0, nO = v.cur ? v.cur.orders.length : 0, land = (window.innerWidth || 1000) > (window.innerHeight || 600), p, wO, wK;
+    if (!land || !nK) return { p: 0, cols: 1, key: land ? 'a' : 'p' }; // staand scherm of niets aan de kraam: de stylesheet bepaalt de breedte
+    if (!nO) p = 44;
+    else {
+      wO = Math.min(nO, 12) * 1.6; wK = Math.min(k.o.length, 12) + Math.min(k.r.length, 12) * 0.6; // een online kaart is groter dan een chip van de kraam
+      p = Math.max(24, Math.min(40, Math.round(73 * wK / (wO + wK))));
+      if (nK >= 7) p = Math.max(p, 34); // liever twee kolommen chips dan chips die buiten beeld vallen; de kaarten bladeren dan zo nodig
+    }
+    return { p: p, cols: (nK >= 4 && p >= 33) ? 2 : 1, key: p + '/' + ((nK >= 4 && p >= 33) ? 2 : 1) };
+  }
+  function applyLay(l) {
+    var e = $('kr'), st = e.style;
+    st.webkitFlex = st.flex = l.p ? '0 0 ' + l.p + '%' : '';
+    e.className = 'kr' + (l.cols > 1 ? ' c2' : '');
+  }
   function draw() {
-    var v = view(), c0 = v.clock, cd = v.cur ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr; var s = JSON.stringify(v);
+    var v = view(), c0 = v.clock, cd = v.cur ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr;
+    var lay = layout(v, kr); v.lay = lay.key; var s = JSON.stringify(v);
     if (c0) $('clock').innerHTML = c0;
     $('off').hidden = !v.off; $('off').innerHTML = esc(v.off || ''); if (v.off) offBar($('off'));
-    setCd(cd);
-    var tog = drawKr(kr || { o: [], r: [] }); // de kolom aan de kraam verandert de breedte van de kaarten: dan alles opnieuw
+    setCd(cd); applyLay(lay);
+    var tog = drawKr(kr || { o: [], r: [] }, lay.key); // de kolom aan de kraam verandert de breedte van de kaarten: dan alles opnieuw
     if (s === sig && !tog) return; sig = s; clearTimeout(pgT); pgSize = 0;
     if (v.fatal) { $('day').innerHTML = ''; $('side').innerHTML = ''; $('head').innerHTML = ''; $('more').innerHTML = ''; $('cards').className = 'cards'; $('cards').innerHTML = '<div class="ok"><div class="t w">' + esc(v.fatal) + '</div></div>'; return; }
     $('day').innerHTML = esc(v.day || '');
@@ -107,10 +126,15 @@
   }
 
   // letters zo groot mogelijk (maar leesbaar), tot alle kaarten passen; geeft het aantal kaarten dat past
+  function tooWide(c) { // past een regel (bijv. 'Krenten/rozijnenbol') niet in de breedte van de kaart?
+    var l = c.getElementsByTagName('li'), i;
+    for (i = 0; i < l.length; i++) if (l[i].scrollWidth > l[i].clientWidth + 1) return true;
+    return false;
+  }
   function fit(c) {
-    var kids = c.children, H = window.innerHeight || 600, sizes = [3.4, 3.0, 2.7, 2.4, 2.2, 2.0], i, n = 0;
+    var kids = c.children, H = window.innerHeight || 600, sizes = [3.4, 3.0, 2.7, 2.4, 2.2, 2.0, 1.8, 1.6], i, n = 0;
     for (i = 0; i < kids.length; i++) kids[i].style.visibility = 'visible';
-    for (i = 0; i < sizes.length; i++) { c.style.fontSize = Math.round(H * sizes[i]) / 100 + 'px'; if (c.scrollHeight <= c.clientHeight + 1) break; }
+    for (i = 0; i < sizes.length; i++) { c.style.fontSize = Math.round(H * sizes[i]) / 100 + 'px'; if (c.scrollHeight <= c.clientHeight + 1 && !tooWide(c)) break; }
     for (i = 0; i < kids.length; i++) if (kids[i].offsetTop + kids[i].offsetHeight <= c.clientHeight + 1) n++; else break;
     return n;
   }
@@ -125,8 +149,8 @@
   var krSig = '', krShown = false, krEver = false;
   function krItems(a) { var l = '', i; for (i = 0; i < a.length; i++) l += '<li><b>' + a[i].qty + '</b> &times; ' + esc(a[i].name) + '</li>'; return l; }
   function krBadge(p) { return '<span class="bd p' + (p ? 1 : 0) + '">' + (p ? 'Betaald' : 'Nog afrekenen') + '</span>'; }
-  function drawKr(k) { // geeft true terug als de kolom net verscheen of verdween
-    var e = $('kr'), has = k.o.length + k.r.length > 0, show = has || krEver, ch = show !== krShown, s = JSON.stringify(k), i, h;
+  function drawKr(k, lk) { // geeft true terug als de kolom net verscheen of verdween; lk: de indeling, bij een andere indeling worden de chips opnieuw passend gemaakt
+    var e = $('kr'), has = k.o.length + k.r.length > 0, show = has || krEver, ch = show !== krShown, s = JSON.stringify(k) + lk, i, h;
     if (has) krEver = true; // eenmaal getoond blijft de kolom staan (met 'niets'), zodat de kaarten niet steeds van breedte veranderen
     krShown = show; e.hidden = !show;
     if (!show) { krSig = ''; return ch; }
@@ -138,15 +162,15 @@
         for (i = 0; i < k.r.length; i++) h += '<div class="kc rd"><div class="kh"><span class="kn">K' + k.r[i].nr + '</span>' + krBadge(k.r[i].paid) + '</div><div class="it">' + krItemsTxt(k.r[i].items) + '</div></div>';
       }
       if (!has) h += '<div class="ks">Op dit moment niets</div>';
-      e.innerHTML = h + '</div><div class="km" id="krm"></div>'; fitKr();
+      e.innerHTML = h + '</div><div class="km" id="krm"></div>'; waits(); fitKr(); // eerst de wachttijden invullen, anders is de hoogte van de chips te laag ingeschat
     }
     waits(); return ch;
   }
   function krItemsTxt(a) { var l = [], i; for (i = 0; i < a.length; i++) l.push(a[i].qty + ' &times; ' + esc(a[i].name)); return l.join(', '); }
   function fitKr() {
-    var c = $('krl'), kids = c.children, H = window.innerHeight || 600, sizes = [2.6, 2.3, 2.0, 1.8], i, hid = 0;
+    var c = $('krl'), kids = c.children, H = window.innerHeight || 600, sizes = [3.2, 2.9, 2.6, 2.3, 2.0, 1.8], i, hid = 0;
     for (i = 0; i < kids.length; i++) kids[i].style.visibility = 'visible';
-    for (i = 0; i < sizes.length; i++) { c.style.fontSize = Math.round(H * sizes[i]) / 100 + 'px'; if (c.scrollHeight <= c.clientHeight + 1) break; }
+    for (i = 0; i < sizes.length; i++) { c.style.fontSize = Math.round(H * sizes[i]) / 100 + 'px'; if (c.scrollHeight <= c.clientHeight + 1 && !tooWide(c)) break; }
     for (i = 0; i < kids.length; i++) if (kids[i].offsetTop + kids[i].offsetHeight > c.clientHeight + 1) { kids[i].style.visibility = 'hidden'; if (kids[i].className.indexOf('kc') >= 0) hid++; }
     for (i = 0; i < kids.length - 1; i++) if (kids[i].className.indexOf('kl2') >= 0 && kids[i + 1].style.visibility === 'hidden') kids[i].style.visibility = 'hidden'; // geen kopje zonder kaarten eronder
     $('krm').innerHTML = hid ? '+ nog ' + hid : '';
