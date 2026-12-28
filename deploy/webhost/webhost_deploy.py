@@ -51,6 +51,7 @@ TIJDELIJK = ".deploy-tmp"
 # verwijderd (na een kopie in de zip met vorige versies), nooit iets anders.
 VEROUDERD = (
     "config.example.php",  # werd per ongeluk meegestuurd; de echte config.php blijft ongemoeid
+    "templates/site/zak-weetjes.txt",  # kort op de webhost gestaan; de zakpagina gebruikt nu een vast blok
     "templates/bon/bon-kraam.json",
     "templates/bon/bon-label.json",
     "templates/bon/bon-sticker.json",

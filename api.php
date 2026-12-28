@@ -1066,9 +1066,7 @@ if ($path === 'zak-page') { // wat een klant (of een voorbijganger) ziet na het 
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
     $nr = (int)($_GET['nr'] ?? 0); $van = (int)($_GET['van'] ?? 0);
     $zak = ($nr >= 1 && $van >= 1 && $nr <= $van && $van <= 50) ? 'Dit is zak ' . $nr . ' van ' . $van . ' van een online bestelling.' : 'Dit is een zak met een online bestelling.';
-    $wl = is_file(__DIR__ . '/templates/site/zak-weetjes.txt') ? array_values(array_filter(array_map('trim', file(__DIR__ . '/templates/site/zak-weetjes.txt', FILE_IGNORE_NEW_LINES)))) : []; // een weetje per regel, er wordt er steeds een uitgekozen
-    $weetje = $wl ? '<section class="blok"><h2>Wist u dat?</h2><p>' . h($wl[random_int(0, count($wl) - 1)]) . '</p></section>' : '';
-    echo strtr((string)file_get_contents(__DIR__ . '/zak.html'), ['<!--ICONS-->' => faviconTags(), '{{bedrijf}}' => h(COMPANY_NAME), '<!--INHOUD-->' => tpl('site/zak', ['zak' => h($zak), 'weetje' => $weetje, 'link' => h(rtrim(BASE_URL, '/') . '/')])]);
+    echo strtr((string)file_get_contents(__DIR__ . '/zak.html'), ['<!--ICONS-->' => faviconTags(), '{{bedrijf}}' => h(COMPANY_NAME), '<!--INHOUD-->' => tpl('site/zak', ['zak' => h($zak), 'link' => h(rtrim(BASE_URL, '/') . '/')])]);
     exit;
 }
 if ($path === 'kijkscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kijkscherm.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kijkscherm/data
