@@ -44,7 +44,8 @@ h3.slot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
   header{padding:8px 10px}header b{font-size:17px}
   .bar{gap:6px}.bar button{padding:9px 11px}.bar select{flex:1 1 100%;order:3}
   .card{padding:9px}
-  th,td{padding:4px 5px;font-size:13px}
+  th,td{padding:4px 3px;font-size:12px}
+  #ov th{overflow-wrap:anywhere;word-break:break-word;line-height:1.15;vertical-align:bottom;font-size:10px}#ov td:first-child{white-space:nowrap}
   .o{flex-direction:column}.o button{width:100%;padding:12px}
   .legend{font-size:13px}
 }
