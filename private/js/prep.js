@@ -46,16 +46,17 @@ function render(){if(!D)return;if($('day').value)mem('day',$('day').value);mem('
 // ---- Overzicht per tijdblok + grafieken ----
 function overview(day){
   const os=D.orders.filter(o=>o.date===day), slots=[...new Set(os.map(o=>o.slot))].sort((a,b)=>slotKey(a)-slotKey(b));
-  const rows=slots.map(s=>{const so=os.filter(o=>o.slot===s),q={};so.forEach(o=>o.items.forEach(i=>q[i.name]=(q[i.name]||0)+i.qty));return {s,n:so.length,q}});
+  const rows=slots.map(s=>{const so=os.filter(o=>o.slot===s),q={};so.forEach(o=>o.items.forEach(i=>q[i.name]=(q[i.name]||0)+i.qty));return {s,n:so.length,q,sg:so.reduce((a,o)=>a+(o.sugar||0),0)}});
+  const sgT=rows.reduce((a,r)=>a+r.sg,0); // poedersuiker (zakjes), alleen intern; kolom alleen als er suiker nodig is
   const used=prods.filter(p=>rows.some(r=>r.q[p]));
   const tot={};rows.forEach(r=>used.forEach(p=>tot[p]=(tot[p]||0)+(r.q[p]||0)));
   const col=p=>COL[prods.indexOf(p)%COL.length];
-  const head='<tr><th>Tijdblok</th><th>Best.</th>'+used.map(p=>`<th>${esc(p)}</th>`).join('')+'</tr>';
-  const body=rows.map(r=>`<tr><td>${esc(r.s)}</td><td>${r.n}</td>${used.map(p=>`<td>${r.q[p]||'-'}</td>`).join('')}</tr>`).join('');
-  const foot=`<tr class="tot"><td>Totaal</td><td>${os.length}</td>${used.map(p=>`<td>${tot[p]}</td>`).join('')}</tr>`;
+  const head='<tr><th>Tijdblok</th><th>Best.</th>'+used.map(p=>`<th>${esc(p)}</th>`).join('')+(sgT?'<th class="sgc">Poeder&shy;suiker</th>':'')+'</tr>';
+  const body=rows.map(r=>`<tr><td>${esc(r.s)}</td><td>${r.n}</td>${used.map(p=>`<td>${r.q[p]||'-'}</td>`).join('')}${sgT?`<td class="sgc">${r.sg||'-'}</td>`:''}</tr>`).join('');
+  const foot=`<tr class="tot"><td>Totaal</td><td>${os.length}</td>${used.map(p=>`<td>${tot[p]}</td>`).join('')}${sgT?`<td class="sgc">${sgT}</td>`:''}</tr>`;
   const notes=os.filter(o=>o.note||Object.keys(o.perbag||{}).length);
   return `<div class="page card"><h2>Voorbereiding ${esc(dayName(day))}</h2>
-   <div class="sub">${os.length} bestellingen &middot; afgedrukt ${new Date().toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})}</div>
+   <div class="sub">${os.length} bestellingen${sgT?` &middot; poedersuiker: <b>${sgT}</b> ${sgT===1?'zakje':'zakjes'}`:''} &middot; afgedrukt ${new Date().toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})}</div>
    <div class="tw"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
    <div class="legend">${used.map(p=>`<span><i data-style="background:${col(p)}"></i>${esc(p)}</span>`).join('')}</div>
    ${stacked(rows,used,col)}
@@ -94,13 +95,14 @@ function renderList(){
   const n=os.filter(o=>o.packed_at).length;
   $('prog').innerHTML=`<b>${n} van ${os.length} bestellingen ingepakt</b><div class="pbar"><i data-style="width:${os.length?100*n/os.length:0}%"></i></div>`;
   const vis=os.filter(o=>!(hide&&o.packed_at));let h='',last='';
-  const sumOf=list=>{const q={};list.forEach(o=>o.items.forEach(i=>q[i.name]=(q[i.name]||0)+i.qty));return prods.filter(p=>q[p]).map(p=>`<b>${q[p]}</b> ${esc(p)}`).join(' &middot; ')};
+  const sumOf=list=>{const q={};list.forEach(o=>o.items.forEach(i=>q[i.name]=(q[i.name]||0)+i.qty));const sg=list.reduce((a,o)=>a+(o.sugar||0),0);return prods.filter(p=>q[p]).map(p=>`<b>${q[p]}</b> ${esc(p)}`).concat(sg?[`<b>${sg}</b> poedersuiker`]:[]).join(' &middot; ')};
   vis.sort((a,b)=>a.date.localeCompare(b.date)||slotKey(a.slot)-slotKey(b.slot)||a.id-b.id).forEach(o=>{
     const key=o.date+o.slot;if(key!==last){
       const so=os.filter(x=>x.date===o.date&&x.slot===o.slot),sp=so.filter(x=>x.packed_at).length;
       h+=`<h3 class="slot"><span>${days.length>1?esc(dayName(o.date))+' ':''}${esc(fs(o.slot))}</span><span class="muted">${sp}/${so.length} ingepakt</span></h3><div class="sum">${sumOf(so)}</div>`;last=key}
     const pb=o.items.filter(i=>o.perbag&&o.perbag[i.id]).map(i=>`${esc(i.name)}: ${o.perbag[i.id]} per zakje`).join(', ');
     h+=`<div class="o ${o.packed_at?'p':''}"><div><b>#${o.id} ${esc(o.name)}</b>${o.status==='unpaid'?' <span class="muted">(nog te betalen bij het afhalen)</span>':''}<br>${o.items.map(i=>i.qty+' × '+esc(i.name)).join(', ')}
+     ${o.sugar?`<div class="sgl">Poedersuiker: <b>${o.sugar}</b> ${o.sugar===1?'zakje':'zakjes'}</div>`:''}
      ${pb?`<div class="muted">${pb}</div>`:''}${o.note?`<div class="note">${esc(o.note)}</div>`:''}${o.packed_at?`<div class="muted">Ingepakt om ${hm(o.packed_at)}</div>`:''}</div>
      <button class="${o.packed_at?'sec':''}" data-style="white-space:nowrap" data-onclick="toggle(${o.id})">${o.packed_at?'Ongedaan':'Ingepakt'}</button></div>`;
   });

@@ -81,6 +81,15 @@ function used($d, $t) {
 }
 // Maximaal aantal stuks per tijdblok per productgroep (producten met dezelfde 'group' tellen samen; anders het product zelf)
 function groupMap($s) { $m = []; foreach ($s['products'] as $p) $m[$p['id']] = $p['group'] ?: $p['id']; return $m; }
+// Poedersuiker (alleen intern, op /prep): per bestelling 1 zakje per begonnen N stuks van de ingestelde productgroep (standaard 6 stuks van de groep 'bollen').
+// Instellingen: sugarPer (0 = uit) en sugarGroup. Staat niet op de bon, de labels of de klantpagina's.
+function sugarFor($items, $s) {
+    $per = (int)($s['sugarPer'] ?? 6); $grp = mb_strtolower(trim((string)($s['sugarGroup'] ?? 'bollen')));
+    if ($per < 1 || $grp === '') return 0;
+    $gm = groupMap($s); $n = 0;
+    foreach ($items as $i) if (mb_strtolower((string)($gm[(string)($i['id'] ?? '')] ?? '')) === $grp) $n += (int)($i['qty'] ?? 0);
+    return $n > 0 ? (int)ceil($n / $per) : 0;
+}
 function groupLimits($s) {
     $l = [];
     foreach ($s['products'] as $p) { $g = $p['group'] ?: $p['id']; $mx = (int)($p['slotmax'] ?? 0); if ($mx > 0 && !isset($l[$g])) $l[$g] = $mx; }
@@ -1251,6 +1260,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
+    unset($s['sugarPer'], $s['sugarGroup']); // poedersuiker is alleen intern
     out($s + ['footer' => footerInfo(), 'brand' => brandInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['doorsturen' => STOP_URL === '' ? '' : tpl('site/seizoen-doorsturen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>'])]) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
@@ -1576,7 +1586,7 @@ if (strpos($path, 'prep/') === 0 && $m === 'POST') { // voorbereiden: overzicht 
         foreach ($rows as &$r) {
             $r['id'] = (int)$r['id']; $r['done'] = (int)$r['done']; $r['paypick'] = (int)payAtPick($r); $r['packed_at'] = (int)($r['packed_at'] ?? 0);
             $r['items'] = array_map(function ($l) { return ['id' => $l['id'] ?? null, 'name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode($r['items'], true) ?: []);
-            $r['note'] = (string)($r['note'] ?? ''); $r['perbag'] = json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass;
+            $r['note'] = (string)($r['note'] ?? ''); $r['perbag'] = json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass; $r['sugar'] = sugarFor($r['items'], $s);
         }
         out(['orders' => $rows, 'slots' => array_values($s['slots']), 'products' => array_map(function ($p) { return ['id' => $p['id'], 'name' => $p['name']]; }, $s['products'])]);
     }

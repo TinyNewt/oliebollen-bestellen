@@ -61,3 +61,6 @@ h3.slot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 
 .foot{text-align:center;margin:28px 0 12px}
 button.out{background:none;border:0;color:#777;text-decoration:underline;font-weight:400;font-size:14px;padding:8px 12px}
+.sgc{border-left:2px solid #e3cf87}
+tbody td.sgc{background:#fff8dc}
+.sgl{margin-top:2px}

@@ -80,6 +80,7 @@ Voor wie de bestellingen klaarzet. Inlog met het wachtwoord van pickup of beheer
 
 - Overzicht per tijdblok (ook op A4 af te drukken), met aantallen per product en een voortgangsbalk: *x van y bestellingen ingepakt*.
 - Bestellingen die betaald zijn, of die bij het afhalen betaald worden (zonder deadline), staan op de inpaklijst.
+- **Poedersuiker (alleen intern):** per bestelling 1 zakje per begonnen 6 stuks van de productgroep `bollen` (oliebollen en krentenbollen samen; 12 stuks = 2 zakjes, 7 stuks = 2 zakjes). Het aantal staat als kolom in het overzicht (per tijdblok en totaal), op de inpaklijst per bestelling en in de som per tijdblok. Het staat niet op de bon, de labels of in de pagina's voor de klant. Aantal per zakje en groepsnaam stelt u in bij *Instellingen, Producten en prijzen*; 0 zet het uit.
 - **Scannen:** scan de label-QR van een zak. De hele bestelling staat dan als *ingepakt* met het tijdstip. Scan dus pas een label als de bestelling klaarstaat, en scan niet elke zak apart. Een tweede scan meldt *was al ingepakt*.
 - De bon van de klant wordt hier niet geaccepteerd (alleen zaklabels), zodat een bon niet per ongeluk als ingepakt telt.
 
