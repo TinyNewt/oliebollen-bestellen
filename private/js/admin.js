@@ -655,7 +655,7 @@ async function loadLinks(){
   const gebruikt=r.filter(l=>l.order),open=r.filter(l=>!l.order&&!l.closed),verlopen=r.filter(l=>!l.order&&l.closed);
   const act=open.concat(verlopen);const wasOpen=!!(document.getElementById('lkused')&&document.getElementById('lkused').open);
   $('lksum').textContent=r.length?'('+[open.length?open.length+' open':'',verlopen.length?verlopen.length+' verlopen':'',gebruikt.length?gebruikt.length+' gebruikt':''].filter(Boolean).join(', ')+')':'(nog geen)';
-  $('lklist').innerHTML=r.length?act.slice(0,LKS.o).map(lkCard).join('')+lkMoreBtn('o',act.length-LKS.o)+(gebruikt.length?`<details id="lkused" data-style="margin-top:8px"${wasOpen?' open':''}><summary data-style="cursor:pointer;color:#555">Gebruikte links (${gebruikt.length})</summary>${gebruikt.slice(0,LKS.g).map(lkCard).join('')}${lkMoreBtn('g',gebruikt.length-LKS.g)}</details>`:''):'<small>Nog geen links gemaakt.</small>';
+  $('lklist').innerHTML=r.length?act.slice(0,LKS.o).map(lkCard).join('')+lkMoreBtn('o',act.length-LKS.o)+(gebruikt.length?`<details id="lkused" data-style="margin-top:8px;border:1px solid #ddd;border-radius:8px;padding:6px 10px"${wasOpen?' open':''}><summary data-style="cursor:pointer;color:#555">Gebruikte links (${gebruikt.length})</summary>${gebruikt.slice(0,LKS.g).map(lkCard).join('')}${lkMoreBtn('g',gebruikt.length-LKS.g)}</details>`:''):'<small>Nog geen links gemaakt.</small>';
 }
 let LKEDIT=''; // token van de link die nu bewerkt wordt (leeg: een nieuwe link maken)
 function lkEditOff(){LKEDIT='';$('lked').hidden=true;$('lkem').hidden=false;$('lkgo').textContent='Link maken';$('lksm').textContent='Eenmalige bestel-link maken (en eventueel mailen)'}

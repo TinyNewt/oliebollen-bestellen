@@ -132,3 +132,4 @@ h2.sec{margin:30px 0 8px;padding-bottom:4px;border-bottom:2px solid #e6e6e6;font
 .qn{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
 .qn button{padding:6px 12px}
 #dtff>fieldset{border:0;padding:0;margin:8px 0 0;background:none}
+.sg>summary>h2{font-size:16px;margin:0} /* Bestellingen en Facturen: kop even groot als de andere menus */

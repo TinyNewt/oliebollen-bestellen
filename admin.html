@@ -15,9 +15,9 @@
 <p id="scanerr" class="vol"></p>
 <div id="scan"></div></fieldset>
 
-<details class="np" id="dtpay" data-style="border:2px solid #c0392b;border-radius:8px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b data-style="font-size:17px">Nog te betalen</b> <span id="paysum"></span></summary><div id="paylist" data-style="margin-top:8px"></div></details>
+<details class="np" id="dtpay" data-style="border:2px solid #c0392b;border-radius:8px;padding:8px 12px;margin:8px 0"><summary data-style="cursor:pointer"><b data-style="font-size:17px">Nog te betalen</b> <span id="paysum"></span></summary><div id="paylist" data-style="margin-top:8px"></div></details>
 <h2 class="sec np" id="sec2">Bestellingen en bezetting</h2>
-<details id="dtord" open><summary data-style="cursor:pointer"><h2 data-style="display:inline">Bestellingen</h2></summary>
+<details class="sg" id="dtord" open><summary data-style="cursor:pointer"><h2 data-style="display:inline">Bestellingen</h2></summary>
 <p class="flt" data-style="margin:8px 0"><select id="fd" data-onchange="pg1();render()"></select>
  <select id="so" data-onchange="pg1();render()" title="Sorteren" aria-label="Sorteren"><option value="when">Sorteren: afhaaltijd</option><option value="new">Nieuwste bestelling eerst</option><option value="old">Oudste bestelling eerst</option><option value="name">Naam A-Z</option><option value="amt">Bedrag hoog-laag</option><option value="owe">Nog te betalen eerst</option></select>
  <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="hd" checked data-onchange="pg1();buildFilter();render()"> verberg afgehandeld <small>(afgehaald of geannuleerd)</small></label>
@@ -67,7 +67,7 @@
 </details>
 
 <div class="np" data-style="margin:12px 0 0"><button class="pri" data-onclick="lkWiz()">Link maken, stap voor stap</button> <small>De wizard stelt u de vragen een voor een. Of vul het formulier hieronder zelf in.</small></div>
-<details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b id="lksm">Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
+<details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:8px;padding:8px 12px;margin:8px 0"><summary data-style="cursor:pointer"><b id="lksm">Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
 <div id="lked" hidden data-style="background:#fff3c4;border:2px solid #d8a53a;border-radius:8px;padding:8px 10px;margin:8px 0"><b>U bewerkt een bestaande link</b> <span id="lkedn" data-style="overflow-wrap:anywhere"></span><br><small>De link zelf blijft hetzelfde. Is hij al gemaild, dan krijgt de klant de wijziging niet vanzelf: stuur hem dan opnieuw met "Mail" bij de link.</small><br><button data-onclick="lkStop()" data-style="margin-top:6px">Stop met bewerken</button></div>
 <small>Een klant kan met deze link één keer bestellen (standaard ook als de bestelperiode gesloten is). U bepaalt zelf of de afhaaltijd vastligt of dat de klant kiest, en of de limieten (volle tijdblokken, productlimieten) gelden. Betalen kan online of contant (met de betaaldeadline).</small>
 <div data-style="margin-top:8px"><b>Afhaaltijd</b><br>
@@ -105,9 +105,9 @@
 </details>
 <p id="lkmsg" class="vol"></p>
 <div id="lkout"></div>
-<details class="np adm" id="lkov" data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Gemaakte links</b> <small id="lksum" data-style="color:#777"></small></summary><div id="lklist"></div></details>
+<details class="np adm sg" id="lkov"><summary data-style="cursor:pointer"><b>Gemaakte links</b> <small id="lksum" data-style="color:#777"></small></summary><div id="lklist"></div></details>
 <h2 class="sec np" id="sec4">Administratie</h2>
-<details class="np" id="invbox" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer" data-onclick="invLoad()"><h2 data-style="display:inline">Facturen</h2> <small>(alle facturen en creditfacturen per klant)</small></summary>
+<details class="np sg" id="invbox"><summary data-style="cursor:pointer" data-onclick="invLoad()"><h2 data-style="display:inline">Facturen</h2> <small>(alle facturen en creditfacturen per klant)</small></summary>
 <p><input id="invq" type="search" placeholder="Zoek op bedrijf, naam of factuurnummer" data-style="width:100%;max-width:420px;padding:9px;font-size:16px" data-oninput="invRender()"></p>
 <div id="invlist"></div></details>
 <h2 class="sec np adm" id="sec5">Instellingen en hulp</h2>
@@ -253,7 +253,7 @@
  <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:13.3em"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
 </details>
 </fieldset>
-<details class="np adm" data-style="margin-top:16px"><summary data-style="cursor:pointer;color:#555">Alle pagina's en links</summary>
+<details class="np adm sg"><summary data-style="color:#555">Alle pagina's en links</summary>
 <table data-style="width:100%;border-collapse:collapse" id="pagelist"><tbody>
 <tr><td><a href="./" target="_blank"><b>Bestelformulier</b></a></td><td class="pl" data-p="">klanten bestellen hier</td><td class="pu"></td></tr>
 <tr><td><a href="opmerking" target="_blank"><b>/opmerking</b></a></td><td>bestelformulier met opmerking en aantal per zakje meteen uitgeklapt, altijd open ongeacht de instelling (ook /opmerkingen)</td><td class="pu" data-p="opmerking"></td></tr>
