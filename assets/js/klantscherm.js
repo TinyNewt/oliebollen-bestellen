@@ -6,7 +6,7 @@
   var PREVIEW = (location.search.match(/[?&]preview=([\w-]+)/) || [])[1] || ''; // voorbeeld vanuit het beheer: een slide tonen, niets verversen
   var DEMO = (location.search.match(/[?&]demo=(\w+)/) || [])[1] || '', KC = (location.search.match(/[?&]kc=([^&]*)/) || [])[1] || ''; // live voorbeeld vanuit het beheer: nepnummers en de instellingen uit het formulier
   var TV = ''; // versie van de meldingen die dit scherm al heeft
-  var START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
+  var SKIP = 0, START = new Date().getTime(), D = null, got = 0, lastOk = 0, errMsg = '', sig = '', prev = null, newUntil = {}, trHtml = null, vbKey = '', vbList = [], vbShown = false, vbIdx = 0, vbT = 0, vbT2 = 0, vbCur = 0, vbEl = ['vb', 'vb2'], firstDraw = true, lastLists = null, holdUntil = 0;
   var TICK = ['Heerlijk warm uit de pan', 'Vers gebakken met poedersuiker', 'Staat uw nummer in het groen? Kom ze halen!', 'Oliebollen, appelbeignets en nog veel meer', 'Een goed uiteinde en een gelukkig nieuwjaar', 'Even geduld, goed ding wil tijd hebben'], ti = 0;
   var tickKey = '', RT = 'Klaar! Kom ze halen', RS = 'staat uw nummer erbij? Kom naar het afhaalloket';
   function offBar(el) { // de melding ligt precies over de bovenbalk heen en schuift dus niets op
@@ -122,7 +122,7 @@
   function vbCheck() {
     var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs, bt;
     if (per > 0 && vbN() > 0) {
-      secs = Math.floor((now - START) / 1000); bt = vbBeurt(I.beurt);
+      secs = Math.floor((now + SKIP - START) / 1000); bt = vbBeurt(I.beurt);
       if (I.leeg && D && !D.open.length && !D.ready.length) {
         // niets in de wachtrij: alleen de meldingen, steeds de volgende
         du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), bt);
@@ -134,6 +134,17 @@
     }
     if (on && !vbShown) vbShow(idx); else if (on && idx !== vbIdx) vbSwap(idx); else if (!on && vbShown) vbHide(false);
   }
+  // Alleen in het live voorbeeld (beheer): knop 'Volgende'. Zet de klok van het scherm door naar het begin van de volgende stap: van de nummers naar de melding, van de melding naar de volgende beurt.
+  function vbSkip() {
+    var I = inst(), per = I.elke, s, du, r, nxt;
+    if (!(per > 0 && vbN() > 0)) return;
+    s = (new Date().getTime() + SKIP - START) / 1000;
+    if (I.leeg && D && !D.open.length && !D.ready.length) { du = Math.max(3, I.leegduur); nxt = (Math.floor(s / du) + 1) * du; }
+    else { du = Math.max(1, Math.min(I.duur, per - 1)); r = Math.floor(s / per) * per; nxt = (s - r < per - du) ? r + per - du : r + per; }
+    SKIP += Math.ceil((nxt - s) * 1000) + 30;
+    vbCheck();
+  }
+  if (DEMO) window.vbSkip = vbSkip;
   function state(name) { var n = $('tr').querySelector('[data-staat="' + name + '"]'); return n; }
   // Animatie: een nummer dat klaar is vliegt van 'Wordt gebakken' naar 'Klaar'; een nummer dat is afgehaald ploft als vuurwerk uiteen.
   var SPARK = ['#ffd24d', '#ff6b9a', '#5fd3ff', '#a6ff8a', '#ff9f43', '#c58bff'], popN = 0, NS = 'http://www.w3.org/1999/xlink';

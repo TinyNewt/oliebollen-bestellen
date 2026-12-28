@@ -939,18 +939,22 @@ const ksBase=()=>location.href.replace(/admin\/?(\?.*)?$/,'');
 function ksShow(){ // een slide
   const n=$('kss').value;if(!n)return;
   ksSize();$('ksi').textContent='';
-  KSURL=new URL('klantscherm?preview='+encodeURIComponent(n),ksBase()).href;ksApply();
+  $('ksnx').hidden=true;KSURL=new URL('klantscherm?preview='+encodeURIComponent(n),ksBase()).href;ksApply();
 }
 function ksLive(){ // het scherm zoals het live loopt: dezelfde timing en volgorde van slides, met de instellingen uit het formulier en nepnummers
   const r=ksBody();if(r.err){$('kcm').textContent=r.err;return}$('kcm').textContent='';
   const q=$('ksq').value;
   ksSize();$('ksi').textContent='Loopt nu zoals op het echte scherm ('+$('ksq').selectedOptions[0].textContent.toLowerCase()+'). Het begint bij de eerste beurt.';
   KSURL=new URL('klantscherm?demo='+q+'&kc='+encodeURIComponent(JSON.stringify(r.b))+'&t='+Date.now(),ksBase()).href;
-  ksApply();$('ksw').scrollIntoView({behavior:'smooth',block:'nearest'});
+  $('ksnx').hidden=false;ksApply();$('ksw').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function ksSkip(){ // live voorbeeld: naar de volgende stap (nummers of melding)
+  let w=null;try{w=$('ksf').contentWindow}catch(e){}
+  if(w&&w.vbSkip)w.vbSkip();else $('ksi').textContent='Het voorbeeld loopt nog niet. Klik eerst op Start live voorbeeld.';
 }
 if('IntersectionObserver' in window)new IntersectionObserver(es=>{KSVIS=es[es.length-1].isIntersecting;ksApply()},{threshold:.1}).observe($('ksw'));else KSVIS=true;
 function ksNext(d){const s=$('kss');if(!s.options.length)return;s.selectedIndex=(s.selectedIndex+d+s.options.length)%s.options.length;ksShow()}
-$('ksl').addEventListener('toggle',()=>{if($('ksl').open){ksSettings();ksLoad()}else{$('ksf').dataset.u='';$('ksf').src='about:blank'}}); // dichtklappen: het voorbeeld stopt (ook het verversen)
+$('ksl').addEventListener('toggle',()=>{if($('ksl').open){ksSettings();ksLoad()}else{$('ksf').dataset.u='';$('ksf').src='about:blank';$('ksnx').hidden=true}}); // dichtklappen: het voorbeeld stopt (ook het verversen)
 const dupAsk=async lines=>await UI.confirm('Naar dit e-mailadres is al een bestelling met bon gestuurd:\n\n'+lines.join('\n')+'\n\nOm die bestelling te betalen is geen nieuwe bestel-link nodig: de bon bevat al de betaalmogelijkheid. Heeft de klant de mail niet gekregen, kies dan bij die bestelling "Mail" om de bon opnieuw te sturen. Een nieuwe bestel-link is voor een tweede bestelling.',{ok:'Toch link mailen',title:'Er is al een bestelling'});
 async function mailLinkTo(t){
   const em=await UI.prompt('E-mailadres van de klant:',{value:(LK[t]&&LK[t].email)||'',type:'email',ok:'Link mailen',title:'Link mailen'});if(!em)return;
@@ -1063,7 +1067,7 @@ const CAL=(()=>{
   scan(document.body);
   return {scan,upd};
 })();
-UI.reg({ksLive,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;
