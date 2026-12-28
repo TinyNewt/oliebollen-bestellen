@@ -240,3 +240,19 @@ svg{display:block}
 .th1,.th2{-webkit-transform-origin:210px 140px;transform-origin:210px 140px;-webkit-animation:wspin 60s linear infinite;animation:wspin 60s linear infinite}
 .th2{-webkit-animation-duration:5s;animation-duration:5s}
 @media (orientation:portrait){.tl .vb1{font-size:4.8vh}.tl.kf.vb{padding-top:6vh}.tl .kfa{height:30vh;margin-bottom:2vh}.tl .vb2{font-size:3.8vh}.tl .vb3{font-size:2.8vh}}
+/* prijslijst: drie kermiskaarten met prijsregels */
+.w10{background:#2a0d10;background:-webkit-radial-gradient(50% 50%,circle,rgba(255,200,90,.34),rgba(255,200,90,0) 60%),-webkit-linear-gradient(top,#6b1620,#2a0d10);background:radial-gradient(circle at 50% 50%,rgba(255,200,90,.34),rgba(255,200,90,0) 60%),linear-gradient(to bottom,#6b1620,#2a0d10)}
+.w10 .vb1{font-size:7.4vh;margin-bottom:2.4vh}
+.w10 .wcc{width:29vw;margin:0 .8vw}
+.wpl svg{height:16vh}
+.wpt{font-size:3.4vh;font-weight:800;line-height:1.15;margin:.6vh 0 1.2vh;padding-bottom:1vh;border-bottom:.5vh dotted #c2264f}
+.wpb{font-size:3.4vh;font-weight:700;line-height:1.2;margin-bottom:.4vh}.wpn{font-size:6.2vh;font-weight:800;color:#c2264f;white-space:nowrap}
+.w10 .wcp{font-size:2.6vh;margin-top:1.4vh}
+.wpr{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;-webkit-box-align:baseline;-webkit-align-items:baseline;align-items:baseline;font-size:3.2vh;line-height:1.2;padding:1vh 0;border-bottom:.3vh dashed #e3c9a0;text-align:left}
+.wpr:last-child{border-bottom:0}.wpr span{font-weight:600;margin-right:1.2vh}.wpr b{font-size:3.5vh;font-weight:800;color:#c2264f;white-space:nowrap}
+.wpm{display:block;text-align:center;font-size:3.6vh}
+@media (orientation:portrait){
+  .w10.wc{padding-top:2.4vh}.w10 .vb1{font-size:3.6vh;margin-bottom:.8vh}.w10 .wcc{width:90vw;margin:0 auto .9vh;padding:.6vh 4vw .8vh}.wpl svg{height:5.6vh}
+  .wpt{font-size:2.5vh;margin:.2vh 0 .6vh;padding-bottom:.6vh}.wpb{font-size:2.3vh;display:inline-block;margin:0 1.6vw}.wpn{font-size:3.6vh}.w10 .wcp{font-size:2vh;margin-top:.4vh}
+  .wpr{font-size:2.3vh;padding:.3vh 0}.wpr b{font-size:2.5vh}.wpm{font-size:2vh;margin-top:.6vh;padding:0 4vw}
+}

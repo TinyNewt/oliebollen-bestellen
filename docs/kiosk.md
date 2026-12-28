@@ -95,6 +95,7 @@ De teksten staan in losse bestanten in `templates/klantscherm/`. U past ze aan m
 | `klantscherm-melding-12-weetjes-donut.html` | Weetjes. De oliekoek als opa van de donut. |
 | `klantscherm-melding-13-weetjes-cijfers.html` | Weetjes. Drie kaarten met grote getallen. |
 | `klantscherm-melding-14-bedankt-carnaval.html` | Bedankt voor de klandizie en in het nieuwe jaar nog tot carnaval, met een rood-gouden zegel, een oliebol met narrenkap, slingers, vlaggetjes en confetti. `{{bedrijf}}` wordt de bedrijfsnaam en `{{jaar}}` het nieuwe jaar. Is carnaval voorbij? Verwijder het bestand. |
+| `klantscherm-melding-15-prijslijst.html` | Prijslijst in drie kaarten: oliebollen en krentenbollen (7 voor € 10, 12 voor € 15, los € 1,50), beignets en gebak, suikerwafels. De bedragen staan in het bestand zelf; veranderen de prijzen, pas ze daar aan. Niet nodig? Verwijder het bestand. |
 | `klantscherm-onderaan-telaat.html` | De teksten onderaan zolang een K-bestelling te lang openstaat (`KLANT_TELAAT_KRAAM_MIN`), in plaats van `klantscherm-onderaan.html`. Zelfde opzet: een tekst per regel, `{{wacht}}` = verwachte wachttijd in minuten. Ontbreekt het bestand, dan blijven de gewone teksten staan. |
 | `klantscherm-telaat-online.html` | Excuses voor online bestellingen die te laat zijn, met koffie en chocolademelk buiten. Komt alleen bij vertraging (zie hierboven), niet in de gewone rij. |
 | `klantscherm-telaat-kraam.html` | Verwachte wachttijd aan de kraam (`{{wacht}}` = minuten), met excuses. Komt alleen bij vertraging. Zegt ook dat online bestellingen voorgaan. |
