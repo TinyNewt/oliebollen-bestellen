@@ -9,6 +9,11 @@ input,select,textarea,button{font:inherit}
 input,select,textarea{padding:8px;border:1px solid #bbb;border-radius:6px;max-width:100%}
 button{padding:8px 14px;cursor:pointer;border:1px solid #aaa;border-radius:6px;background:#f4f4f4}
 button.pri{background:#a8161b;color:#fff;border-color:#a8161b}
+#fz .big{width:100%;padding:16px;font-size:19px;font-weight:700;margin-top:10px;background:#fff;color:#a8161b;border:2px solid #a8161b;border-radius:10px} /* camera-knoppen: zelfde look als /prep en /pickup */
+#fz #scanbox .big{margin:10px 0 8px}
+#fz .cam{position:relative;background:#000;border-radius:12px;overflow:hidden}
+#fz .cam video{width:100%;max-height:44vh;object-fit:cover;display:block}
+#fz .cam .hint{position:absolute;left:0;right:0;bottom:0;margin:0;background:rgba(0,0,0,.55);color:#fff;padding:6px 10px;font-size:15px;text-align:center}
 .vol{color:#a8161b;font-weight:700}.c{background:#eef}.sc{overflow-x:auto}
 tr.dim td{opacity:.5}tr.done .nm{text-decoration:line-through}tr.hl{outline:3px solid #a8161b}
 .act button{margin:2px 2px 2px 0}
@@ -133,3 +138,4 @@ h2.sec{margin:30px 0 8px;padding-bottom:4px;border-bottom:2px solid #e6e6e6;font
 .qn button{padding:6px 12px}
 #dtff>fieldset{border:0;padding:0;margin:8px 0 0;background:none}
 .sg>summary>h2{font-size:16px;margin:0} /* Bestellingen en Facturen: kop even groot als de andere menus */
+#mylinksl p{margin:8px 0;line-height:1.35}#mylinksl a{color:#a8161b}

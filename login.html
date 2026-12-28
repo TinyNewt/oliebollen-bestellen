@@ -1,13 +1,13 @@
 <!doctype html><html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Inloggen</title>
 <!--ICONS-->
-<link rel="stylesheet" href="assets/css/login.css">
+<link rel="stylesheet" href="assets/css/login.css?v=2">
 </head><body>
 <main>
- <h1>Inloggen</h1>
+ <h1 id="ttl">Inloggen</h1>
  <p id="who" class="note" hidden></p>
  <div id="pg" hidden><p class="note">Hier mag dit account wel naartoe:</p><ul id="pl"></ul></div>
- <form id="f" autocomplete="on">
+ <form id="f" autocomplete="on" hidden>
   <label for="u">Gebruikersnaam</label>
   <input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
   <label for="p">Wachtwoord</label>
@@ -15,8 +15,8 @@
   <p id="err" class="err" role="alert"></p>
   <button id="go" type="submit">Inloggen</button>
  </form>
- <p class="note">Met het algemene wachtwoord kunt u de gebruikersnaam leeg laten.</p>
+ <p class="note" id="nt" hidden>Met het algemene wachtwoord kunt u de gebruikersnaam leeg laten.</p>
  <p><button id="out" type="button" class="link" hidden>Uitloggen</button></p>
 </main>
-<script src="assets/js/login.js"></script>
+<script src="assets/js/login.js?v=2"></script>
 </body></html>

@@ -8,11 +8,13 @@
 <h1>Beheer bestellingen</h1>
 <p class="np" id="ubar" hidden data-style="margin:-6px 0 10px;color:#555"><span id="uwho"></span> &middot; <button type="button" data-onclick="logout()" data-style="padding:3px 10px">Uitloggen</button></p>
 <p class="np qn" id="qnav"><button type="button" data-onclick="jumpTo('fz')">Zoeken</button><button type="button" data-onclick="jumpTo('dtord')">Bestellingen</button><button type="button" class="wr" data-onclick="jumpTo('dtff')">Toevoegen</button><button type="button" data-onclick="jumpTo('invbox')">Facturen</button><button type="button" class="adm" data-onclick="jumpTo('sec5')">Instellingen</button></p>
+<details class="np sg" id="mylinks" hidden><summary><b>Pagina's en links</b> <small class="sgd">waar u met dit account naartoe mag</small></summary><div id="mylinksl"></div></details>
 <h2 class="sec np" id="sec1">Direct nodig</h2>
 <fieldset class="np" id="fz" data-style="border:2px solid #a8161b"><legend><b>Zoek bestelling</b></legend>
-<div data-style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" type="search" placeholder="Naam, telefoonnummer, bestelnummer of scan de QR-code" data-style="flex:1;min-width:220px;font-size:17px" data-oninput="lookup()" autocomplete="off"><button class="pri" id="scanbtn" data-onclick="startScan()">📷 Scan QR-code</button><button data-onclick="clrCode()">Wissen</button></div>
-<div id="scanbox" hidden data-style="margin-top:10px"><button class="pri" data-onclick="stopScan()" data-style="margin-bottom:8px">⏹ Stop camera</button><br><video id="qv" playsinline muted data-style="width:100%;max-width:420px;border-radius:8px;background:#000"></video></div>
+<div data-style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" type="search" placeholder="Naam, telefoonnummer, bestelnummer of scan de QR-code" data-style="flex:1;min-width:220px;font-size:17px" data-oninput="lookup()" autocomplete="off"><button data-onclick="clrCode()">Wissen</button></div>
 <p id="scanerr" class="vol"></p>
+<div id="scanbox" hidden><button class="big" data-onclick="stopScan()">⏹ Stop camera</button><div class="cam"><video id="qv" playsinline muted></video><div class="hint" id="scanhint">Scan de QR-code van een bon of zak</div></div></div>
+<button class="big" id="scanbtn" data-onclick="startScan()">📷 Camera starten (scan bon of label)</button>
 <div id="scan"></div></fieldset>
 
 <details class="np" id="dtpay" data-style="border:2px solid #c0392b;border-radius:8px;padding:8px 12px;margin:8px 0"><summary data-style="cursor:pointer"><b data-style="font-size:17px">Nog te betalen</b> <span id="paysum"></span></summary><div id="paylist" data-style="margin-top:8px"></div></details>

@@ -228,7 +228,7 @@ function render(){
 }
 // Inklapbare blokken: stand wordt onthouden
 ['dtpay','dtord','dtocc'].forEach(id=>{const e=document.getElementById(id);if(!e)return;try{const v=localStorage.getItem('adm.'+id);if(v==='0')e.open=false;else if(v==='1')e.open=true}catch(x){}e.addEventListener('toggle',()=>{try{localStorage.setItem('adm.'+id,e.open?'1':'0')}catch(x){}})});
-let useHL=true,qs=null;
+let useHL=true,qs=null,lastScan={c:'',t:0},scanBusy=false;
 // Sorteren op datum en daarna op tijd (eerste tijd in het tijdblok, ook voor eigen tijden als 9:30 of 17.30)
 const tk=t=>{const m=String(t).match(/(\d{1,2})[:.](\d{2})/);return m?+m[1]*60+ +m[2]:9999};
 const byWhen=(a,b)=>a.date.localeCompare(b.date)||tk(a.slot)-tk(b.slot)||String(a.slot).localeCompare(String(b.slot))||a.id-b.id;
@@ -241,17 +241,36 @@ async function startScan(){
   $('scanerr').textContent='';
   try{
     const QrScanner=(await import(new URL('assets/js/qr-scanner.min.js',document.baseURI).href)).default;
-    if(!qs)qs=new QrScanner($('qv'),r=>{
-      $('code').value=String(r.data||r);useHL=false;lookup();stopScan();
-      if(navigator.vibrate)navigator.vibrate(120);
-    },{preferredCamera:'environment',highlightScanRegion:true,returnDetailedScanResult:true});
+    if(!qs)qs=new QrScanner($('qv'),r=>onScan(String(r.data||r)),{preferredCamera:'environment',highlightScanRegion:true,returnDetailedScanResult:true,maxScansPerSecond:8});
     $('scanbox').hidden=false;$('scanbtn').hidden=true;await qs.start();
+    try{if(navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}
   }catch(e){
     $('scanbox').hidden=true;$('scanbtn').hidden=false;
     $('scanerr').textContent='Camera niet beschikbaar: '+((e&&e.message)||e)+'. Open de pagina via https en geef toestemming voor de camera.';
   }
 }
 function stopScan(){if(qs)qs.stop();$('scanbox').hidden=true;$('scanbtn').hidden=false}
+// Zoals in /prep en /pickup: de camera blijft aan en scant door tot u hem stopt (hij start wel pas als u op de knop tikt), met geluid en trilling
+function beep(kind){
+  if(navigator.vibrate)navigator.vibrate(kind==='bad'?[200,100,200,100,200]:120);
+  try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();
+    o.connect(g);g.connect(a.destination);o.frequency.value=kind==='bad'?220:880;g.gain.value=.15;o.start();o.stop(a.currentTime+(kind==='bad'?.5:.12));}catch(e){}
+}
+async function onScan(text){
+  if(UI.dlgOpen())return; // tijdens een vraag niet doorscannen
+  const now=Date.now();
+  if(text===lastScan.c&&now-lastScan.t<3000){lastScan.t=now;return}
+  lastScan={c:text,t:now};
+  if(scanBusy)return;scanBusy=true;
+  try{
+    $('code').value=text;useHL=false;
+    const r=(await lookup())||[];
+    if(r.length){beep();$('scanhint').textContent=r.length===1?'Gevonden: #'+r[0].id+' '+r[0].name:r.length+' bestellingen gevonden'}
+    else{beep('bad');$('scanhint').textContent='Geen bestelling gevonden'}
+  }catch(e){beep('bad');$('scanhint').textContent='Er ging iets mis'}
+  finally{scanBusy=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&qs&&!$('scanbox').hidden){qs.start().catch(()=>{});try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}}});
 const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const ndig=t=>{let d=String(t||'').replace(/\D/g,'');if(d.startsWith('0031'))d='0'+d.slice(4);else if(d.startsWith('31')&&d.length>9)d='0'+d.slice(2);return d};
 // Knoppen per bestelling: gelijk in de lijst en in de zoekresultaten
@@ -312,6 +331,7 @@ async function lookup(){
   }
   res.sort(byWhen);
   el.innerHTML=!res.length?'<p class="vol">Geen bestelling gevonden</p>':res.slice(0,8).map(orderCard).join('')+(res.length>8?`<p>… en ${res.length-8} meer, maak de zoekopdracht specifieker.</p>`:'');
+  return res;
 }
 // CSV voor labels/pakbon: één regel per bestelling, de producten in één veld gescheiden door een nieuwe regel
 // Inpakken: producten gaan per zakgroep in zakken met een maximum; een aantal zakken gaat in één overzak.
@@ -986,7 +1006,7 @@ async function delLink(t){
 // Hulpfuncties voor knoppen (voorheen inline)
 const clrCustom=()=>{$('mcd').value='';$('mct').value='';whenSum()}, clrT=()=>{$('mct').value='';whenSum()}, clrD=()=>{$('mcd').value='';whenSum()};
 const toggleMbz=el=>{$('mbzf').hidden=!el.checked}, seasChk=()=>{$('seasgo').disabled=$('seasin').value.trim()!=='NIEUW SEIZOEN'};
-const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;stopScan();lookup()};
+const rmRow=el=>el.closest('tr').remove(), clrCode=()=>{$('code').value='';useHL=false;lastScan={c:'',t:0};lookup()};
 /* ---------- kalender en tijdkiezer bij datum- en tijdvelden: elk veld met data-cal of data-time krijgt een knop ----------
    data-cal="" (of "date"): een dag, "datetime": dag + tijd (de tijd blijft staan), "multi": meerdere dagen, een per regel; data-time: een tijd (uur en minuut) */
 const CAL=(()=>{
@@ -1081,7 +1101,13 @@ let ME=null;
 async function whoami(){
   try{const r=await fetch('api/admin/me');if(!r.ok)return;ME=await r.json()}catch(e){return}
   document.body.classList.add('r-'+ME.role);$('uwho').innerHTML='Ingelogd als <b>'+esc(ME.name)+'</b> ('+esc(ME.roleName)+')';$('ubar').hidden=false;
-  if(ME.role==='admin'){loadUsers();wkLoad()}
+  if(ME.role==='admin'){loadUsers();wkLoad()}else myLinks()
+}
+// Medewerkers en alleen-lezen accounts zien de pagina's waar hun rol bij mag (beheerders hebben onderaan de volledige lijst met sleutels)
+async function myLinks(){
+  try{const j=await(await fetch('api/me')).json();const L=$('mylinksl'),pg=(j.pages||[]).filter(x=>x.name!=='/admin');if(!pg.length)return;
+    L.textContent='';pg.forEach(x=>{const p=document.createElement('p'),a=document.createElement('a'),b=document.createElement('b');a.href=x.url;a.target='_blank';a.rel='noopener';b.textContent=x.name;a.appendChild(b);p.appendChild(a);p.appendChild(document.createTextNode(' '+x.desc));L.appendChild(p)});
+    $('mylinks').hidden=false}catch(e){}
 }
 async function loadUsers(){
   const j=await api('api/admin/users');if(!j.users)return;
