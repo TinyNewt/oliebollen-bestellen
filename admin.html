@@ -7,14 +7,27 @@
 </head><body>
 <h1>Beheer bestellingen</h1>
 <p class="np" id="ubar" hidden data-style="margin:-6px 0 10px;color:#555"><span id="uwho"></span> &middot; <button type="button" data-onclick="logout()" data-style="padding:3px 10px">Uitloggen</button></p>
-<fieldset class="np" data-style="border:2px solid #a8161b"><legend><b>Zoek bestelling</b></legend>
+<p class="np qn" id="qnav"><button type="button" data-onclick="jumpTo('fz')">Zoeken</button><button type="button" data-onclick="jumpTo('dtord')">Bestellingen</button><button type="button" class="wr" data-onclick="jumpTo('dtff')">Toevoegen</button><button type="button" data-onclick="jumpTo('invbox')">Facturen</button><button type="button" class="adm" data-onclick="jumpTo('sec5')">Instellingen</button></p>
+<h2 class="sec np" id="sec1">Direct nodig</h2>
+<fieldset class="np" id="fz" data-style="border:2px solid #a8161b"><legend><b>Zoek bestelling</b></legend>
 <div data-style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" type="search" placeholder="Naam, telefoonnummer, bestelnummer of scan de QR-code" data-style="flex:1;min-width:220px;font-size:17px" data-oninput="lookup()" autocomplete="off"><button class="pri" id="scanbtn" data-onclick="startScan()">📷 Scan QR-code</button><button data-onclick="clrCode()">Wissen</button></div>
 <div id="scanbox" hidden data-style="margin-top:10px"><button class="pri" data-onclick="stopScan()" data-style="margin-bottom:8px">⏹ Stop camera</button><br><video id="qv" playsinline muted data-style="width:100%;max-width:420px;border-radius:8px;background:#000"></video></div>
 <p id="scanerr" class="vol"></p>
 <div id="scan"></div></fieldset>
 
 <details class="np" id="dtpay" data-style="border:2px solid #c0392b;border-radius:8px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b data-style="font-size:17px">Nog te betalen</b> <span id="paysum"></span></summary><div id="paylist" data-style="margin-top:8px"></div></details>
-<fieldset class="np wr" id="ff"><legend id="ftitle">Bestelling handmatig invoeren (papieren formulier)</legend>
+<h2 class="sec np" id="sec2">Bestellingen en bezetting</h2>
+<details id="dtord" open><summary data-style="cursor:pointer"><h2 data-style="display:inline">Bestellingen</h2></summary>
+<p class="flt" data-style="margin:8px 0"><select id="fd" data-onchange="pg1();render()"></select>
+ <select id="so" data-onchange="pg1();render()" title="Sorteren" aria-label="Sorteren"><option value="when">Sorteren: afhaaltijd</option><option value="new">Nieuwste bestelling eerst</option><option value="old">Oudste bestelling eerst</option><option value="name">Naam A-Z</option><option value="amt">Bedrag hoog-laag</option><option value="owe">Nog te betalen eerst</option></select>
+ <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="hd" checked data-onchange="pg1();buildFilter();render()"> verberg afgehandeld <small>(afgehaald of geannuleerd)</small></label>
+ <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="hist" data-onchange="setHist()"> toon ook vorige seizoenen</label>
+ <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="auto" checked data-onchange="setAuto()"> automatisch verversen <small id="autot" data-style="color:#555"></small></label></p>
+<div id="sum"></div><div id="list"></div></details>
+<details class="np sg" id="dtocc"><summary><b>Bezetting per tijdblok</b> <small class="sgd">hoeveel bestellingen er per dag en tijdblok zijn</small></summary><div class="sc" id="occ"></div></details>
+<h2 class="sec np wr" id="sec3">Bestelling toevoegen</h2>
+<details class="np wr sg" id="dtff"><summary><b id="ftitle">Nieuwe bestelling invoeren</b> <small class="sgd" id="fsub">handmatig, bijvoorbeeld van een papieren formulier</small></summary>
+<fieldset class="np wr" id="ff">
 <div id="editbar" hidden></div>
 <div class="mform">
  <div>
@@ -51,6 +64,7 @@
 </div>
 <div class="mfoot"><b id="mt" data-style="font-size:17px">Totaal € 0,00</b><button class="pri" id="msave" data-onclick="saveOrder()">Opslaan</button><button id="mcancel" hidden data-onclick="resetForm()">Stop met bewerken</button><span id="mm"></span></div>
 </fieldset>
+</details>
 
 <div class="np" data-style="margin:12px 0 0"><button class="pri" data-onclick="lkWiz()">Link maken, stap voor stap</button> <small>De wizard stelt u de vragen een voor een. Of vul het formulier hieronder zelf in.</small></div>
 <details class="np adm" id="lkf" data-style="border:2px solid #d8a53a;border-radius:6px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b id="lksm">Eenmalige bestel-link maken (en eventueel mailen)</b></summary>
@@ -92,39 +106,12 @@
 <p id="lkmsg" class="vol"></p>
 <div id="lkout"></div>
 <details class="np adm" id="lkov" data-style="border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:12px 0"><summary data-style="cursor:pointer"><b>Gemaakte links</b> <small id="lksum" data-style="color:#777"></small></summary><div id="lklist"></div></details>
-
-<h2>Bezetting</h2><div class="sc" id="occ"></div>
-<details id="dtord" open><summary data-style="cursor:pointer"><h2 data-style="display:inline">Bestellingen</h2></summary>
-<p class="flt" data-style="margin:8px 0"><select id="fd" data-onchange="pg1();render()"></select>
- <select id="so" data-onchange="pg1();render()" title="Sorteren" aria-label="Sorteren"><option value="when">Sorteren: afhaaltijd</option><option value="new">Nieuwste bestelling eerst</option><option value="old">Oudste bestelling eerst</option><option value="name">Naam A-Z</option><option value="amt">Bedrag hoog-laag</option><option value="owe">Nog te betalen eerst</option></select>
- <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="hd" checked data-onchange="pg1();buildFilter();render()"> verberg afgehandeld <small>(afgehaald of geannuleerd)</small></label>
- <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="hist" data-onchange="setHist()"> toon ook vorige seizoenen</label>
- <label data-style="font-weight:400;font-size:14px"><input type="checkbox" id="auto" checked data-onchange="setAuto()"> automatisch verversen <small id="autot" data-style="color:#555"></small></label></p>
-<div id="sum"></div><div id="list"></div></details>
-<p class="np adm" data-style="margin-top:24px"><button id="setbtn" data-onclick="openSettings()">⚙ Instellingen en prijzen wijzigen…</button> <span id="setmsg" data-style="color:#176b2c"></span></p>
+<h2 class="sec np" id="sec4">Administratie</h2>
 <details class="np" id="invbox" data-style="margin-top:16px;border:1px solid #ccc;border-radius:8px;padding:8px 12px"><summary data-style="cursor:pointer" data-onclick="invLoad()"><h2 data-style="display:inline">Facturen</h2> <small>(alle facturen en creditfacturen per klant)</small></summary>
 <p><input id="invq" type="search" placeholder="Zoek op bedrijf, naam of factuurnummer" data-style="width:100%;max-width:420px;padding:9px;font-size:16px" data-oninput="invRender()"></p>
 <div id="invlist"></div></details>
-<details class="np adm" data-style="margin-top:16px"><summary data-style="cursor:pointer;color:#555">Alle pagina's en links</summary>
-<table data-style="width:100%;border-collapse:collapse" id="pagelist"><tbody>
-<tr><td><a href="./" target="_blank"><b>Bestelformulier</b></a></td><td class="pl" data-p="">klanten bestellen hier</td><td class="pu"></td></tr>
-<tr><td><a href="opmerking" target="_blank"><b>/opmerking</b></a></td><td>bestelformulier met opmerking en aantal per zakje meteen uitgeklapt, altijd open ongeacht de instelling (ook /opmerkingen)</td><td class="pu" data-p="opmerking"></td></tr>
-<tr><td><a href="voorrang" target="_blank"><b>/voorrang</b></a></td><td>bestelformulier waarop de limieten (tijdblok vol, productlimiet) worden genegeerd en contant betalen altijd kan; alleen voor klanten die u de link geeft. <b>Werkt alleen als &lsquo;Link /voorrang actief&rsquo; aanstaat in de instellingen</b>, anders stuurt de link door naar het gewone formulier</td><td class="pu" data-p="voorrang"></td></tr>
-<tr><td><a href="prep" target="_blank"><b>/prep</b></a></td><td>voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="prep"></td></tr>
-<tr><td><a href="pickup" target="_blank"><b>/pickup</b></a></td><td>afhalen: bon en overzakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="pickup"></td></tr>
-<tr><td><a href="kraam" target="_blank"><b>/kraam</b></a></td><td>bestellingen aan de kraam invoeren (wachtnummer K1, K2 ...), op klaar zetten, meegeven en de bon nog een keer printen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="kraam"></td></tr>
-<tr><td><a href="kiosk" target="_blank"><b>/kiosk</b></a></td><td>kijkscherm voor het personeel (tablet in de kraam): online bestellingen en kraambestellingen per tijdblok, zonder aanraking. Op een tablet met de sleutel in de link (<code>KIOSK_KEY</code> in config.php); ingelogde medewerkers openen het ook zonder sleutel</td><td class="pu" data-p="kiosk?key=UW_KIOSK_KEY"></td></tr>
-<tr><td><a href="klantscherm" target="_blank"><b>/klantscherm</b></a></td><td>scherm voor de klanten bij de kraam: nummers die worden gemaakt en nummers die klaar zijn, met wisselende meldingen (koffie, weetjes, nieuwjaar). Sleutel in de link (<code>KLANT_KEY</code> in config.php, liever niet dezelfde als de kiosk)</td><td class="pu" data-p="klantscherm?key=UW_KLANT_KEY"></td></tr>
-<tr><td><a href="api/privacy" target="_blank"><b>/api/privacy</b></a></td><td>privacyverklaring (de link onderaan het bestelformulier)</td><td class="pu" data-p="api/privacy"></td></tr>
-<tr><td><b>/admin</b> (deze pagina)</td><td>beheer, alleen met het beheerwachtwoord</td><td class="pu" data-p="admin"></td></tr>
-</tbody></table>
-<p data-style="margin:12px 0 4px"><b>Programma's die met de site praten</b> <small>(met <code>PRINT_KEY</code> uit config.php, minimaal 16 tekens; dezelfde sleutel voor allemaal)</small></p>
-<table data-style="width:100%;border-collapse:collapse" id="proglist">
-<tr><td><b>Windows bonprinter</b></td><td>programma voor de Brother QL-570 op een Windows-pc: labels per overzak (op volgorde van afhalen, ook zoeken op nummer, naam of telefoon) en automatisch de bonnen en stickers voor kraambestellingen. Haalt alles op via <code>api/labels</code> en <code>api/bon/next</code></td></tr>
-<tr><td><b>Pi bonprinter</b></td><td>Raspberry Pi met een Brother QL-570: drukt de bonnen en stickers voor kraambestellingen af. <b>Zet de automatische kraambonnen maar op een plek aan (Pi of Windows-programma), anders komen ze dubbel.</b></td></tr>
-</table>
-
-</details>
+<h2 class="sec np adm" id="sec5">Instellingen en hulp</h2>
+<p class="np adm" data-style="margin-top:24px"><button id="setbtn" data-onclick="openSettings()">⚙ Instellingen en prijzen wijzigen…</button> <span id="setmsg" data-style="color:#176b2c"></span></p>
 <fieldset class="np" id="setbox" hidden><legend>Instellingen &amp; prijzen</legend>
  <p data-style="background:#fff3cd;border:1px solid #e0c36a;border-radius:6px;padding:8px">Let op: wijzigingen gelden direct voor nieuwe bestellingen. <button data-onclick="closeSettings()">Sluiten zonder opslaan</button></p>
   <p class="sgi">Kies hieronder een onderdeel om het uit te klappen. Wat onder <b>Bestellen, betalen en meldingen</b> staat bewaart u samen met <b>Instellingen opslaan</b>; kraam, klantscherm, gebruikers en seizoen hebben hun eigen knoppen.</p>
@@ -266,5 +253,25 @@
  <div data-style="margin-top:8px">Typ <b>NIEUW SEIZOEN</b> om te bevestigen:<br><input id="seasin" autocomplete="off" data-oninput="seasChk()" data-style="width:13.3em"> <button id="seasgo" type="button" disabled data-onclick="newSeason()" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Nieuw seizoen starten</button> <span id="seasm"></span></div></div>
 </details>
 </fieldset>
+<details class="np adm" data-style="margin-top:16px"><summary data-style="cursor:pointer;color:#555">Alle pagina's en links</summary>
+<table data-style="width:100%;border-collapse:collapse" id="pagelist"><tbody>
+<tr><td><a href="./" target="_blank"><b>Bestelformulier</b></a></td><td class="pl" data-p="">klanten bestellen hier</td><td class="pu"></td></tr>
+<tr><td><a href="opmerking" target="_blank"><b>/opmerking</b></a></td><td>bestelformulier met opmerking en aantal per zakje meteen uitgeklapt, altijd open ongeacht de instelling (ook /opmerkingen)</td><td class="pu" data-p="opmerking"></td></tr>
+<tr><td><a href="voorrang" target="_blank"><b>/voorrang</b></a></td><td>bestelformulier waarop de limieten (tijdblok vol, productlimiet) worden genegeerd en contant betalen altijd kan; alleen voor klanten die u de link geeft. <b>Werkt alleen als &lsquo;Link /voorrang actief&rsquo; aanstaat in de instellingen</b>, anders stuurt de link door naar het gewone formulier</td><td class="pu" data-p="voorrang"></td></tr>
+<tr><td><a href="prep" target="_blank"><b>/prep</b></a></td><td>voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="prep"></td></tr>
+<tr><td><a href="pickup" target="_blank"><b>/pickup</b></a></td><td>afhalen: bon en overzakken scannen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="pickup"></td></tr>
+<tr><td><a href="kraam" target="_blank"><b>/kraam</b></a></td><td>bestellingen aan de kraam invoeren (wachtnummer K1, K2 ...), op klaar zetten, meegeven en de bon nog een keer printen &middot; wachtwoord pickup of beheer</td><td class="pu" data-p="kraam"></td></tr>
+<tr><td><a href="kiosk" target="_blank"><b>/kiosk</b></a></td><td>kijkscherm voor het personeel (tablet in de kraam): online bestellingen en kraambestellingen per tijdblok, zonder aanraking. Op een tablet met de sleutel in de link (<code>KIOSK_KEY</code> in config.php); ingelogde medewerkers openen het ook zonder sleutel</td><td class="pu" data-p="kiosk?key=UW_KIOSK_KEY"></td></tr>
+<tr><td><a href="klantscherm" target="_blank"><b>/klantscherm</b></a></td><td>scherm voor de klanten bij de kraam: nummers die worden gemaakt en nummers die klaar zijn, met wisselende meldingen (koffie, weetjes, nieuwjaar). Sleutel in de link (<code>KLANT_KEY</code> in config.php, liever niet dezelfde als de kiosk)</td><td class="pu" data-p="klantscherm?key=UW_KLANT_KEY"></td></tr>
+<tr><td><a href="api/privacy" target="_blank"><b>/api/privacy</b></a></td><td>privacyverklaring (de link onderaan het bestelformulier)</td><td class="pu" data-p="api/privacy"></td></tr>
+<tr><td><b>/admin</b> (deze pagina)</td><td>beheer, alleen met het beheerwachtwoord</td><td class="pu" data-p="admin"></td></tr>
+</tbody></table>
+<p data-style="margin:12px 0 4px"><b>Programma's die met de site praten</b> <small>(met <code>PRINT_KEY</code> uit config.php, minimaal 16 tekens; dezelfde sleutel voor allemaal)</small></p>
+<table data-style="width:100%;border-collapse:collapse" id="proglist">
+<tr><td><b>Windows bonprinter</b></td><td>programma voor de Brother QL-570 op een Windows-pc: labels per overzak (op volgorde van afhalen, ook zoeken op nummer, naam of telefoon) en automatisch de bonnen en stickers voor kraambestellingen. Haalt alles op via <code>api/labels</code> en <code>api/bon/next</code></td></tr>
+<tr><td><b>Pi bonprinter</b></td><td>Raspberry Pi met een Brother QL-570: drukt de bonnen en stickers voor kraambestellingen af. <b>Zet de automatische kraambonnen maar op een plek aan (Pi of Windows-programma), anders komen ze dubbel.</b></td></tr>
+</table>
+
+</details>
 <div id="lkw" class="dlgback" hidden><div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="lkwt" data-style="max-width:520px"><div id="lkwp"></div><h3 id="lkwt"></h3><div id="lkwb" class="dlgb"></div><p id="lkwe" data-style="color:#a8161b;font-weight:700;margin:0 0 10px"></p><div id="lkwn" class="dlgbtns"></div></div></div>
 <script src="api/asset/admin.js"></script></body></html>

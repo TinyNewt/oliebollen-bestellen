@@ -126,3 +126,9 @@ label{max-width:100%}
 .sgd{color:#777;font-weight:400;margin-left:6px}
 .sgh{margin:22px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#777}
 .sgi{color:#555;margin:6px 0}
+
+/* beheerpagina: secties en snelmenu */
+h2.sec{margin:30px 0 8px;padding-bottom:4px;border-bottom:2px solid #e6e6e6;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#a8161b}
+.qn{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.qn button{padding:6px 12px}
+#dtff>fieldset{border:0;padding:0;margin:8px 0 0;background:none}

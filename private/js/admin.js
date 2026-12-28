@@ -144,12 +144,18 @@ async function saveOrder(){
   $('mm').textContent=j.err?'⚠ '+j.err:'Opgeslagen ✔';$('mm').className=j.err?'err':'';
   if(j.ok){resetForm();$('mm').textContent='Opgeslagen ✔';await load()}
 }
+function jumpTo(id){ // snelmenu bovenaan: klapt het blok open en scrolt ernaartoe
+  const e=$(id);if(!e)return;
+  if(e.tagName==='DETAILS'){e.open=true;if(id==='invbox')invLoad()}
+  e.scrollIntoView({behavior:'smooth',block:'start'});
+  if(id==='fz')$('code').focus({preventScroll:true});
+}
 function resetForm(){
   editId=null;
   ['mn','mp','me','mcd','mct','madj','mnote','bzc','bza','bzs','bzp','bzt','bzk','bzb','bzr'].forEach(i=>$(i).value='');mstFree();$('mbz').checked=false;$('mbzf').hidden=true;$('mf').checked=false;$('mst').value='';$('mkeep').disabled=$('mkeep').hidden=true;
   document.querySelectorAll('#mi input').forEach(i=>i.value='');
   $('ms').value='';$('md').value='';whenSum();
-  $('ftitle').textContent='Bestelling handmatig invoeren (papieren formulier)';$('editbar').hidden=true;$('mcancel').hidden=true;$('msave').textContent='Opslaan';
+  $('ftitle').textContent='Nieuwe bestelling invoeren';$('fsub').hidden=false;$('editbar').hidden=true;$('mcancel').hidden=true;$('msave').textContent='Opslaan';
   $('mm').textContent='';pcs();
 }
 async function startEdit(id){
@@ -167,7 +173,7 @@ async function startEdit(id){
   $('madj').value=o.adjust?(o.adjust/100).toFixed(2).replace('.',','):'';
   const keep=!(o.status==='paid'||o.status==='unpaid'); // 'Ongewijzigd' alleen tonen bij wijzigen van een bestelling met een andere status
   mstFree();$('mkeep').disabled=$('mkeep').hidden=!keep;if(keep)$('mkeep').selected=true;else $('mst').value=o.status==='unpaid'&&o.paypick?'pickup':o.status;
-  $('ftitle').textContent='Bestelling #'+id+' wijzigen';
+  $('ftitle').textContent='Bestelling #'+id+' wijzigen';$('fsub').hidden=true;$('dtff').open=true;
   $('editbar').hidden=false;
   $('editbar').innerHTML='Je wijzigt <b>#'+id+' '+esc(o.name)+'</b>. De prijs wordt opnieuw berekend met de huidige prijzen en staffels.';
   $('mcancel').hidden=false;$('msave').textContent='Wijzigingen opslaan';
@@ -221,7 +227,7 @@ function render(){
   $('paylist').innerHTML=owe.length?tbl(owe):'<p data-style="margin:0;color:#555">Er staan geen bestellingen open om te betalen.</p>';
 }
 // Inklapbare blokken: stand wordt onthouden
-['dtpay','dtord'].forEach(id=>{const e=document.getElementById(id);if(!e)return;try{const v=localStorage.getItem('adm.'+id);if(v==='0')e.open=false;else if(v==='1')e.open=true}catch(x){}e.addEventListener('toggle',()=>{try{localStorage.setItem('adm.'+id,e.open?'1':'0')}catch(x){}})});
+['dtpay','dtord','dtocc'].forEach(id=>{const e=document.getElementById(id);if(!e)return;try{const v=localStorage.getItem('adm.'+id);if(v==='0')e.open=false;else if(v==='1')e.open=true}catch(x){}e.addEventListener('toggle',()=>{try{localStorage.setItem('adm.'+id,e.open?'1':'0')}catch(x){}})});
 let useHL=true,qs=null;
 // Sorteren op datum en daarna op tijd (eerste tijd in het tijdblok, ook voor eigen tijden als 9:30 of 17.30)
 const tk=t=>{const m=String(t).match(/(\d{1,2})[:.](\d{2})/);return m?+m[1]*60+ +m[2]:9999};
@@ -1067,7 +1073,7 @@ const CAL=(()=>{
   scan(document.body);
   return {scan,upd};
 })();
-UI.reg({ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;
