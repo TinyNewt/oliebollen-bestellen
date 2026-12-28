@@ -6,7 +6,7 @@ header{background:var(--c);color:#fff;padding:10px 14px;display:flex;justify-con
 header{position:sticky;top:0;z-index:20}
 header b{font-size:19px}
 a.nav{color:#fff;text-decoration:none;border:2px solid #fff;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px;white-space:nowrap}
-main{max-width:900px;margin:0 auto;padding:12px}
+main{max-width:1040px;margin:0 auto;padding:12px}
 button,select{font:inherit}
 button{border:0;border-radius:10px;padding:10px 14px;background:var(--c);color:#fff;font-weight:700;cursor:pointer}
 button.sec{background:#fff;color:var(--c);border:2px solid var(--c)}
@@ -65,3 +65,5 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .sgc{border-left:2px solid #e3cf87}
 tbody td.sgc{background:#fff8dc}
 .sgl{margin-top:2px}
+#ov th{overflow-wrap:anywhere;line-height:1.15;vertical-align:bottom}#ov td:first-child{white-space:nowrap}
+#ov th,#ov td{padding:5px 6px}
