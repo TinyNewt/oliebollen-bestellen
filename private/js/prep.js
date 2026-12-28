@@ -51,7 +51,7 @@ function overview(day){
   const used=prods.filter(p=>rows.some(r=>r.q[p]));
   const tot={};rows.forEach(r=>used.forEach(p=>tot[p]=(tot[p]||0)+(r.q[p]||0)));
   const col=p=>COL[prods.indexOf(p)%COL.length];
-  const head='<tr><th>Tijdblok</th><th>Best.</th>'+used.map(p=>`<th>${esc(p)}</th>`).join('')+(sgT?'<th class="sgc">Suiker</th>':'')+'</tr>';
+  const head='<tr><th>Tijdblok</th><th>Best.</th>'+used.map(p=>`<th>${esc(p).replace(/\//g,'/<wbr>')}</th>`).join('')+(sgT?'<th class="sgc">Suiker</th>':'')+'</tr>';
   const body=rows.map(r=>`<tr><td>${esc(r.s)}</td><td>${r.n}</td>${used.map(p=>`<td>${r.q[p]||'-'}</td>`).join('')}${sgT?`<td class="sgc">${r.sg||'-'}</td>`:''}</tr>`).join('');
   const foot=`<tr class="tot"><td>Totaal</td><td>${os.length}</td>${used.map(p=>`<td>${tot[p]}</td>`).join('')}${sgT?`<td class="sgc">${sgT}</td>`:''}</tr>`;
   const notes=os.filter(o=>o.note||Object.keys(o.perbag||{}).length);

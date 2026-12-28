@@ -65,5 +65,6 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .sgc{border-left:2px solid #e3cf87}
 tbody td.sgc{background:#fff8dc}
 .sgl{margin-top:2px}
-#ov th{overflow-wrap:anywhere;line-height:1.15;vertical-align:bottom}#ov td:first-child{white-space:nowrap}
+#ov th{line-height:1.15;vertical-align:bottom}#ov td:first-child{white-space:nowrap}
 #ov th,#ov td{padding:5px 6px}
+@media(max-width:600px){#ov th{overflow-wrap:anywhere}}
