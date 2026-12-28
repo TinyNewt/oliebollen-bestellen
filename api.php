@@ -5,10 +5,10 @@ require __DIR__ . '/config.php';
 if (!defined('PICKUP_LOCATION')) define('PICKUP_LOCATION', 'Praxis Nijmegen, Van Rosenburgweg 108'); // afhaaladres zoals klanten het zien
 if (!defined('PRIVACY_EMAIL')) define('PRIVACY_EMAIL', preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? $mm[1] : trim(MAIL_FROM)); // contactadres voor privacyvragen
 if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5rzXUby5'); // link naar de afhaallocatie (Google Maps)
-if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIOSK_KEY werkt hier ook)
+if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIJKSCHERM_KEY werkt hier ook)
 if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/linux-bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
 foreach (['KLANT_MELDING_ELKE' => 'KLANT_BEURT_SEC', 'KLANT_TELAAT_ONLINE_ELKE' => 'KLANT_TELAAT_ONLINE_BEURTEN', 'KLANT_TELAAT_KRAAM_ELKE' => 'KLANT_TELAAT_KRAAM_BEURTEN', 'KLANT_MELDING_1_ELKE' => 'KLANT_MELDING_1_BEURTEN'] as $old => $new) if (defined($old) && !defined($new)) define($new, constant($old)); // oude namen uit een eerdere versie blijven werken
-if (!defined('KIOSK_KEY')) define('KIOSK_KEY', ''); // sleutel voor het kijkscherm /kiosk?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
+if (!defined('KIJKSCHERM_KEY')) define('KIJKSCHERM_KEY', ''); // sleutel voor het kijkscherm /kijkscherm?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
 if (!defined('LOGO_URL')) define('LOGO_URL', ''); // logo bovenaan de bestelpagina: https://... of een pad t.o.v. BASE_URL, bijv. assets/logo.png (leeg = geen logo)
@@ -974,11 +974,11 @@ if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpag
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
 if ($path === 'kraam-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
 if ($path === 'klantscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('klantscherm.html'); exit; } // geen inlog: de pagina bevat geen gegevens
-if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIOSK_KEY in de link, of een ingelogde medewerker.
+if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIJKSCHERM_KEY in de link, of een ingelogde medewerker.
     header('Cache-Control: no-store');
     $w = whoAmI(); $given = (string)($_GET['key'] ?? ''); $keyOk = false;
-    foreach ([KLANT_KEY, KIOSK_KEY] as $k) if (strlen($k) >= 16 && hash_equals($k, $given)) $keyOk = true;
-    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => (strlen(KLANT_KEY) < 16 && strlen(KIOSK_KEY) < 16) ? 'Het klantscherm staat uit. Zet KLANT_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
+    foreach ([KLANT_KEY, KIJKSCHERM_KEY] as $k) if (strlen($k) >= 16 && hash_equals($k, $given)) $keyOk = true;
+    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => (strlen(KLANT_KEY) < 16 && strlen(KIJKSCHERM_KEY) < 16) ? 'Het klantscherm staat uit. Zet KLANT_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
     $kc = klantCfg(); // timing en slides uit het beheer
     $demo = ($w && $w[1] === 'admin' && in_array((string)($_GET['demo'] ?? ''), ['nummers', 'telaat', 'leeg'], true)) ? (string)$_GET['demo'] : ''; // live voorbeeld in het beheer: nepnummers, en eventueel de instellingen zoals ze nu in het formulier staan
     if ($demo && isset($_GET['kc']) && strlen((string)$_GET['kc']) < 8000 && is_array($dj = json_decode((string)$_GET['kc'], true))) $kc = klantParse($dj);
@@ -1047,7 +1047,7 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
 }
 if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aan startscherm" een app zonder adresbalk maakt. Geen gegevens: het geeft alleen de link terug die de pagina zelf opgaf.
     $u = (string)($_GET['u'] ?? '');
-    $pg = ['kiosk' => 'Inpakken', 'klantscherm' => 'Uw bestelling', 'kraam' => 'Kraam'];
+    $pg = ['kijkscherm' => 'Inpakken', 'klantscherm' => 'Uw bestelling', 'kraam' => 'Kraam'];
     $seg = basename((string)parse_url($u, PHP_URL_PATH));
     if (!preg_match('#^/(?!/)[A-Za-z0-9/_.-]*(\?[^\s"<>\\\\\x00-\x1f]*)?$#', $u) || !isset($pg[$seg]) || strlen($u) > 300) out(['err' => 'Ongeldige link'], 400);
     $ic = brandUrl(ICON_URL); $icons = [];
@@ -1056,11 +1056,11 @@ if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aa
     echo json_encode(['name' => $pg[$seg] . ' - ' . COMPANY_NAME, 'short_name' => $pg[$seg], 'start_url' => $u, 'display' => 'fullscreen', 'display_override' => ['fullscreen', 'standalone'], 'orientation' => 'any', 'background_color' => '#1f5f8b', 'theme_color' => '#1f5f8b', 'icons' => $icons], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
-if ($path === 'kiosk-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kiosk.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kiosk/data
-if ($path === 'kiosk/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIOSK_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.
+if ($path === 'kijkscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kijkscherm.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kijkscherm/data
+if ($path === 'kijkscherm/data' && $m === 'GET') { // kijkscherm zonder aanraking: sleutel in de link (KIJKSCHERM_KEY) of een ingelogde medewerker. Alleen lezen, alleen korte namen.
     header('Cache-Control: no-store');
-    $w = whoAmI(); $keyOk = strlen(KIOSK_KEY) >= 16 && hash_equals(KIOSK_KEY, (string)($_GET['key'] ?? ''));
-    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => strlen(KIOSK_KEY) < 16 ? 'De kiosk staat uit. Zet KIOSK_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
+    $w = whoAmI(); $keyOk = strlen(KIJKSCHERM_KEY) >= 16 && hash_equals(KIJKSCHERM_KEY, (string)($_GET['key'] ?? ''));
+    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => strlen(KIJKSCHERM_KEY) < 16 ? 'Het kijkscherm staat uit. Zet KIJKSCHERM_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
     $s = getS(); $today = date('Y-m-d');
     $rows = q("select id,name,date,slot,items,status,done,packed_at,note,perbag,paypick from orders where status in ('paid','unpaid') and date>=? order by date,slot,id", [$today])->fetchAll(PDO::FETCH_ASSOC);
     $res = [];
@@ -1098,7 +1098,7 @@ const PAGES = [
     ['path' => 'prep', 'name' => '/prep', 'desc' => 'voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'pickup', 'name' => '/pickup', 'desc' => 'afhalen: bon en overzakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'kraam', 'name' => '/kraam', 'desc' => 'bestellingen aan de kraam invoeren, op klaar zetten, meegeven en de bon nog een keer printen', 'roles' => ['admin', 'staff', 'pickup']],
-    ['path' => 'kiosk', 'name' => '/kiosk', 'desc' => 'kijkscherm voor het personeel: online bestellingen en kraambestellingen per tijdblok', 'roles' => ['admin', 'staff', 'pickup']],
+    ['path' => 'kijkscherm', 'name' => '/kijkscherm', 'desc' => 'kijkscherm voor het personeel: online bestellingen en kraambestellingen per tijdblok', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'admin', 'name' => '/admin', 'desc' => 'beheer: bestellingen bekijken en beheren', 'roles' => ['admin', 'staff', 'readonly']],
     ['path' => '', 'name' => 'Bestelformulier', 'desc' => 'hier bestellen klanten', 'roles' => ['admin', 'staff', 'pickup', 'readonly']],
 ];

@@ -1,4 +1,4 @@
-// Kijkscherm /kiosk: alleen lezen, zonder aanraking. Bewust in oud, eenvoudig JavaScript (ES5) voor een oude tablet.
+// Kijkscherm /kijkscherm: alleen lezen, zonder aanraking. Bewust in oud, eenvoudig JavaScript (ES5) voor een oude tablet.
 // De tijd komt van de server (de klok van een oude tablet loopt vaak fout); elke 10 seconden wordt vernieuwd.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -21,7 +21,7 @@
 
   function get() {
     var x = new XMLHttpRequest();
-    x.open('GET', 'api/kiosk/data' + (KEY ? '?key=' + KEY : ''), true);
+    x.open('GET', 'api/kijkscherm/data' + (KEY ? '?key=' + KEY : ''), true);
     x.timeout = 8000;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;

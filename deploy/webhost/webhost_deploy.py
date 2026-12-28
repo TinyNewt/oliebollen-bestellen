@@ -74,6 +74,10 @@ VEROUDERD = (
     # uit eerdere zips: uitleg die niet op de webhost hoort
     "README.md",
     "docs/kiosk.md",
+    # kijkscherm heette eerst kiosk
+    "kiosk.html",
+    "assets/js/kiosk.js",
+    "assets/css/kiosk.css",
     "docs/klantscherm-opwarmen.png",
     "docs/klantscherm-weetjes.png",
 )

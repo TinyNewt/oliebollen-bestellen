@@ -16,14 +16,14 @@
   // Pagina-app: een manifest met de huidige link (ook de sleutel), zodat "Toevoegen aan startscherm" een app maakt die zonder adresbalk start.
   (function () {
     var seg = location.pathname.replace(/\/+$/, '').split('/').pop();
-    if (!/^(kiosk|klantscherm|kraam)$/.test(seg)) return;
+    if (!/^(kijkscherm|klantscherm|kraam)$/.test(seg)) return;
     var l = d.createElement('link'); l.rel = 'manifest';
     l.href = 'api/manifest?u=' + encodeURIComponent(location.pathname + location.search);
     d.head.appendChild(l);
   })();
 
   // Kijkscherm en klantscherm worden niet bediend: vegen, uitrekken en omlaag trekken (pagina verversen) doen niets, zodat het scherm niet verschuift.
-  if (/^(kiosk|klantscherm)$/.test(location.pathname.replace(/\/+$/, '').split('/').pop())) {
+  if (/^(kijkscherm|klantscherm)$/.test(location.pathname.replace(/\/+$/, '').split('/').pop())) {
     d.addEventListener('touchmove', function (ev) { ev.preventDefault(); }, { passive: false });
     d.addEventListener('gesturestart', function (ev) { ev.preventDefault(); }, false);
     d.addEventListener('contextmenu', function (ev) { ev.preventDefault(); }, false);

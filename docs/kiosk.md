@@ -1,4 +1,4 @@
-# Kijkscherm `/kiosk`, kraambestellingen `/kraam` en klantscherm `/klantscherm`
+# Kijkscherm `/kijkscherm`, kraambestellingen `/kraam` en klantscherm `/klantscherm`
 
 Een scherm voor in de kraam (bijvoorbeeld een oude tablet) dat laat zien wat er nog ingepakt en gemaakt moet worden. Zonder aanraking: instellen en vergeten.
 
@@ -135,7 +135,7 @@ De meldingen en de tekst rechts (samen ongeveer 60 KB) haalt het scherm maar Ã©Ã
 
 Voorbeeld: `const KLANT_BEURT_SEC = 90;`. Een wijziging werkt binnen een paar seconden door, zonder het scherm te herladen.
 
-**Instellen:** zet in `config.php` een eigen sleutel van minimaal 16 tekens (`const KLANT_KEY = '...';`) en open op het scherm `https://uw-site.nl/klantscherm?key=...`. Een `KIOSK_KEY` werkt hier ook, maar dan geeft de link van het klantscherm ook toegang tot het personeelsscherm. Gebruik dus liever een aparte sleutel. De pagina werkt op dezelfde manier als het kijkscherm: zonder aanraking, voor oude tablets, en ze vernieuwt zichzelf elke 5 seconden.
+**Instellen:** zet in `config.php` een eigen sleutel van minimaal 16 tekens (`const KLANT_KEY = '...';`) en open op het scherm `https://uw-site.nl/klantscherm?key=...`. Een `KIJKSCHERM_KEY` werkt hier ook, maar dan geeft de link van het klantscherm ook toegang tot het personeelsscherm. Gebruik dus liever een aparte sleutel. De pagina werkt op dezelfde manier als het kijkscherm: zonder aanraking, voor oude tablets, en ze vernieuwt zichzelf elke 5 seconden.
 
 ### Slides bekijken in het beheer
 
@@ -146,20 +146,20 @@ In het beheer staat onder **Instellingen en prijzen** het uitklapmenu **Klantsch
 1. Bedenk een lange, willekeurige sleutel (minimaal 16 tekens) en zet die in `config.php`:
 
    ```php
-   const KIOSK_KEY = 'hier-uw-lange-willekeurige-sleutel';
+   const KIJKSCHERM_KEY = 'hier-uw-lange-willekeurige-sleutel';
    ```
 
    Een sleutel maakt u bijvoorbeeld met `php -r "echo bin2hex(random_bytes(16));"`.
-2. Open op de tablet: `https://uw-site.nl/kiosk?key=hier-uw-lange-willekeurige-sleutel`
+2. Open op de tablet: `https://uw-site.nl/kijkscherm?key=hier-uw-lange-willekeurige-sleutel`
 3. Zet de pagina als bladwijzer, of kies in de browser "Toevoegen aan beginscherm" (dan opent hij zonder adresbalk).
 
-Een tablet kan niet inloggen en de sessie van `/admin`, `/prep` en `/kraam` duurt 12 uur. Daarom werkt het kijkscherm met de sleutel in de link. Ingelogde medewerkers kunnen `/kiosk` ook zonder sleutel openen.
+Een tablet kan niet inloggen en de sessie van `/admin`, `/prep` en `/kraam` duurt 12 uur. Daarom werkt het kijkscherm met de sleutel in de link. Ingelogde medewerkers kunnen `/kijkscherm` ook zonder sleutel openen.
 
 ## Privacy en veiligheid
 
 - De sleutel geeft alleen **lezen** van dit scherm, niets anders. Behandel de link toch als een wachtwoord: deel hem niet en zet hem niet op een website.
 - Op het scherm staan alleen **voornamen met de beginletter van de achternaam** ("Piet V."), geen telefoonnummers, e-mailadressen of bedragen. Opmerkingen van klanten staan er wel op, omdat de inpakker die nodig heeft. Hang het scherm dus bij voorkeur zo dat alleen het personeel het ziet.
-- Een andere sleutel? Wijzig `KIOSK_KEY` in `config.php`. De oude link werkt dan niet meer.
+- Een andere sleutel? Wijzig `KIJKSCHERM_KEY` in `config.php`. De oude link werkt dan niet meer.
 
 ## Tips voor de tablet
 

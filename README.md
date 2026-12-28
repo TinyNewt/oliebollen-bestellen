@@ -21,7 +21,7 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, zie [docs/linux-bonprinter.md](docs/linux-bonprinter.md); de Pi-software staat in de map [linux-bonprinter/](linux-bonprinter/)
 - Labels per overzak (optioneel): Windows-programma dat de labels van voorbestellingen op de Brother QL-570 afdrukt, op volgorde van afhalen, zie [docs/windows-bonprinter.md](docs/windows-bonprinter.md); het programma staat in de map [windows-bonprinter/](windows-bonprinter/)
 - `/klantscherm`: vrolijk oud-en-nieuw-scherm voor klanten aan de kraam met alleen nummers (wordt gebakken en klaar)
-- `/kiosk`: kijkscherm voor een tablet in de kraam: wat er nog ingepakt moet worden, zonder aanraking (met een eigen sleutel in de link)
+- `/kijkscherm`: kijkscherm voor een tablet in de kraam: wat er nog ingepakt moet worden, zonder aanraking (met een eigen sleutel in de link)
 
 De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/` (Linux, Raspberry Pi) en `windows-bonprinter/` (Windows-programma) horen niet op de webserver: upload ze niet mee (ze zijn ook via `.htaccess` afgesloten).
 
@@ -50,7 +50,7 @@ De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/` (Linux, Rasp
 
 De map `deploy/` bevat voorbeeldconfiguraties voor als de site niet op Apache draait. Op Apache werkt `.htaccess` zoals het is.
 
-- **nginx + PHP-FPM:** `deploy/nginx/besteloliebol.conf` doet hetzelfde als `.htaccess`: routes (`/api/`, `/admin`, `/pickup`, `/prep`, `/kraam`, `/kiosk`, `/klantscherm`), beveiligingsheaders, en geen toegang tot `data/`, `templates/`, `lib/` en `config.php`. Alleen `api.php` wordt door PHP uitgevoerd.
+- **nginx + PHP-FPM:** `deploy/nginx/besteloliebol.conf` doet hetzelfde als `.htaccess`: routes (`/api/`, `/admin`, `/pickup`, `/prep`, `/kraam`, `/kijkscherm`, `/klantscherm`), beveiligingsheaders, en geen toegang tot `data/`, `templates/`, `lib/` en `config.php`. Alleen `api.php` wordt door PHP uitgevoerd.
 - **Docker achter Traefik:** `deploy/docker/` heeft een Dockerfile (Apache + PHP + msmtp voor e-mail), een `docker-compose.yml` met Traefik-labels (HTTPS via Let's Encrypt) en een minimale `traefik.example.yml`. `config.php`, `data/` en de mailinstellingen blijven buiten de image, als volumes.
 - **Achter een reverse proxy:** zorg dat PHP het echte IP-adres van de klant ziet (in de Docker-opzet is dat al ingesteld). Anders telt de bestellimiet per IP alle klanten als een adres.
 
@@ -58,7 +58,7 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 
 ## Documentatie
 
-- [Kijkscherm `/kiosk`, kraambestellingen `/kraam` en klantscherm `/klantscherm`](docs/kiosk.md): instellen van het scherm voor in de kraam, wat erop staat, de kraamwachtrij en tips voor een oude tablet.
+- [Kijkscherm `/kijkscherm`, kraambestellingen `/kraam` en klantscherm `/klantscherm`](docs/kiosk.md): instellen van het scherm voor in de kraam, wat erop staat, de kraamwachtrij en tips voor een oude tablet.
 - [Site op de webhost zetten, met back-up van de database](docs/webhost-deploy.md): een GitHub-workflow die de site via SFTP bijwerkt en eerst `orders.sqlite` veiligstelt.
 - [CSV, QR-codes, voorbereiden en afhalen](docs/csv-en-qr-codes.md): wat er in de CSV staat, hoe de zakken en labels werken, en hoe `/prep` en `/pickup` scannen.
 
@@ -70,8 +70,8 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 | `index.html`, `assets/` | Bestelpagina voor klanten |
 | `admin.html`, `pickup.html`, `prep.html`, `private/js/` | Beheer, afhalen, inpakken (alleen na inloggen via `api.php`) |
 | `kraam.html`, `private/js/kraam.js` | Bestellingen aan de kraam (alleen na inloggen) |
-| `klantscherm.html`, `assets/js/klantscherm.js` | Klantscherm (alleen nummers; sleutel `KLANT_KEY` of `KIOSK_KEY`) |
-| `kiosk.html`, `assets/js/kiosk.js` | Kijkscherm (gegevens alleen met de sleutel `KIOSK_KEY` of na inloggen) |
+| `klantscherm.html`, `assets/js/klantscherm.js` | Klantscherm (alleen nummers; sleutel `KLANT_KEY` of `KIJKSCHERM_KEY`) |
+| `kijkscherm.html`, `assets/js/kijkscherm.js` | Kijkscherm (gegevens alleen met de sleutel `KIJKSCHERM_KEY` of na inloggen) |
 | `templates/mail/` | E-mailtemplates (bon, betalingen, links, melding aan u bij een bestelling via een eenmalige link) |
 | `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
 | `templates/klantscherm/` | Teksten en slides van het klantscherm |
