@@ -229,13 +229,19 @@
 <small data-style="color:#555">Zet een slide uit om hem over te slaan. Bij "elke ... beurt" komt een slide extra vaak terug: bijvoorbeeld 3 betekent elke derde beurt. De andere slides vullen de beurten daartussen. Leeg of 0 = gewoon om de beurt.</small>
 <div id="ksrows"></div>
 <div data-style="margin-top:10px"><button class="pri" data-onclick="ksSave()">Opslaan</button> <span id="kcm" class="vol"></span></div>
-<h3 class="kh">Slides bekijken</h3>
-<div data-style="margin-top:4px"><small data-style="color:#555">Zo ziet een slide er op het klantscherm uit, met de teksten zoals ze nu op de website staan.</small></div>
-<div data-style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+<h3 class="kh">Voorbeeld van het klantscherm</h3>
+<div data-style="margin-top:4px"><small data-style="color:#555">Het voorbeeld laadt pas als u het in beeld hebt. Het gebruikt de teksten zoals ze nu op de website staan.</small></div>
+<div data-style="margin-top:8px"><b>Live voorbeeld</b><br><small data-style="color:#555">Het scherm loopt hier net zo als het echte klantscherm: dezelfde timing en dezelfde volgorde van slides, met de instellingen zoals ze nu in het formulier staan (ook als u nog niet hebt opgeslagen). De nummers zijn nep, echte bestellingen doen niet mee.</small></div>
+<div data-style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+ <label>Wachtrij<br><select id="ksq" data-style="min-width:240px"><option value="nummers">Met nummers (gewone ronde)</option><option value="telaat">Met nummers en te-laat-meldingen</option><option value="leeg">Zonder nummers (lege wachtrij)</option></select></label>
+ <button class="pri" data-onclick="ksLive()">Start live voorbeeld</button>
+</div>
+<div data-style="margin-top:10px"><b>Eén slide bekijken</b></div>
+<div data-style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:end">
  <label>Slide<br><select id="kss" data-onchange="ksShow()" data-style="min-width:240px"></select></label>
- <label>Weergave<br><select id="ksv" data-onchange="ksShow()"><option value="l">Liggend</option><option value="s">Staand (tablet)</option></select></label>
  <button data-onclick="ksNext(-1)">&larr; Vorige</button><button data-onclick="ksNext(1)">Volgende &rarr;</button><button data-onclick="ksShow()">Vernieuwen</button>
 </div>
+<div data-style="margin-top:8px"><label>Weergave <select id="ksv" data-onchange="ksSize()"><option value="l">Liggend</option><option value="s">Staand (tablet)</option></select></label> <small id="ksi" data-style="color:#555;margin-left:8px"></small></div>
 <div id="ksw" data-style="position:relative;width:100%;max-width:760px;padding-top:42.75%;margin-top:8px;background:#0a0e2b;border-radius:6px;overflow:hidden"><iframe id="ksf" title="Voorbeeld klantscherm" data-style="position:absolute;left:0;top:0;width:100%;height:100%;border:0"></iframe></div>
 <p id="ksm" class="vol"></p>
 </details>

@@ -4,7 +4,7 @@
 // Eenvoudig JavaScript (ES5) voor oudere tablets.
 (function () {
   var d = document, e = d.documentElement, pill = null, hideT = 0, lock = null;
-  if (/[?&]preview=/.test(location.search)) return; // voorbeeld in het beheer: geen volledig scherm
+  if (/[?&](preview|demo)=/.test(location.search)) return; // voorbeeld in het beheer (een slide of het live voorbeeld): geen volledig scherm
   if (d.getElementById('prods') && (window.innerWidth || e.clientWidth) < 740) return; // /kraam op een telefoon: geen volledig scherm, de pagina scrolt gewoon
   var req = e.requestFullscreen || e.webkitRequestFullscreen || e.mozRequestFullScreen || e.msRequestFullscreen;
   function isFull() { return !!(d.fullscreenElement || d.webkitFullscreenElement || d.mozFullScreenElement || d.msFullscreenElement); }
