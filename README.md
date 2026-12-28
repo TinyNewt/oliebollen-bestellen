@@ -16,6 +16,7 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 **Voor de kraam**
 - `/admin`: bestellingen, capaciteit per tijdvak, productlimieten, voorraad, seizoenen, terugbetalingen, creditfacturen, facturenoverzicht, gebruikersbeheer met rollen en auditlog; ververst zichzelf elke 30 seconden
 - `/pickup`: QR-scanner voor het afhalen en afrekenen aan de kraam
+- `/zak`: wat een klant ziet na het scannen van de QR-code op een overzak (alleen een vriendelijke tekst, geen bestelgegevens)
 - `/prep`: overzicht voor het inpakken en bakken
 - `/kraam`: bestellingen van klanten aan de kraam (zonder online bestelling) invoeren, klaarzetten en meegeven, met eigen K-nummers; ze verschijnen op het kijkscherm
 - Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, zie [docs/linux-bonprinter.md](docs/linux-bonprinter.md); de Pi-software staat in de map [linux-bonprinter/](linux-bonprinter/)
@@ -50,7 +51,7 @@ De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/` (Linux, Rasp
 
 De map `deploy/` bevat voorbeeldconfiguraties voor als de site niet op Apache draait. Op Apache werkt `.htaccess` zoals het is.
 
-- **nginx + PHP-FPM:** `deploy/nginx/besteloliebol.conf` doet hetzelfde als `.htaccess`: routes (`/api/`, `/admin`, `/pickup`, `/prep`, `/kraam`, `/kijkscherm`, `/klantscherm`), beveiligingsheaders, en geen toegang tot `data/`, `templates/`, `lib/` en `config.php`. Alleen `api.php` wordt door PHP uitgevoerd.
+- **nginx + PHP-FPM:** `deploy/nginx/besteloliebol.conf` doet hetzelfde als `.htaccess`: routes (`/api/`, `/admin`, `/pickup`, `/prep`, `/kraam`, `/kijkscherm`, `/klantscherm`, `/zak`), beveiligingsheaders, en geen toegang tot `data/`, `templates/`, `lib/` en `config.php`. Alleen `api.php` wordt door PHP uitgevoerd.
 - **Docker achter Traefik:** `deploy/docker/` heeft een Dockerfile (Apache + PHP + msmtp voor e-mail), een `docker-compose.yml` met Traefik-labels (HTTPS via Let's Encrypt) en een minimale `traefik.example.yml`. `config.php`, `data/` en de mailinstellingen blijven buiten de image, als volumes.
 - **Achter een reverse proxy:** zorg dat PHP het echte IP-adres van de klant ziet (in de Docker-opzet is dat al ingesteld). Anders telt de bestellimiet per IP alle klanten als een adres.
 

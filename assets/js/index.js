@@ -15,7 +15,8 @@ const skin=()=>{const b=(cfg&&cfg.brand)||{}; // naam, logo en pictogram uit con
   const h=document.querySelector('header');if(b.logo&&h&&!$('lg')){const i=new Image();i.id='lg';i.alt=b.name||'';i.addEventListener('error',()=>i.remove());i.src=b.logo;h.prepend(i)}};
 const foot=()=>{const f=(cfg&&cfg.footer)||{},x=$('ftx');if(!x)return;const p=[];if(f.name)p.push(esc(f.name));if(f.phone)p.push(f.tel?`<a href="tel:${esc(f.tel)}">${esc(f.phone)}</a>`:esc(f.phone));if(f.url)p.push(`<a href="${esc(f.url)}">${esc(f.site)}</a>`);x.innerHTML=p.length?p.join(' &middot; ')+' &middot; ':''}; // voettekst uit config.php
 async function init(){
-  const o=new URLSearchParams(location.search).get('o');
+  const sp=new URLSearchParams(location.search),o=sp.get('o');
+  if(o!==null&&sp.get('b')==='1'){location.replace('zak?nr='+(parseInt(sp.get('z'),10)||0)+'&van='+(parseInt(sp.get('n'),10)||0));return} // oud overzak-label: toont niets van de bestelling, alleen de gewone zakpagina
   if(o!==null)return result(o);
   cfg=await api('api/config');foot();skin();{const ml=$('maplnk');if(ml){if(cfg.maps)ml.href=cfg.maps;if(cfg.pickup){ml.textContent=cfg.pickup;$('pk').hidden=false}}}
   try{ // doorsturen naar het hoofdadres (instelling in het beheer; ?nobase=1 slaat over)

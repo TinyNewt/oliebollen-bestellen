@@ -9,12 +9,16 @@ Hoe een bestelling van bon naar zak naar klant gaat: welke QR-codes er zijn, wat
 | **Bon-QR** (van de klant) | in de bevestigingsmail, op de online bon en op de factuur | `/pickup`: de klant laat hem zien bij het afhalen |
 | **Label-QR** (per overzak) | kolom `QR` in de CSV uit het beheer | `/prep` (inpakken) en `/pickup` (meegeven) |
 
-Beide codes bevatten alleen een internetadres met een willekeurige code van 24 tekens (het `token` van de bestelling). Er staan geen namen, bedragen of andere gegevens in. Wie een QR-code fotografeert, kan er zonder de bestelling zelf niets mee, en de scanpagina's werken alleen na inloggen.
+Beide codes bevatten alleen een internetadres met een willekeurige code van 24 tekens. Er staan geen namen, bedragen of andere gegevens in, en de scanpagina's werken alleen na inloggen.
+
+**De bon-QR en de label-QR hebben een verschillende code.** De bon-QR bevat het `token` van de bestelling: wie die scant ziet de bon (dat is de bedoeling, het is de bon van de klant). De label-QR op een overzak bevat een eigen **zakcode**, die niets opent van de bestelling. Scant een klant (of iemand anders) de zak, dan komt er een gewone pagina met "Smakelijk eten!", een opwarmtip en een weetje, en het zaknummer. Er staan geen naam, adres, telefoonnummer, bedrag of bestelinhoud op. Alleen `/prep`, `/pickup` en `/admin` (na inloggen) kunnen met de zakcode de bestelling vinden.
 
 | Code | Inhoud |
 |---|---|
 | Bon-QR | `BASE_URL/?o=<token>` |
-| Label-QR | `BASE_URL/?o=<token>&b=1&z=<zaknummer>&n=<aantal zakken>` |
+| Label-QR | `BASE_URL/zak?code=<zakcode>&nr=<zaknummer>&van=<aantal zakken>` |
+
+De tekst op die pagina staat in `templates/site/zak.html` en de weetjes (één per regel, er wordt er steeds één uitgekozen) in `templates/site/zak-weetjes.txt`. Labels die u vóór deze wijziging heeft geprint (`?o=<token>&b=1&z=<zaknummer>&n=<aantal zakken>`) blijven in `/prep`, `/pickup` en `/admin` gewoon scanbaar. Scant een klant zo'n oud label, dan toont de site ook alleen de zakpagina. Print voor de zekerheid nieuwe labels, want de oude QR bevat nog wel het token.
 
 `BASE_URL` komt uit `config.php`. Verandert u dat adres nadat er al bonnen zijn gemaild, dan werken de oude QR-codes niet meer op de nieuwe plek.
 

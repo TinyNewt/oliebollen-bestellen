@@ -21,7 +21,7 @@ Het logo op het label komt van `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png`/`log
 | `id=N` | alleen deze bestelling (ook als die al meegegeven is) |
 | `q=tekst` | zoeken over alle dagen, ook al meegegeven: bestelnummer (`17` of `#17`), naam, bedrijfsnaam of telefoonnummer (vanaf 4 cijfers). Maximaal 40 resultaten |
 
-Het antwoord bevat de lijst met dagen (met aantal bestellingen en labels) en de bestellingen van de gekozen dag, **op volgorde van afhalen**: tijdblok, dan bestelnummer. Per bestelling staan de overzakken (`labels`) met de producten, het zaknummer (`n` van `of`) en de QR-tekst. Dezelfde QR als in de CSV-export (`?o=<token>&b=1&z=<zak>&n=<aantal>`).
+Het antwoord bevat de lijst met dagen (met aantal bestellingen en labels) en de bestellingen van de gekozen dag, **op volgorde van afhalen**: tijdblok, dan bestelnummer. Per bestelling staan de overzakken (`labels`) met de producten, het zaknummer (`n` van `of`) en de QR-tekst. Dezelfde QR als in de CSV-export (`/zak?code=<zakcode>&nr=<zak>&van=<aantal>`, zonder token van de bestelling).
 
 Meegenomen worden bestellingen met een afhaaldag die **betaald** zijn, of **onbetaald maar bij afhalen te betalen** (die krijgen op het label NOG AFREKENEN), en die nog niet zijn meegegeven. De indeling in overzakken is dezelfde als in de CSV-export (`packOrder` in `private/js/admin.js`; `packOrderBags` in `api.php` doet hetzelfde, getest op 400 willekeurige bestellingen zonder verschil).
 

@@ -42,9 +42,13 @@ $db->exec("create table if not exists loginfail(k text primary key,n integer,ts 
 $db->exec("create table if not exists audit(id integer primary key autoincrement,ts integer,user text,role text,action text,detail text)");
 $db->exec("create table if not exists orders(id integer primary key autoincrement,name text,phone text,date text,slot text,
  items text,total integer,method text,status text,source text,pay_id text,created integer)");
-foreach (['done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer', 'ownmail integer default 0'] as $c) {
+foreach (['done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer', 'ownmail integer default 0', 'zakcode text'] as $c) {
     try { $db->exec("alter table orders add column $c"); } catch (Exception $e) {} // migraties
 }
+// zakcode: een eigen, willekeurige code per bestelling voor de QR-code op de overzakken. Anders dan 'token' geeft deze code geen toegang tot de bestelling: alleen de medewerkerspagina's (/prep, /pickup, /admin) kunnen er iets mee.
+$db->exec("create index if not exists orders_zakcode on orders(zakcode)");
+$db->exec("create trigger if not exists orders_zakcode_nieuw after insert on orders when new.zakcode is null or new.zakcode='' begin update orders set zakcode=lower(hex(randomblob(12))) where id=new.id; end");
+if ($db->query("select 1 from orders where zakcode is null or zakcode='' limit 1")->fetchColumn()) $db->exec("update orders set zakcode=lower(hex(randomblob(12))) where zakcode is null or zakcode=''"); // bestaande bestellingen krijgen er alsnog een
 $db->exec("create table if not exists lookups(k text,ts integer)");
 $db->exec("create table if not exists invdocs(id integer primary key autoincrement,order_id integer,no text,kind text,ref text,ts integer,data text)"); // eerdere facturen en creditfacturen (vaste momentopname)
 $db->exec("create table if not exists refunds(id integer primary key autoincrement,order_id integer,rid text,amount integer,status text,ts integer,user text,reason text)"); // terugbetalingen via Mollie
@@ -522,6 +526,8 @@ function view($r) {
         'lines' => json_decode($r['items'], true), 'discount' => (int)$r['discount'], 'adjust' => (int)($r['adjust'] ?? 0), 'total' => $t,
         'note' => (string)($r['note'] ?? ''), 'perbag' => json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass, 'due' => dueOf($r), 'credit' => creditOf($r), 'vatRate' => $rate, 'vat' => $v, 'excl' => $t - $v, 'created' => (int)$r['created'], 'status' => $r['status'], 'biz' => json_decode((string)($r['biz'] ?? ''), true) ?: null];
 }
+// Inhoud van de QR-code op een overzak: een gewone pagina van de site (/zak) met de aparte zakcode, zaknummer (nr) en aantal zakken (van). Geen token van de bestelling: wie de zak scant ziet niets van de bestelling.
+function zakUrl($r, $nr, $van) { return rtrim(BASE_URL, '/') . '/zak?code=' . $r['zakcode'] . '&nr=' . (int)$nr . '&van=' . (int)$van; }
 // QR-code als PNG (zonder GD): matrix uit qrcode.php (MIT, Kazuhiko Arase), PNG zelf opgebouwd
 function qrPng($text) {
     if (!is_file(__DIR__ . '/lib/qrcode.php')) throw new Exception('qrcode.php ontbreekt');
@@ -895,7 +901,7 @@ function authPickup() { login(['admin', 'staff', 'pickup']); }
 function pickupState($r) { // bestelling + voortgang van de gescande overzakken (zonder telefoon/e-mail)
     $rows = q("select bag,total from pickup_scans where order_id=? order by bag", [$r['id']])->fetchAll(PDO::FETCH_ASSOC);
     $tot = array_values(array_unique(array_map(function ($x) { return (int)$x['total']; }, $rows)));
-    return ['order' => ['token' => $r['token'], 'id' => (int)$r['id'], 'name' => $r['name'], 'company' => (string)(json_decode((string)($r['biz'] ?? ''), true)['company'] ?? ''), 'date' => $r['date'], 'slot' => $r['slot'],
+    return ['order' => ['token' => $r['token'], 'zak' => (string)($r['zakcode'] ?? ''), 'id' => (int)$r['id'], 'name' => $r['name'], 'company' => (string)(json_decode((string)($r['biz'] ?? ''), true)['company'] ?? ''), 'date' => $r['date'], 'slot' => $r['slot'],
             'lines' => array_map(function ($l) { return ['id' => $l['id'] ?? null, 'name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode($r['items'], true) ?: []),
             'note' => (string)($r['note'] ?? ''), 'perbag' => json_decode((string)($r['perbag'] ?? ''), true) ?: new stdClass,
             'total' => (int)$r['total'], 'due' => dueOf($r), 'credit' => creditOf($r), 'status' => $r['status'], 'paypick' => (int)payAtPick($r), 'done' => (int)$r['done'], 'done_at' => (int)($r['done_at'] ?? 0), 'packed_at' => (int)($r['packed_at'] ?? 0)],
@@ -1054,6 +1060,15 @@ if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aa
     if ($ic !== '') $icons[] = ['src' => $ic, 'sizes' => 'any', 'type' => preg_match('#\.(jpe?g)(\?|$)#i', $ic) ? 'image/jpeg' : (preg_match('#\.webp(\?|$)#i', $ic) ? 'image/webp' : 'image/png'), 'purpose' => 'any'];
     header('Content-Type: application/manifest+json; charset=utf-8'); header('Cache-Control: no-store');
     echo json_encode(['name' => $pg[$seg] . ' - ' . COMPANY_NAME, 'short_name' => $pg[$seg], 'start_url' => $u, 'display' => 'fullscreen', 'display_override' => ['fullscreen', 'standalone'], 'orientation' => 'any', 'background_color' => '#1f5f8b', 'theme_color' => '#1f5f8b', 'icons' => $icons], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($path === 'zak-page') { // wat een klant (of een voorbijganger) ziet na het scannen van de QR-code op een overzak: alleen een vriendelijke tekst. Er wordt niets opgezocht, dus geen naam, adres, telefoonnummer of bedrag.
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+    $nr = (int)($_GET['nr'] ?? 0); $van = (int)($_GET['van'] ?? 0);
+    $zak = ($nr >= 1 && $van >= 1 && $nr <= $van && $van <= 50) ? 'Dit is zak ' . $nr . ' van ' . $van . ' van een online bestelling.' : 'Dit is een zak met een online bestelling.';
+    $wl = is_file(__DIR__ . '/templates/site/zak-weetjes.txt') ? array_values(array_filter(array_map('trim', file(__DIR__ . '/templates/site/zak-weetjes.txt', FILE_IGNORE_NEW_LINES)))) : []; // een weetje per regel, er wordt er steeds een uitgekozen
+    $weetje = $wl ? '<section class="blok"><h2>Wist u dat?</h2><p>' . h($wl[random_int(0, count($wl) - 1)]) . '</p></section>' : '';
+    echo strtr((string)file_get_contents(__DIR__ . '/zak.html'), ['<!--ICONS-->' => faviconTags(), '{{bedrijf}}' => h(COMPANY_NAME), '<!--INHOUD-->' => tpl('site/zak', ['zak' => h($zak), 'weetje' => $weetje, 'link' => h(rtrim(BASE_URL, '/') . '/')])]);
     exit;
 }
 if ($path === 'kijkscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('kijkscherm.html'); exit; } // geen inlog: de pagina zelf bevat geen gegevens, die komen via kijkscherm/data
@@ -1464,7 +1479,7 @@ if ($path === 'labels' && $m === 'GET') {
     $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? '');
     if (!printOn() || !hash_equals(PRINT_KEY, $given)) { usleep(400000); out(['err' => printOn() ? 'Geen toegang: controleer de sleutel.' : 'Zet PRINT_KEY (minimaal 16 tekens) in config.php.'], 403); }
     $s = getS();
-    $cols = 'id,name,date,slot,items,status,done,note,perbag,biz,token,paypick';
+    $cols = 'id,name,date,slot,items,status,done,note,perbag,biz,token,zakcode,paypick';
     $okRow = function ($r) { return ($r['date'] ?? '') !== '' && ($r['status'] === 'paid' || ($r['status'] === 'unpaid' && payAtPick($r))); };
     $dates = [];
     foreach (q("select $cols from orders where status in ('paid','unpaid') and done=0 and date<>'' order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC) as $r) if ($okRow($r)) {
@@ -1495,7 +1510,7 @@ if ($path === 'labels' && $m === 'GET') {
     foreach ($rows as $r) {
         $items = json_decode((string)$r['items'], true) ?: []; $pb = json_decode((string)($r['perbag'] ?? ''), true) ?: []; $biz = json_decode((string)($r['biz'] ?? ''), true) ?: null;
         $ov = packOrderBags($items, $pb, $s['products'], $s['overbag'] ?? 3); $n = count($ov); $labels = [];
-        foreach ($ov as $k => $it) $labels[] = ['n' => $k + 1, 'of' => $n, 'items' => $it, 'qr' => rtrim(BASE_URL, '/') . '/?o=' . $r['token'] . '&b=1&z=' . ($k + 1) . '&n=' . $n];
+        foreach ($ov as $k => $it) $labels[] = ['n' => $k + 1, 'of' => $n, 'items' => $it, 'qr' => zakUrl($r, $k + 1, $n)];
         $wishes = []; foreach ($items as $i) if (!empty($pb[$i['id'] ?? ''])) $wishes[] = $i['name'] . ': ' . (int)$pb[$i['id']] . ' per zakje';
         $orders[] = ['id' => (int)$r['id'], 'name' => ($biz && !empty($biz['company'])) ? $biz['company'] : (string)$r['name'], 'date' => $r['date'], 'slot' => (string)$r['slot'], 'paid' => $r['status'] === 'paid' ? 1 : 0, 'done' => (int)$r['done'],
             'note' => trim((string)($r['note'] ?? '')), 'wishes' => $wishes, 'labels' => $labels];
@@ -1565,9 +1580,10 @@ if (strpos($path, 'prep/') === 0 && $m === 'POST') { // voorbereiden: overzicht 
         out(['orders' => $rows, 'slots' => array_values($s['slots']), 'products' => array_map(function ($p) { return ['id' => $p['id'], 'name' => $p['name']]; }, $s['products'])]);
     }
     if ($path === 'prep/pack') { // ingepakt markeren: met token (QR) of id (knop); packed=false maakt ongedaan
-        $tok = (string)($body['token'] ?? '');
+        $tok = (string)($body['token'] ?? ''); $zk = (string)($body['zak'] ?? ''); // token: de bon van de klant; zak: de code op een overzak-label
         $r = preg_match('/^[0-9a-f]{24}$/', $tok) ? q("select id,name,status,packed_at from orders where token=?", [$tok])->fetch(PDO::FETCH_ASSOC)
-            : (isset($body['id']) ? q("select id,name,status,packed_at from orders where id=?", [(int)$body['id']])->fetch(PDO::FETCH_ASSOC) : false);
+            : (preg_match('/^[0-9a-f]{24}$/', $zk) ? q("select id,name,status,packed_at from orders where zakcode=?", [$zk])->fetch(PDO::FETCH_ASSOC)
+            : (isset($body['id']) ? q("select id,name,status,packed_at from orders where id=?", [(int)$body['id']])->fetch(PDO::FETCH_ASSOC) : false));
         if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
         if (in_array($r['status'], ['cancelled', 'expired'], true)) out(['err' => 'Deze bestelling is geannuleerd of verlopen.'], 400);
         $was = (int)($r['packed_at'] ?? 0);
@@ -1595,8 +1611,9 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
         }
         out(['results' => $res]);
     }
-    $tok = (string)($body['token'] ?? '');
-    $r = preg_match('/^[0-9a-f]{24}$/', $tok) ? q("select * from orders where token=?", [$tok])->fetch(PDO::FETCH_ASSOC) : false;
+    $tok = (string)($body['token'] ?? ''); $zk = (string)($body['zak'] ?? ''); // token: de bon van de klant; zak: de code op een overzak-label
+    $r = preg_match('/^[0-9a-f]{24}$/', $tok) ? q("select * from orders where token=?", [$tok])->fetch(PDO::FETCH_ASSOC)
+        : (preg_match('/^[0-9a-f]{24}$/', $zk) ? q("select * from orders where zakcode=?", [$zk])->fetch(PDO::FETCH_ASSOC) : false);
     if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
     $fresh = function () use ($r) { return q("select * from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC); };
     if ($path === 'pickup/order') out(pickupState($r));
@@ -1769,8 +1786,9 @@ if (strpos($path, 'admin/') === 0) {
     if ($path === 'admin/orders') {
         foreach (q("select id from orders where biz is not null and biz<>'' and (invno is null or invno='') and status in ('paid','unpaid') order by id")->fetchAll(PDO::FETCH_COLUMN) as $i) invEnsure((int)$i); // bestaande zakelijke bestellingen zonder nummer krijgen er alsnog een
         // Standaard alleen het huidige seizoen (scheelt data); ?hist=1 haalt ook vorige seizoenen op; ?token=... haalt één bestelling op, uit elk seizoen
-        $tk = strtolower((string)($_GET['token'] ?? ''));
+        $tk = strtolower((string)($_GET['token'] ?? '')); $zk = strtolower((string)($_GET['zak'] ?? '')); // ?zak=...: de code van een overzak-label
         if (preg_match('/^[0-9a-f]{24}$/', $tk)) $rows = q("select * from orders where token=?", [$tk])->fetchAll(PDO::FETCH_ASSOC);
+        elseif (preg_match('/^[0-9a-f]{24}$/', $zk)) $rows = q("select * from orders where zakcode=?", [$zk])->fetchAll(PDO::FETCH_ASSOC);
         elseif (!empty($_GET['hist'])) $rows = q("select * from orders order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC);
         else $rows = q("select * from orders where created>=? order by date,slot,id", [(int)(getS()['seasonStart'] ?? 0)])->fetchAll(PDO::FETCH_ASSOC);
         $dm = []; foreach (q("select order_id,no,kind,ref,ts,data from invdocs order by id")->fetchAll(PDO::FETCH_ASSOC) as $d) $dm[(int)$d['order_id']][] = ['no' => $d['no'], 'kind' => $d['kind'], 'ref' => (string)$d['ref'], 'ts' => (int)$d['ts'], 'amount' => ($d['kind'] === 'credit' ? -1 : 1) * (int)((json_decode((string)$d['data'], true) ?: [])['total'] ?? 0)];

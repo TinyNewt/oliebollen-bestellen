@@ -118,7 +118,10 @@ async function toggle(id){
   try{const r=await api('pack',{id,packed:!o.packed_at});apply(r);if(r.packed_at)say('Ingepakt: #'+r.id+' '+esc(r.name),'green');else say('Ongedaan gemaakt: #'+r.id+' '+esc(r.name),'orange')}
   catch(e){say(esc(e.message),'red')}
 }
-function parseTok(t){try{const q=new URL(t,location.href).searchParams,o=q.get('o');return /^[0-9a-f]{24}$/.test(o||'')?{tok:o,label:q.get('b')==='1',z:parseInt(q.get('z'),10)||0,n:parseInt(q.get('n'),10)||0}:null}catch(e){return null}}
+// Bon: ...?o=<token>   Overzak-label: .../zak?code=<zakcode>&nr=<nummer>&van=<totaal>   (oud label: ...?o=<token>&b=1&z=<nr>&n=<totaal>)
+function parseTok(t){try{const u=new URL(t,location.href),q=u.searchParams,zk=q.get('code'),o=q.get('o');
+  if(/\/zak\/?$/.test(u.pathname)&&/^[0-9a-f]{24}$/.test(zk||''))return {zak:zk,label:true,z:parseInt(q.get('nr'),10)||0,n:parseInt(q.get('van'),10)||0};
+  return /^[0-9a-f]{24}$/.test(o||'')?{tok:o,label:q.get('b')==='1',z:parseInt(q.get('z'),10)||0,n:parseInt(q.get('n'),10)||0}:null}catch(e){return null}}
 let qs=null,last={c:'',t:0},busy=false;
 async function onCode(text){
   const now=Date.now();if(text===last.c&&now-last.t<3000){last.t=now;return}last={c:text,t:now};
@@ -126,7 +129,7 @@ async function onCode(text){
   try{
     const c=parseTok(text);if(!c){beep(1);say('Onbekende QR-code','red');return}
     if(!c.label){beep(1);say('Dit is de bon van de klant. Scan de QR-code op een zak of verpakking van de bestelling.','red');return} // alleen zaklabels tellen bij het inpakken
-    const r=await api('pack',{token:c.tok});apply(r);
+    const r=await api('pack',c.zak?{zak:c.zak}:{token:c.tok});apply(r);
     if(r.already){beep(1);say('#'+r.id+' '+esc(r.name)+' was al ingepakt (om '+hm(r.packed_at)+')','orange')}
     else{beep();say('Ingepakt: #'+r.id+' '+esc(r.name)+(c.z&&c.n?' (zak '+c.z+' van '+c.n+')':''),'green')}
   }catch(e){beep(1);say(esc(e.message),'red')}

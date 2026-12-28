@@ -195,11 +195,11 @@ def teken_label(order, label, brand="", logo=None, tip=STANDAARD_TIP, groet=STAN
 def voorbeeld_order():
     return {"id": 17, "name": "Jane Doe", "date": "%d-12-31" % _date.today().year, "slot": "20:00 - 20:30", "paid": 1,
             "note": "Graag niet te donker gebakken, bedankt!", "wishes": ["Oliebol: 6 per zakje"],
-            "labels": [{"n": 1, "of": 3, "qr": "https://voorbeeld.nl/?o=0123456789abcdef01234567&b=1&z=1&n=3", "items": [{"name": "Oliebol", "qty": 12}, {"name": "Krenten/rozijnenbol", "qty": 12}, {"name": "Appelbeignet", "qty": 5}]},
-                       {"n": 2, "of": 3, "qr": "https://voorbeeld.nl/?o=0123456789abcdef01234567&b=1&z=2&n=3", "items": [{"name": "Oliebol", "qty": 12}, {"name": "Appelbeignet", "qty": 3}]},
-                       {"n": 3, "of": 3, "qr": "https://voorbeeld.nl/?o=0123456789abcdef01234567&b=1&z=3&n=3", "items": [{"name": "Oliebol", "qty": 6}]}]}
+            "labels": [{"n": 1, "of": 3, "qr": "https://voorbeeld.nl/zak?code=0123456789abcdef01234567&nr=1&van=3", "items": [{"name": "Oliebol", "qty": 12}, {"name": "Krenten/rozijnenbol", "qty": 12}, {"name": "Appelbeignet", "qty": 5}]},
+                       {"n": 2, "of": 3, "qr": "https://voorbeeld.nl/zak?code=0123456789abcdef01234567&nr=2&van=3", "items": [{"name": "Oliebol", "qty": 12}, {"name": "Appelbeignet", "qty": 3}]},
+                       {"n": 3, "of": 3, "qr": "https://voorbeeld.nl/zak?code=0123456789abcdef01234567&nr=3&van=3", "items": [{"name": "Oliebol", "qty": 6}]}]}
 
 
 def voorbeeld_label():
-    return {"n": 1, "of": 3, "qr": "https://voorbeeld.nl/?o=0123456789abcdef01234567&b=1&z=1&n=3",
+    return {"n": 1, "of": 3, "qr": "https://voorbeeld.nl/zak?code=0123456789abcdef01234567&nr=1&van=3",
             "items": [{"name": "Oliebol", "qty": 12}, {"name": "Krenten/rozijnenbol", "qty": 12}, {"name": "Appelbeignet", "qty": 5}]}

@@ -22,9 +22,12 @@ function beep(kind){
     o.connect(g);g.connect(a.destination);o.frequency.value=kind==='bad'?220:880;g.gain.value=.15;o.start();o.stop(a.currentTime+(kind==='bad'?.5:.12));}catch(e){}
 }
 function say(t,cls){$('msg').innerHTML=t?`<div class="ban ${cls||'green'}">${t}</div>`:'';if(t)window.scrollTo({top:0,behavior:'smooth'})}
-// Wat zit er in de QR-code? Bon: ...?o=<token>   Overzak-label: ...?o=<token>&b=1&z=<nr>&n=<totaal>
+// Wat zit er in de QR-code? Bon: ...?o=<token>   Overzak-label: .../zak?code=<zakcode>&nr=<nummer>&van=<totaal>
+// (labels van vóór de zakcode: ...?o=<token>&b=1&z=<nr>&n=<totaal>; die blijven te scannen)
 function parse(t){
   let u;try{u=new URL(t,location.href)}catch(e){return null}
+  const zk=u.searchParams.get('code');
+  if(/\/zak\/?$/.test(u.pathname)&&/^[0-9a-f]{24}$/.test(zk||''))return {zak:zk,label:true,z:parseInt(u.searchParams.get('nr'),10)||0,n:parseInt(u.searchParams.get('van'),10)||0};
   const o=u.searchParams.get('o');if(!/^[0-9a-f]{24}$/.test(o||''))return null;
   return {token:o,label:u.searchParams.get('b')==='1',z:parseInt(u.searchParams.get('z'),10)||0,n:parseInt(u.searchParams.get('n'),10)||0};
 }
@@ -38,24 +41,24 @@ async function onCode(text){
     const c=parse(text);
     if(!c){beep('bad');say('Onbekende QR-code','red');return}
     if(!c.label){ // bon van de klant
-      warn=[];await load(c.token);
+      warn=[];await load({token:c.token});
       if(cur.order.status==='paid'&&!cur.order.done){beep();say('Bon gescand: scan nu de overzakken','green')}
       else beep('bad');
       return;
     }
     // overzak-label
     if(!cur&&viaBag){ // klant heeft geen bon: de bestelling wordt opgezocht via het label van een zak
-      viaBag=false;warn=[];await load(c.token);
+      viaBag=false;warn=[];await load(c.zak?{zak:c.zak}:{token:c.token});
       if(!c.z||!c.n){beep();say('Bestelling van '+esc(cur.order.name)+' geladen. Dit label heeft geen zaknummer: scan de zakken opnieuw of zoek op naam.','orange');return}
     }
     if(!cur){beep('bad');say('Scan eerst de bon van de klant, of kies hieronder "Klant heeft geen QR-code".','orange');return}
-    if(c.token!==cur.order.token){
+    if(c.zak?c.zak!==cur.order.zak:c.token!==cur.order.token){
       beep('bad');let who='een andere bestelling';
-      try{who='bestelling van '+esc((await api('order',{token:c.token})).order.name)}catch(e){}
+      try{who='bestelling van '+esc((await api('order',c.zak?{zak:c.zak}:{token:c.token})).order.name)}catch(e){}
       say('Verkeerde zak! Dit label hoort bij '+who+'.','red');return;
     }
     if(!c.z||!c.n){beep('bad');say('Oud label zonder zaknummer. Exporteer de labels opnieuw uit de beheerpagina.','orange');return}
-    const r=await api('scan',{token:c.token,bag:c.z,total:c.n});
+    const r=await api('scan',{token:cur.order.token,bag:c.z,total:c.n});
     cur=r;
     if(r.already){beep('bad');say('Zak '+c.z+' van '+c.n+' was al gescand','orange')}
     else{beep();say('Zak '+c.z+' van '+c.n+' gescand','green')}
@@ -69,8 +72,8 @@ async function onCode(text){
   }catch(e){beep('bad');say(esc(e.message),'red')}
   finally{busy=false;render()}
 }
-async function load(token){
-  viaBag=false;cur=await api('order',{token});render();
+async function load(id){ // id: een token (tekst) of {token} of {zak}
+  viaBag=false;cur=await api('order',typeof id==='string'?{token:id}:id);render();
 }
 function banner(o){
   let b='';

@@ -300,9 +300,10 @@ function orderCard(o){
 async function lookup(){
   const raw=$('code').value.trim()||(useHL?HL:''), el=$('scan');
   if(!raw){el.innerHTML='';return}
-  const tok=raw.match(/[0-9a-f]{24}/i); let res;
-  if(tok){const t=tok[0].toLowerCase();res=orders.filter(o=>o.token===t);
-    if(!res.length&&!HIST){const one=await api('api/admin/orders?token='+t).catch(()=>[]); // een bon uit een vorig seizoen scannen kan altijd, ook zonder het vinkje
+  const zk=raw.match(/\/zak\/?\?(?:[^#]*&)?code=([0-9a-f]{24})/i); // QR-code van een overzak-label: de zakcode hoort bij één bestelling
+  const tok=zk||raw.match(/[0-9a-f]{24}/i); let res;
+  if(tok){const t=(zk?zk[1]:tok[0]).toLowerCase(),fld=zk?'zakcode':'token',qp=zk?'zak':'token';res=orders.filter(o=>o[fld]===t);
+    if(!res.length&&!HIST){const one=await api('api/admin/orders?'+qp+'='+t).catch(()=>[]); // een bon uit een vorig seizoen scannen kan altijd, ook zonder het vinkje
       if(Array.isArray(one)&&one.length){orders.push(...one);res=one;if($('code').value.trim()!==raw&&(useHL?HL:'')!==raw)return}}}
   else{
     const words=norm(raw).replace(/^#/,'').split(/\s+/).filter(Boolean), dg=ndig(raw), num=/^#?\d+$/.test(raw)?raw.replace('#',''):null;
@@ -365,7 +366,7 @@ async function exportCsv(){
   const head=['Bestelnummer','Naam','Telefoon','Dag','Tijdblok','Pakbon','Betaling','Totaal','QR','Overzak','Opmerking'];
   // één regel per overzak; 'Overzak' = nummer/totaal (leeg als de bestelling in één overzak past)
   const lines=rows.flatMap(o=>{const ov=packOrder(o);return ov.map((it,k)=>[o.id,o.biz&&o.biz.company?o.biz.company:o.name,o.phone,day(o.date),fs(o.slot).replace(/\s*uur\s*$/i,''),it.map(i=>i.qty+' x '+i.name).join('\n'),
-    o.status==='paid'?'Betaald':'Nog te betalen',eur(o.status==='paid'?o.total:(o.due!=null?o.due:o.total)),cfg.base+'/?o='+o.token+'&b=1&z='+(k+1)+'&n='+ov.length,ov.length>1?(k+1)+'/'+ov.length:'',wishes(o)])});
+    o.status==='paid'?'Betaald':'Nog te betalen',eur(o.status==='paid'?o.total:(o.due!=null?o.due:o.total)),cfg.base+'/zak?code='+o.zakcode+'&nr='+(k+1)+'&van='+ov.length,ov.length>1?(k+1)+'/'+ov.length:'',wishes(o)])});
   const csv='\ufeff'+[head,...lines].map(r=>r.map(q).join(sep)).join('\r\n')+'\r\n';
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));

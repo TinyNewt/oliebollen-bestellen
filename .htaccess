@@ -25,7 +25,8 @@ RewriteRule ^pickup$ api.php?path=pickup-page [QSA,L]
 RewriteRule ^kraam$ api.php?path=kraam-page [QSA,L]
 RewriteRule ^kijkscherm$ api.php?path=kijkscherm-page [QSA,L]
 RewriteRule ^klantscherm$ api.php?path=klantscherm-page [QSA,L]
-<FilesMatch "^(config\.php|admin\.html|pickup\.html|prep\.html|kraam\.html|kijkscherm\.html|klantscherm\.html)$">
+RewriteRule ^zak$ api.php?path=zak-page [QSA,L]
+<FilesMatch "^(config\.php|admin\.html|pickup\.html|prep\.html|kraam\.html|kijkscherm\.html|klantscherm\.html|zak\.html)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
