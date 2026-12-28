@@ -858,7 +858,8 @@ const WZS=[
 ];
 const wzDt=()=>{const t=wzPick('wzdt');$('wzdvw').hidden=!t;$('wzdvl').textContent=t==='eur'?'Bedrag in euro':'Percentage'};
 const wzSend=()=>{$('wzemw').hidden=wzPick('wzs')!=='mail'};
-function lkWiz(){WZ={step:0,d:wzNew(),res:null,busy:false,asking:false};$('lkw').hidden=false;document.body.classList.add('dlg-open');wzRender()}
+function lkWiz(){if(!document.body.classList.contains('r-admin'))return; // eenmalige links maken is alleen voor de beheerder
+  WZ={step:0,d:wzNew(),res:null,busy:false,asking:false};$('lkw').hidden=false;document.body.classList.add('dlg-open');wzRender()}
 function wzClose(){WZ=null;$('lkw').hidden=true;document.body.classList.remove('dlg-open')}
 function wzRender(){
   const d=WZ.d,s=WZ.step,S=WZS[s];$('lkwe').textContent='';$('lkwe').style.color='#a8161b';
