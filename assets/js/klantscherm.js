@@ -14,7 +14,7 @@
     if (h) { el.style.height = h + 'px'; el.style.lineHeight = h + 'px'; el.style.padding = '0 2vw'; el.style.overflow = 'hidden'; el.style.whiteSpace = 'nowrap'; }
   }
 
-  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20, beurt: i.beurt || [] }; } // timing komt uit config.php
+  function inst() { var i = (D && D.inst) || {}; return { poll: i.poll || 5, elke: i.elke || 0, duur: i.duur || 10, pauze: i.pauze == null ? 15 : i.pauze, wissel: i.wissel || 7, nieuw: i.nieuw == null ? 30 : i.nieuw, leeg: i.leeg == null ? 1 : i.leeg, leegduur: i.leegduur || 20, beurt: i.beurt || [], dx: i.dx || [] }; } // timing komt uit config.php
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function serverNow() { return D ? new Date((D.now + D.tzoff + (new Date().getTime() - got) / 1000) * 1000) : null; }
@@ -119,16 +119,26 @@
     }
     return pk.idx;
   }
+  // een slide met een eigen (langere) duur maakt zijn ronde langer: ronde n duurt per + extra van de slide die dan aan de beurt is. starts[] onthoudt waar elke ronde begint (in seconden sinds het openen van het scherm).
+  var SC = { key: '', starts: [0] };
+  function vbRound(secs, base, bt, dx) {
+    var key = base + '|' + vbN() + JSON.stringify(bt) + JSON.stringify(dx), st, n, i;
+    if (SC.key !== key) SC = { key: key, starts: [0] };
+    st = SC.starts;
+    while (st[st.length - 1] <= secs) { n = st.length - 1; st.push(st[n] + base + (dx[vbPick(n, bt)] || 0)); }
+    for (i = st.length - 2; i > 0 && st[i] > secs; i--);
+    return { n: i, start: st[i], len: st[i + 1] - st[i] };
+  }
   function vbCheck() {
-    var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs, bt;
+    var I = inst(), now = new Date().getTime(), on = false, idx = 0, per = I.elke, du, secs, bt, rd;
     if (per > 0 && vbN() > 0) {
       secs = Math.floor((now + SKIP - START) / 1000); bt = vbBeurt(I.beurt);
       if (I.leeg && D && !D.open.length && !D.ready.length) {
         // niets in de wachtrij: alleen de meldingen, steeds de volgende
-        du = Math.max(3, I.leegduur); on = true; idx = vbPick(Math.floor(secs / du), bt);
+        du = Math.max(3, I.leegduur); on = true; rd = vbRound(secs, du, bt, I.dx); idx = vbPick(rd.n, bt);
       } else {
         du = Math.max(1, Math.min(I.duur, per - 1));
-        on = secs % per >= per - du; idx = vbPick(Math.floor(secs / per), bt);
+        rd = vbRound(secs, per, bt, I.dx); on = secs - rd.start >= per - du; idx = vbPick(rd.n, bt);
       }
       if (on && idx < vbList.length && now < holdUntil) on = false; // net een wijziging in de nummers: geen gewone melding (een 'te laat'-melding gaat wel door)
     }
@@ -136,11 +146,11 @@
   }
   // Alleen in het live voorbeeld (beheer): knop 'Volgende'. Zet de klok van het scherm door naar het begin van de volgende stap: van de nummers naar de melding, van de melding naar de volgende beurt.
   function vbSkip() {
-    var I = inst(), per = I.elke, s, du, r, nxt;
+    var I = inst(), per = I.elke, s, du, r, nxt, bt = vbBeurt(I.beurt);
     if (!(per > 0 && vbN() > 0)) return;
     s = (new Date().getTime() + SKIP - START) / 1000;
-    if (I.leeg && D && !D.open.length && !D.ready.length) { du = Math.max(3, I.leegduur); nxt = (Math.floor(s / du) + 1) * du; }
-    else { du = Math.max(1, Math.min(I.duur, per - 1)); r = Math.floor(s / per) * per; nxt = (s - r < per - du) ? r + per - du : r + per; }
+    if (I.leeg && D && !D.open.length && !D.ready.length) { du = Math.max(3, I.leegduur); r = vbRound(s, du, bt, I.dx); nxt = r.start + r.len; }
+    else { du = Math.max(1, Math.min(I.duur, per - 1)); r = vbRound(s, per, bt, I.dx); nxt = (s - r.start < per - du) ? r.start + per - du : r.start + r.len; }
     SKIP += Math.ceil((nxt - s) * 1000) + 30;
     vbCheck();
   }

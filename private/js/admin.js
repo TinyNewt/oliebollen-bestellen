@@ -928,6 +928,7 @@ async function ksSettings(){ // timing en slides uit het beheer laden
     const extra=x.kind==='online'?'Pas zichtbaar vanaf <input class="ksx" type="number" min="1" max="50" value="'+x.x+'"> te late online bestellingen.'
       :x.kind==='kraam'?'Pas zichtbaar als minstens <input class="ksv" type="number" min="1" max="50" value="'+x.v+'"> kraambestellingen langer dan <input class="ksx" type="number" min="1" max="240" value="'+x.x+'"> minuten openstaan.':'';
     return `<div class="ksr" data-n="${esc(x.n)}" data-kind="${x.kind}"><div class="ksh"><label><input type="checkbox" class="kson"${x.on?' checked':''}> <b>${esc(x.label)}</b></label> <button data-onclick="ksPick('${esc(x.n)}')">Bekijken</button></div>`
+      +(te?'':`<div><small>Blijft <input class="ksd" type="number" min="3" max="300" value="${x.d||''}" placeholder="-"> seconden in beeld (leeg = de gewone slideduur).</small></div>`)
       +`<div><small>${te?'Komt op elke':'Komt extra vaak terug: elke'} <input class="ksk" type="number" min="${te?2:0}" max="100" value="${x.k||''}"${te?'':' placeholder="-"'}>e beurt${te?' (alleen als het speelt)':''}.</small></div>`
       +(extra?`<div><small>${extra}</small></div>`:'')+'</div>'}).join('');
   $('kcm').textContent='';
@@ -938,7 +939,7 @@ function ksBody(){ // de instellingen zoals ze nu in het formulier staan: {b} of
   if(ov<3)return {err:'Vul bij "Nummers zichtbaar" minstens 3 seconden in.'};
   b.overzicht=ov;b.beurt=$('kc-slides').checked?ov+du:0; // een ronde = overzicht + slide; geen slides = beurt 0
   document.querySelectorAll('#ksrows .ksr').forEach(r=>{const on=r.querySelector('.kson').checked,k=r.querySelector('.ksk').value,x=r.querySelector('.ksx'),kind=r.dataset.kind;
-    if(kind==='melding')b.slides[r.dataset.n]={on,k};else b[kind]=kind==='online'?{on,k,vanaf:x.value}:{on,k,min:x.value,vanaf:r.querySelector('.ksv').value}});
+    if(kind==='melding')b.slides[r.dataset.n]={on,k,d:r.querySelector('.ksd').value};else b[kind]=kind==='online'?{on,k,vanaf:x.value}:{on,k,min:x.value,vanaf:r.querySelector('.ksv').value}});
   return {b}}
 async function ksSave(){
   const r=ksBody();if(r.err){$('kcm').textContent=r.err;return}const b=r.b;
