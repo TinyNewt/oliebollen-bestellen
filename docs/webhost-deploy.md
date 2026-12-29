@@ -21,7 +21,7 @@ Een GitHub-workflow zet de site in de map van de webhost (standaard `public_html
    | `DEPLOY_DIR` | map op de webhost (`public_html/bestel`) |
    | `DEPLOY_PROTOCOL` | `sftp` (standaard) of `ftps` |
    | `DEPLOY_PORT` | poort (22 voor sftp, 21 voor ftps) |
-   | `SITE_URL` | adres van de site voor de controles (`https://besteloliebol.nl`) |
+   | `SITE_URL` | adres van de site voor de controles (`https://betsel.arnoldsfunenfoods.nl`) |
    | `DEPLOY_BACKUPS` | hoeveel back-ups bewaard blijven (30) |
    | `DEPLOY_HOSTKEY` | de vaste hostsleutel van de server, zie hieronder |
 

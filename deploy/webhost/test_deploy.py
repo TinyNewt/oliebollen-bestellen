@@ -395,7 +395,7 @@ def test_instellingen_vragen_om_ontbrekende_geheimen():
     with pytest.raises(deploy.Fout, match="DEPLOY_HOST"):
         deploy.instellingen({})
     c = deploy.instellingen({"DEPLOY_HOST": "h", "DEPLOY_USER": "u", "DEPLOY_PASS": "p"})
-    assert (c["protocol"], c["poort"], c["map"], c["site"]) == ("sftp", 22, "public_html/bestel", "https://besteloliebol.nl")
+    assert (c["protocol"], c["poort"], c["map"], c["site"]) == ("sftp", 22, "public_html/bestel", "https://betsel.arnoldsfunenfoods.nl")
     c = deploy.instellingen({"DEPLOY_HOST": "h", "DEPLOY_USER": "u", "DEPLOY_PASS": "p", "DEPLOY_PROTOCOL": "ftps"})
     assert c["poort"] == 21
     with pytest.raises(deploy.Fout):

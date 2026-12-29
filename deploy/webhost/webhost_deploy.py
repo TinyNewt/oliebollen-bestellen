@@ -14,7 +14,7 @@ Instellingen komen uit omgevingsvariabelen (in GitHub: secrets en variables, zie
     DEPLOY_PORT       standaard 22 (sftp) of 21 (ftps)
     DEPLOY_DIR        map op de webhost, standaard public_html/bestel
     DEPLOY_HOSTKEY    vaste hostsleutel (SHA256:... of een regel uit known_hosts); leeg = onthouden en tonen
-    SITE_URL          adres van de site voor de controles, standaard https://besteloliebol.nl
+    SITE_URL          adres van de site voor de controles, standaard https://betsel.arnoldsfunenfoods.nl
     DEPLOY_BACKUPS    aantal back-ups dat bewaard blijft (standaard 30)
 
 Veiligheid: config.php en alles in data/ (behalve data/.htaccess) worden nooit geschreven of gewist, er wordt niets
@@ -588,7 +588,7 @@ def instellingen(env):
         "poort": int(env.get("DEPLOY_PORT") or (22 if protocol == "sftp" else 21)),
         "map": (env.get("DEPLOY_DIR") or "public_html/bestel").strip(),
         "hostsleutel": (env.get("DEPLOY_HOSTKEY") or "").strip(),
-        "site": (env.get("SITE_URL") or "https://besteloliebol.nl").strip(),
+        "site": (env.get("SITE_URL") or "https://betsel.arnoldsfunenfoods.nl").strip(),
         "bewaar": int(env.get("DEPLOY_BACKUPS") or 30),
         "nieuw": env.get("DEPLOY_NIEUW") == "1",
         "webcheck": env.get("DEPLOY_WEBCHECK") != "0",
