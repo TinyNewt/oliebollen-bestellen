@@ -206,7 +206,7 @@ function show(j){
     ${dn?'':`<div class="card" data-style="text-align:center"><div id="qr"></div><small>Laat deze QR-code zien bij het afhalen.</small></div>`}
     <p class="np"><button class="btn" data-onclick="print()">Bon afdrukken</button>${o.biz?` <a class="btn" href="api/invoice/${o.token}" target="_blank">Factuur bekijken / PDF</a>`:''}</p>
     ${o.email&&!dn?`<p class="np">Uw bevestiging en bon is per e-mail gestuurd naar <b>${esc(o.email)}</b> (kijk ook in uw spammap). Laat bij het afhalen de QR-code zien.</p>`:''}`;
-    if(!dn){const qr=qrcode(0,'M');qr.addData(new URL('./?o='+o.token,location.href).href);qr.make();
+    if(!dn){const qr=qrcode(0,'M');qr.addData((cfg.base?cfg.base.replace(/\/$/,'')+'/':new URL('./',location.href).href)+'?o='+o.token); // het ingestelde BASE_URL, niet het adres in de adresbalkqr.make();
     $('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});}
   }else if(j.state==='failed'){
     A.innerHTML=`<h2 class="err">✖ Uw bestelling is niet gelukt</h2>

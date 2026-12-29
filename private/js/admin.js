@@ -13,7 +13,7 @@ let PG=1,HLJUMP=true;const PS=10,pg1=()=>{PG=1},goPg=n=>{PG+=n;render();const e=
 const HL=(location.search.match(/[?&]c=([0-9a-f]{24})/)||[])[1]||'';
 
 async function load(){
-  cfg=await api('api/config'); orders=await api('api/admin/orders'+(HIST?'?hist=1':''));
+  cfg=await api('api/config');pageUrls(); orders=await api('api/admin/orders'+(HIST?'?hist=1':''));
   const us=await api('api/admin/usage'); Object.assign(cfg,us.priv||{});cfg.plimit=us.plimit;cfg.sold=us.sold;seasTxt(); cfg.pused=us.pused; cfg.products=us.products; wkLoad();
   if(!$('md').options.length)init();else syncLists();
   $('hist').checked=HIST;seasTxt();buildFilter();render();
@@ -628,7 +628,8 @@ async function autoRefresh(){
 setInterval(autoRefresh,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});
 $('auto').checked=AUTO;whoami();load();
-document.querySelectorAll('#pagelist td.pu').forEach(td=>{td.textContent=new URL(td.dataset.p||'',location.href.replace(/admin\/?$/,'')).href});
+function pageUrls(){document.querySelectorAll('#pagelist td.pu').forEach(td=>{td.textContent=new URL(td.dataset.p||'',baseUrl()).href})}
+pageUrls();
 
 /* ---------- eenmalige bestel-links ---------- */
 let lkT=0;
@@ -649,7 +650,8 @@ function lkPreview(){clearTimeout(lkT);lkT=setTimeout(async()=>{
   if(j.err)return;$('lksub').textContent=j.subject;$('lkpre').innerHTML=UI.ns(j.before);$('lkpost').innerHTML=UI.ns(j.after);
   document.querySelectorAll('#lkpre a,#lkpost a').forEach(x=>{x.removeAttribute('href');x.style.pointerEvents='none';x.style.cursor='default'}) // voorbeeld: links zijn niet te klikken
   }, 250)}
-const lkUrl=t=>new URL('./?k='+t,location.href.replace(/admin\/?(\?.*)?$/,'')).href;
+function baseUrl(){return cfg&&cfg.base?cfg.base.replace(/\/$/,'')+'/':location.href.replace(/admin\/?(\?.*)?$/,'')} // het ingestelde BASE_URL uit config.php
+const lkUrl=t=>baseUrl()+'?k='+t;
 function lkDesc(l){ // korte beschrijving van de afhaaltijd van een link
   if(!l.choose)return day(l.date)+' '+String(l.date).slice(0,4)+', '+esc(fs(l.slot));
   let x=null,y=null;try{x=JSON.parse(l.cdates||'null')}catch(e){}try{y=JSON.parse(l.xdates||'null')}catch(e){}

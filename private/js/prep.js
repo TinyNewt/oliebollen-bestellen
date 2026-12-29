@@ -55,7 +55,8 @@ function overview(day){
   const body=rows.map(r=>`<tr><td>${esc(r.s)}</td><td>${r.n}</td>${used.map(p=>`<td>${r.q[p]||'-'}</td>`).join('')}${sgT?`<td class="sgc">${r.sg||'-'}</td>`:''}</tr>`).join('');
   const foot=`<tr class="tot"><td>Totaal</td><td>${os.length}</td>${used.map(p=>`<td>${tot[p]}</td>`).join('')}${sgT?`<td class="sgc">${sgT}</td>`:''}</tr>`;
   const notes=os.filter(o=>o.note||Object.keys(o.perbag||{}).length);
-  return `<div class="page card"><h2>Voorbereiding ${esc(dayName(day))}</h2>
+  const wide=used.length+(sgT?1:0)+2>=9; // negen of meer kolommen: deze pagina liggend afdrukken
+  return `<div class="page card${wide?' wide':''}"><h2>Voorbereiding ${esc(dayName(day))}</h2>
    <div class="sub">${os.length} bestellingen${sgT?` &middot; poedersuiker: <b>${sgT}</b> ${sgT===1?'zakje':'zakjes'}`:''} &middot; afgedrukt ${new Date().toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})}</div>
    <div class="tw"><table class="${used.length+(sgT?1:0)+2>=9?'dn2':used.length+(sgT?1:0)+2>=7?'dn1':''}"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
    <div class="legend">${used.map(p=>`<span><i data-style="background:${col(p)}"></i>${esc(p)}</span>`).join('')}</div>
@@ -79,7 +80,7 @@ function stacked(rows,used,col){
     g+=`<text x="${x+bw/2}" y="${y-5}" font-size="17" text-anchor="middle" font-weight="800" fill="#2a1a10">${sum}</text>`;
     g+=`<text x="${x+bw/2}" y="${H-B+20}" font-size="15" text-anchor="middle" fill="#444">${esc(shortSlot(r.s))}</text>`;
   });
-  return `<div data-style="margin-top:8px"><b>Stuks per tijdblok</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stuks per tijdblok">${g}</svg></div>`;
+  return `<div class="ch" data-style="margin-top:8px"><b>Stuks per tijdblok</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stuks per tijdblok">${g}</svg></div>`;
 }
 // horizontale balken: totaal per product
 function totalsBars(used,tot,col){
@@ -87,7 +88,7 @@ function totalsBars(used,tot,col){
   const W=720,rh=36,H=used.length*rh+8,L=170,mx=Math.max(...used.map(p=>tot[p]));let g='';
   used.forEach((p,i)=>{const y=4+i*rh,w=(W-L-60)*tot[p]/mx;
     g+=`<text x="${L-8}" y="${y+18}" font-size="17" text-anchor="end" fill="#2a1a10">${esc(p)}</text><rect x="${L}" y="${y+3}" width="${w}" height="20" fill="${col(p)}" rx="4"/><text x="${L+w+6}" y="${y+18}" font-size="18" font-weight="800" fill="#2a1a10">${tot[p]}</text>`});
-  return `<div data-style="margin-top:8px"><b>Totaal per product</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Totaal per product">${g}</svg></div>`;
+  return `<div class="ch" data-style="margin-top:8px"><b>Totaal per product</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Totaal per product">${g}</svg></div>`;
 }
 // ---- Inpakken ----
 function renderList(){
