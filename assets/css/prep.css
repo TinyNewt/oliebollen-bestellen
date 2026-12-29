@@ -55,13 +55,13 @@ h3.slot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ch{break-inside:avoid}
 @media print{
   body{background:#fff;font-size:16px}
-  #ov th,#ov td{padding:9px 8px;font-size:20px}#ov th{font-size:16px}
+  #ov th,#ov td{padding:9px 8px;font-size:26px}#ov th{font-size:19px}
   .page h2{font-size:28px}.sub{font-size:16px}.legend{font-size:16px}.legend i{width:15px;height:15px}
   #ov .sum,.sum{font-size:16px}
   .tw{overflow:visible}
   .page.wide .ch svg{max-height:270px;display:block;margin:0 auto}
-  #ov table.dn1 th,#ov table.dn1 td{padding:8px 5px;font-size:18px}#ov table.dn1 th{font-size:14px}
-  #ov table.dn2 th,#ov table.dn2 td{padding:8px 5px;font-size:18px}#ov table.dn2 th{font-size:15px}
+  #ov table.dn1 th,#ov table.dn1 td{padding:8px 5px;font-size:23px}#ov table.dn1 th{font-size:16px}
+  #ov table.dn2 th,#ov table.dn2 td{padding:8px 5px;font-size:22px}#ov table.dn2 th{font-size:16px}
   .noprint,header,#pk{display:none!important}
   #ov{display:block!important}
   main{max-width:none;padding:0}
