@@ -511,11 +511,12 @@ function brandUrl($u) {
     if (preg_match('#^[A-Za-z0-9_./-]+$#', $u) && strpos($u, '..') === false) return rtrim(BASE_URL, '/') . '/' . ltrim($u, '/');
     return '';
 }
-function faviconTags() { $i = brandUrl(ICON_URL); return $i === '' ? '' : tpl('site/favicons', ['icon' => h($i)]); }
-function brandInfo() { return ['name' => COMPANY_NAME, 'logo' => brandUrl(LOGO_URL), 'icon' => brandUrl(ICON_URL)]; }
+function iconUrl() { $u = mb_substr(trim((string)(getS()['iconUrl'] ?? '')), 0, 500); return brandUrl($u !== '' ? $u : ICON_URL); } // pictogram: het adres uit het beheer gaat voor ICON_URL
+function faviconTags() { $i = iconUrl(); return $i === '' ? '' : tpl('site/favicons', ['icon' => h($i)]); }
+function brandInfo() { return ['name' => COMPANY_NAME, 'logo' => brandUrl(LOGO_URL), 'icon' => iconUrl()]; }
 function imgSrc() { // toegestane afbeeldingsbronnen in de Content-Security-Policy: eigen site plus de host van logo en pictogram
     $o = ["'self'"];
-    foreach ([brandUrl(LOGO_URL), brandUrl(ICON_URL)] as $u) if (preg_match('#^(https?://[^/]+)#i', $u, $m) && !in_array($m[1], $o, true)) $o[] = $m[1];
+    foreach ([brandUrl(LOGO_URL), iconUrl()] as $u) if (preg_match('#^(https?://[^/]+)#i', $u, $m) && !in_array($m[1], $o, true)) $o[] = $m[1];
     return implode(' ', $o);
 }
 function servePage($f) { // beheerpagina's: pictogrammen en bedrijfsnaam uit config.php invullen
@@ -1069,7 +1070,7 @@ if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aa
     $pg = ['kijkscherm' => 'Inpakken', 'klantscherm' => 'Uw bestelling', 'kraam' => 'Kraam'];
     $seg = basename((string)parse_url($u, PHP_URL_PATH));
     if (!preg_match('#^/(?!/)[A-Za-z0-9/_.-]*(\?[^\s"<>\\\\\x00-\x1f]*)?$#', $u) || !isset($pg[$seg]) || strlen($u) > 300) out(['err' => 'Ongeldige link'], 400);
-    $ic = brandUrl(ICON_URL); $icons = [];
+    $ic = iconUrl(); $icons = [];
     if ($ic !== '') $icons[] = ['src' => $ic, 'sizes' => 'any', 'type' => preg_match('#\.(jpe?g)(\?|$)#i', $ic) ? 'image/jpeg' : (preg_match('#\.webp(\?|$)#i', $ic) ? 'image/webp' : 'image/png'), 'purpose' => 'any'];
     header('Content-Type: application/manifest+json; charset=utf-8'); header('Cache-Control: no-store');
     echo json_encode(['name' => $pg[$seg] . ' - ' . COMPANY_NAME, 'short_name' => $pg[$seg], 'start_url' => $u, 'display' => 'fullscreen', 'display_override' => ['fullscreen', 'standalone'], 'orientation' => 'any', 'background_color' => '#1f5f8b', 'theme_color' => '#1f5f8b', 'icons' => $icons], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -1971,8 +1972,9 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
-        foreach (['bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
+        foreach (['iconUrl' => 500, 'bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
         if ($body['bonLogo'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['bonLogo'])) out(['err' => 'Ongeldig logo-adres. Gebruik bijvoorbeeld https://uwsite.nl/logo.png.'], 400);
+        if ($body['iconUrl'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['iconUrl'])) out(['err' => 'Ongeldig adres van het pictogram. Gebruik bijvoorbeeld https://uwsite.nl/icoon.png.'], 400);
         if (preg_match('/\.svg(\?|$)/i', $body['bonLogo'])) out(['err' => 'Een SVG-logo kan niet geprint worden. Gebruik een PNG, JPG of WebP.'], 400);
         $body['seasonStopped'] = isset($body['seasonStopped']) ? (bool)$body['seasonStopped'] : (bool)(getS()['seasonStopped'] ?? false); // blijft behouden
         $body['seasonStart'] = isset($body['seasonStart']) ? (int)$body['seasonStart'] : (int)(getS()['seasonStart'] ?? 0); // blijft behouden

@@ -57,7 +57,7 @@ function overview(day){
   const notes=os.filter(o=>o.note||Object.keys(o.perbag||{}).length);
   return `<div class="page card"><h2>Voorbereiding ${esc(dayName(day))}</h2>
    <div class="sub">${os.length} bestellingen${sgT?` &middot; poedersuiker: <b>${sgT}</b> ${sgT===1?'zakje':'zakjes'}`:''} &middot; afgedrukt ${new Date().toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})}</div>
-   <div class="tw"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
+   <div class="tw"><table class="${used.length+(sgT?1:0)+2>=9?'dn2':used.length+(sgT?1:0)+2>=7?'dn1':''}"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
    <div class="legend">${used.map(p=>`<span><i data-style="background:${col(p)}"></i>${esc(p)}</span>`).join('')}</div>
    ${stacked(rows,used,col)}
    ${totalsBars(used,tot,col)}
@@ -68,25 +68,25 @@ function nice(m){if(m<=5)return 5;const p=Math.pow(10,Math.floor(Math.log10(m)))
 // gestapelde staafgrafiek: stuks per tijdblok, per product een kleur
 function stacked(rows,used,col){
   if(!rows.length)return '';
-  const W=720,H=270,L=40,R=10,T=22,B=44,pw=W-L-R,ph=H-T-B;
+  const W=720,H=290,L=46,R=10,T=26,B=48,pw=W-L-R,ph=H-T-B;
   const mx=nice(Math.max(...rows.map(r=>used.reduce((a,p)=>a+(r.q[p]||0),0))));
   const bw=Math.min(60,pw/rows.length*.7), step=pw/rows.length;
   let g='';
-  for(let i=0;i<=4;i++){const v=mx/4*i,y=T+ph-ph*v/mx;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#ddd"/><text x="${L-5}" y="${y+4}" font-size="11" text-anchor="end" fill="#666">${Math.round(v)}</text>`}
+  for(let i=0;i<=4;i++){const v=mx/4*i,y=T+ph-ph*v/mx;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#ddd"/><text x="${L-5}" y="${y+4}" font-size="15" text-anchor="end" fill="#666">${Math.round(v)}</text>`}
   rows.forEach((r,i)=>{
     const x=L+step*i+(step-bw)/2;let y=T+ph,sum=0;
-    used.forEach(p=>{const v=r.q[p]||0;if(!v)return;const h=ph*v/mx;y-=h;sum+=v;g+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="${col(p)}" rx="2"/>`;if(h>14)g+=`<text x="${x+bw/2}" y="${y+h/2+4}" font-size="11" text-anchor="middle" fill="#fff" font-weight="700">${v}</text>`});
-    g+=`<text x="${x+bw/2}" y="${y-5}" font-size="12" text-anchor="middle" font-weight="800" fill="#2a1a10">${sum}</text>`;
-    g+=`<text x="${x+bw/2}" y="${H-B+16}" font-size="11" text-anchor="middle" fill="#444">${esc(shortSlot(r.s))}</text>`;
+    used.forEach(p=>{const v=r.q[p]||0;if(!v)return;const h=ph*v/mx;y-=h;sum+=v;g+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="${col(p)}" rx="2"/>`;if(h>14)g+=`<text x="${x+bw/2}" y="${y+h/2+5}" font-size="15" text-anchor="middle" fill="#fff" font-weight="700">${v}</text>`});
+    g+=`<text x="${x+bw/2}" y="${y-5}" font-size="17" text-anchor="middle" font-weight="800" fill="#2a1a10">${sum}</text>`;
+    g+=`<text x="${x+bw/2}" y="${H-B+20}" font-size="15" text-anchor="middle" fill="#444">${esc(shortSlot(r.s))}</text>`;
   });
   return `<div data-style="margin-top:8px"><b>Stuks per tijdblok</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stuks per tijdblok">${g}</svg></div>`;
 }
 // horizontale balken: totaal per product
 function totalsBars(used,tot,col){
   if(!used.length)return '';
-  const W=720,rh=30,H=used.length*rh+8,L=150,mx=Math.max(...used.map(p=>tot[p]));let g='';
+  const W=720,rh=36,H=used.length*rh+8,L=170,mx=Math.max(...used.map(p=>tot[p]));let g='';
   used.forEach((p,i)=>{const y=4+i*rh,w=(W-L-60)*tot[p]/mx;
-    g+=`<text x="${L-8}" y="${y+18}" font-size="13" text-anchor="end" fill="#2a1a10">${esc(p)}</text><rect x="${L}" y="${y+3}" width="${w}" height="20" fill="${col(p)}" rx="4"/><text x="${L+w+6}" y="${y+18}" font-size="14" font-weight="800" fill="#2a1a10">${tot[p]}</text>`});
+    g+=`<text x="${L-8}" y="${y+18}" font-size="17" text-anchor="end" fill="#2a1a10">${esc(p)}</text><rect x="${L}" y="${y+3}" width="${w}" height="20" fill="${col(p)}" rx="4"/><text x="${L+w+6}" y="${y+18}" font-size="18" font-weight="800" fill="#2a1a10">${tot[p]}</text>`});
   return `<div data-style="margin-top:8px"><b>Totaal per product</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Totaal per product">${g}</svg></div>`;
 }
 // ---- Inpakken ----
