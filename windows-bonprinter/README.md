@@ -9,6 +9,7 @@ Een label is zo lang als nodig is (een lange opmerking of veel regels geven een 
 ## Wat het doet
 
 - **Alle labels van een dag** afdrukken, of alleen de **geselecteerde bestellingen**.
+  Bij het afdrukken kiest u **Achter elkaar** (alles in een keer) of **Een voor een**: na elk label wacht het programma met een venstertje (toont bestelling en zak, en welk label er daarna komt) tot u op Volgende klikt of Enter drukt, zodat u het label meteen op de zak plakt. Uw keuze wordt onthouden.
 - **Een bestelling zoeken** op bestelnummer (`17` of `#17`), naam, bedrijfsnaam of (een deel van het) telefoonnummer, over alle dagen heen. Ook bestellingen die al meegegeven zijn worden gevonden, handig voor een herdruk. Klik het resultaat aan en druk af (of dubbelklik). Een leeg zoekveld en *Zoeken* brengt u terug bij de dagen.
 - Altijd in de **volgorde van afhalen**: tijdblok, dan bestelnummer, dan zaknummer.
 - Per overzak een label, met `1/3`, `2/3` enzovoort. Op **elk label staat de hele bestelling** (alle zakken bij elkaar), niet alleen wat in die zak zit. Het zaknummer geeft aan welke zak het is. De indeling in overzakken is dezelfde als in de CSV-export van de beheerpagina.

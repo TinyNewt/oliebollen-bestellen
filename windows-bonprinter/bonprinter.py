@@ -286,13 +286,30 @@ class Venster:
         p = self.printer()
         if not p:
             return
-        if not self.mb.askyesno("Afdrukken", "%s afdrukken voor %s op %s?" % (label_core.meervoud(len(lijst), "label", "labels"), titel, p)):
+        modus = self.kies_modus(label_core.meervoud(len(lijst), "label", "labels"), titel, p)
+        if not modus:
             return
+        self.cfg["druk_modus"] = modus
+        try:
+            label_config.bewaar(self.cfg)
+        except OSError:
+            pass
+        een = modus == "een" and len(lijst) > 1
 
         def werk():
             ims = label_core.afbeeldingen(data, lijst)
-            label_core.print_lijst(p, ims, lambda k, n: self.q.put(lambda: self.zet("Label %d van %d afgedrukt" % (k, n))))
-            return len(ims)
+            if not een:
+                label_core.print_lijst(p, ims, lambda k, n: self.q.put(lambda: self.zet("Label %d van %d afgedrukt" % (k, n))))
+                return len(ims)
+            gedaan = 0
+            for k, im in enumerate(ims):
+                label_core.print_lijst(p, [im])
+                gedaan = k + 1
+                if gedaan >= len(ims):
+                    break
+                if not self.wacht_volgende(lijst, k):
+                    break
+            return gedaan
 
         def klaar(n, f):
             if f:
@@ -300,6 +317,72 @@ class Venster:
             self.zet("Klaar: %s afgedrukt." % label_core.meervoud(n, "label", "labels"))
             self.mb.showinfo("Klaar", "%s afgedrukt." % label_core.meervoud(n, "label", "labels"))
         self.thread(werk, klaar, "Bezig met tekenen en afdrukken ...")
+
+    def kies_modus(self, aantal, titel, printer):
+        """Vraagt hoe er afgedrukt wordt: achter elkaar of een voor een. Geeft 'samen', 'een' of None (annuleren)."""
+        tk, ttk = self.tk, self.ttk
+        w = tk.Toplevel(self.root)
+        w.title("Afdrukken")
+        w.transient(self.root)
+        w.resizable(False, False)
+        ttk.Label(w, text="%s afdrukken voor %s op %s?" % (aantal, titel, printer), padding=(12, 12, 12, 6), wraplength=420).pack(anchor="w")
+        var = tk.StringVar(value=self.cfg.get("druk_modus", "samen"))
+        ttk.Radiobutton(w, text="Achter elkaar (alles in een keer)", variable=var, value="samen").pack(anchor="w", padx=16)
+        ttk.Radiobutton(w, text="Een voor een (na elk label wacht ik op u, zodat u het meteen op de zak plakt)", variable=var, value="een").pack(anchor="w", padx=16, pady=(2, 8))
+        uit = {"modus": None}
+
+        def ok():
+            uit["modus"] = var.get()
+            w.destroy()
+        rij = ttk.Frame(w, padding=12)
+        rij.pack(fill="x")
+        b = ttk.Button(rij, text="Afdrukken", command=ok)
+        b.pack(side="right")
+        ttk.Button(rij, text="Annuleren", command=w.destroy).pack(side="right", padx=6)
+        w.bind("<Return>", lambda e: ok())
+        w.bind("<Escape>", lambda e: w.destroy())
+        b.focus_set()
+        w.grab_set()
+        self.root.wait_window(w)
+        return uit["modus"]
+
+    def wacht_volgende(self, lijst, k):
+        """Draait op de achtergrond: toont na label k (0-based) een venstertje en wacht tot de gebruiker Volgende of Stop kiest. True = door."""
+        klaar = threading.Event()
+        antwoord = {"door": False}
+
+        def beschrijf(i):
+            o, lb = lijst[i]
+            zak = " (zak %d van %d)" % (lb["n"], lb["of"]) if lb.get("of", 1) > 1 else ""
+            return "#%s %s%s" % (o["id"], o.get("name") or "", zak)
+
+        def toon():
+            tk, ttk = self.tk, self.ttk
+            w = tk.Toplevel(self.root)
+            w.title("Een voor een afdrukken")
+            w.transient(self.root)
+            w.attributes("-topmost", True)
+            w.resizable(False, False)
+
+            def kies(door):
+                antwoord["door"] = door
+                w.destroy()
+                klaar.set()
+            ttk.Label(w, text="Label %d van %d is afgedrukt:\n%s\n\nPlak het op de zak.\nVolgende: %s" % (k + 1, len(lijst), beschrijf(k), beschrijf(k + 1)),
+                      padding=14, justify="left").pack(anchor="w")
+            rij = ttk.Frame(w, padding=(14, 0, 14, 12))
+            rij.pack(fill="x")
+            b = ttk.Button(rij, text="Volgende label afdrukken", command=lambda: kies(True))
+            b.pack(side="right")
+            ttk.Button(rij, text="Stoppen", command=lambda: kies(False)).pack(side="right", padx=6)
+            w.bind("<Return>", lambda e: kies(True))
+            w.bind("<space>", lambda e: kies(True))
+            w.protocol("WM_DELETE_WINDOW", lambda: kies(False))
+            b.focus_force()
+            self.zet("Label %d van %d afgedrukt, wacht op u" % (k + 1, len(lijst)))
+        self.q.put(toon)
+        klaar.wait()
+        return antwoord["door"]
 
     def druk_alles(self):
         if not self.data or self.zoekmodus:
