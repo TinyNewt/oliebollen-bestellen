@@ -131,14 +131,6 @@
  <div class="sc"><table id="pt"><tr><th>Product</th><th>Prijs per stuk</th><th>Groep (telt samen)</th><th>Staffel: aantal=prijs <small>(geldt voor de hele groep)</small></th><th>Zakgroep</th><th>Max. per zak</th><th>Max. per tijdblok <small>(geldt voor de hele groep)</small></th><th>Voorraad totaal <small>(alleen dit product)</small></th><th>Voorraad totaal <small>(hele groep)</small></th><th>Verkocht</th><th></th></tr></table></div>
  <button data-onclick="addP()">+ Product</button>
   </details>
-  <details class="sg adm" id="bonset"><summary><b>Bon en label: logo en teksten</b> <small class="sgd">voor alle bonprinters, Windows en Linux</small></summary>
-   <p><small>Wat u hier invult geldt voor al uw bonprinters, zodat ze altijd hetzelfde afdrukken. Laat u een veld leeg, dan gebruikt elke printer zijn eigen tekst of logo.</small></p>
-   <p>Logo (internetadres, PNG, JPG of WebP): <input id="bnl" data-style="width:100%;max-width:34em" placeholder="https://uwsite.nl/logo.png"></p>
-   <p>Tip op het label (een laatste regel die met <code>&gt;</code> begint komt in het kader met het potlood):<br><textarea id="bnt" rows="5" data-style="width:100%;max-width:34em"></textarea></p>
-   <p>Groet op het label (<code>{jaar}</code> en <code>{bedrijf}</code> worden ingevuld):<br><textarea id="bng" rows="3" data-style="width:100%;max-width:34em"></textarea></p>
-   <p>Voettekst onderaan de bon van de kraam:<br><textarea id="bnf" rows="2" data-style="width:100%;max-width:34em"></textarea></p>
-   <p><small class="sgd">Een printer pakt de nieuwe instellingen bij de volgende bon of het volgende label. Het logo wordt tot een dag onthouden; na een nieuw adres haalt de printer het meteen opnieuw op.</small></p>
-  </details>
   <details class="sg" id="grpbet"><summary><b>Betalen</b> <small class="sgd">contant of met pin, betaaldeadline</small></summary>
  <div data-style="margin-top:6px"><label><input type="checkbox" id="acash"> <b>Contant betalen bij de kraam</b> mogelijk</label><br><small>Uit: klanten kunnen alleen online betalen. Aan: ze kiezen op het formulier tussen online en contant (met de betaaldeadline erbij).</small></div>
  <div data-style="margin-top:6px"><label><input type="checkbox" id="anodl"> <b>Betaaldeadline opschorten</b> (voor iedereen)</label><br><small>Aan: niemand hoeft vóór een deadline te betalen. Contante bestellingen worden gewoon ingepakt en klaargezet; betalen kan bij het afhalen (de bestelling wordt pas meegegeven als deze betaald is). Op het formulier, de bon en de mail staat dan &lsquo;betalen bij het afhalen&rsquo; zonder deadline, ook voor bestaande bestellingen. Weer uit: de deadline geldt weer.</small></div>
@@ -230,6 +222,15 @@
 <p id="ksm" class="vol"></p>
 </details>
   <h3 class="sgh">Beheer</h3>
+  <details class="sg adm" id="bonset"><summary><b>Bon en label: logo en teksten</b> <small class="sgd">voor alle bonprinters, Windows en Linux</small></summary>
+   <p><small>Wat u hier invult geldt voor al uw bonprinters, zodat ze altijd hetzelfde afdrukken. Laat u een veld leeg, dan gebruikt elke printer zijn eigen tekst of logo.</small></p>
+   <p>Logo (internetadres, PNG, JPG of WebP): <input id="bnl" data-style="width:100%;max-width:34em" placeholder="https://uwsite.nl/logo.png"></p>
+   <p>Tip op het label (een laatste regel die met <code>&gt;</code> begint komt in het kader met het potlood):<br><textarea id="bnt" rows="5" data-style="width:100%;max-width:34em"></textarea></p>
+   <p>Groet op het label (<code>{jaar}</code> en <code>{bedrijf}</code> worden ingevuld):<br><textarea id="bng" rows="3" data-style="width:100%;max-width:34em"></textarea></p>
+   <p>Voettekst onderaan de bon van de kraam:<br><textarea id="bnf" rows="2" data-style="width:100%;max-width:34em"></textarea></p>
+   <p><button data-onclick="save()"><b>Instellingen opslaan</b></button> <span class="sgd">(bewaart ook de andere instellingen hierboven)</span></p>
+   <p><small class="sgd">Een printer pakt de nieuwe instellingen bij de volgende bon of het volgende label. Het logo wordt tot een dag onthouden; na een nieuw adres haalt de printer het meteen opnieuw op.</small></p>
+  </details>
   <details class="sg" id="grpcsv"><summary><b>Export voor labels en pakbon (CSV)</b> <small class="sgd">alleen betaalde bestellingen die nog niet zijn afgehaald</small></summary>
   <div data-style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
    <label>Dag <select id="csvday"></select></label>
