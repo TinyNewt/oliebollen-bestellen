@@ -75,6 +75,8 @@ Met de knop *Teksten aanpassen* opent een venster waarin u twee teksten wijzigt 
 Het programma werkt volledig via het venster. Voor wie wil, kan het ook zonder venster (de `.exe` heeft geen consolevenster, dit werkt dus met `python bonprinter.py`):
 
 ```
+python bonprinter.py --dag 2026-12-31 --een-voor-een   # na elk label wachten op Enter (u plakt het label meteen op de zak)
+python bonprinter.py --dag 2026-12-31 --een-voor-een --printer usb://0x04f9:0x2028   # op Linux: met een usb-adres als printer
 python bonprinter.py --dag 2026-12-31               # alle labels van die dag afdrukken
 python bonprinter.py --bestelling 17                # alle labels van een bestelling
 python bonprinter.py --zoek "de vries"              # zoeken op nummer, naam of telefoon en alles afdrukken wat gevonden is

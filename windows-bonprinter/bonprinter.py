@@ -6,6 +6,7 @@ Zonder opties opent het venster. Voor de opdrachtregel:
   bonprinter.exe --testlabel
   bonprinter.exe --voorbeeld voorbeeld.png
   bonprinter.exe --dag 2026-12-31            alle labels van die dag (op volgorde van afhalen)
+  bonprinter.exe --dag 2026-12-31 --een-voor-een   na elk label wachten op Enter (plakken op de zak)
   bonprinter.exe --bestelling 17             alle labels van een bestelling
   ... --naar-map labels                         opslaan als PNG in plaats van printen
 
@@ -95,6 +96,21 @@ def cli(a):
     if not printer:
         print("Geen printer gevonden. Geef er een op met --printer 'Brother QL-570'.")
         return 1
+    if a.een_voor_een and len(ims) > 1:
+        for k, im in enumerate(ims):
+            label_core.print_lijst(printer, [im])
+            o, lb = lijst[k]
+            print("label %d van %d afgedrukt: #%s %s (zak %s/%s)" % (k + 1, len(ims), o["id"], o.get("name") or "", lb["n"], lb["of"]))
+            if k + 1 < len(ims):
+                try:
+                    if input("Plak het op de zak. Enter = volgende label, s + Enter = stoppen: ").strip().lower().startswith("s"):
+                        print("gestopt na %d labels" % (k + 1))
+                        return 0
+                except EOFError:
+                    print("gestopt na %d labels" % (k + 1))
+                    return 0
+        print("klaar: %d labels afgedrukt op %s" % (len(ims), printer))
+        return 0
     label_core.print_lijst(printer, ims, lambda k, n: print("label %d van %d" % (k, n)))
     print("klaar: %d labels afgedrukt op %s" % (len(ims), printer))
     return 0
@@ -693,6 +709,7 @@ def main(argv=None):
     p.add_argument("--testlabel", action="store_true")
     p.add_argument("--testbon", action="store_true", help="druk een voorbeeldbon van de kraam af")
     p.add_argument("--dag", metavar="JJJJ-MM-DD")
+    p.add_argument("--een-voor-een", action="store_true", help="na elk label wachten op Enter, zodat u het meteen op de zak plakt")
     p.add_argument("--bestelling", type=int)
     p.add_argument("--zoek", metavar="TEKST", help="zoek op nummer, naam of telefoon en druk alle gevonden bestellingen af")
     p.add_argument("--naar-map", metavar="MAP", help="sla de labels op als PNG in plaats van te printen")
