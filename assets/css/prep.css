@@ -68,6 +68,18 @@ h3.slot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .page{break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}
   .card{border:0;padding:0;margin:0}
   th,td{padding:5px 7px}
+  #ov table{border:2px solid #000}
+  #ov th{background:#1b3f5f;border:1px solid #000;font-weight:800}
+  #ov td{border:1px solid #555;color:#000;font-weight:600}
+  #ov tbody tr:nth-child(odd) td{background:#fff}
+  #ov tbody tr:nth-child(even) td{background:#e9edf1}
+  #ov td:first-child{font-weight:800}
+  #ov tr.tot td{background:#cfcfcf!important;color:#000;border:1px solid #000;border-top:3px solid #000;font-weight:900}
+  #ov td.sgc,#ov th.sgc{border-left:3px solid #000}
+  #ov tbody td.sgc{background:#fff4c2}
+  #ov tr.tot td.sgc{background:#cfcfcf!important}
+  #ov th,#ov td{padding-top:13px;padding-bottom:13px}
+  #ov table.dn1 th,#ov table.dn1 td,#ov table.dn2 th,#ov table.dn2 td{padding-top:11px;padding-bottom:11px}
 }
 
 .foot{text-align:center;margin:28px 0 12px}
