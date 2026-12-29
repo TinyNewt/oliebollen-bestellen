@@ -62,7 +62,7 @@ function overview(day){
    <div class="legend">${used.map(p=>`<span><i data-style="background:${col(p)}"></i>${esc(p)}</span>`).join('')}</div>
    ${stacked(rows,used,col)}
    ${totalsBars(used,tot,col)}
-   ${notes.length?`<div data-style="margin-top:10px"><b>Bijzonderheden</b><ul data-style="margin:4px 0;padding-left:18px">${notes.map(o=>`<li>#${o.id} ${esc(o.name)} (${esc(shortSlot(o.slot))}): ${esc([o.note,...o.items.filter(i=>o.perbag&&o.perbag[i.id]).map(i=>i.name+' '+o.perbag[i.id]+' per zakje')].filter(Boolean).join(' | '))}</li>`).join('')}</ul></div>`:''}
+   ${notes.length?`<div class="bz" data-style="margin-top:10px"><b>Bijzonderheden</b><ul data-style="margin:4px 0;padding-left:18px">${notes.map(o=>`<li>#${o.id} ${esc(o.name)} (${esc(shortSlot(o.slot))}): ${esc([o.note,...o.items.filter(i=>o.perbag&&o.perbag[i.id]).map(i=>i.name+' '+o.perbag[i.id]+' per zakje')].filter(Boolean).join(' | '))}</li>`).join('')}</ul></div>`:''}
   </div>`;
 }
 function nice(m){if(m<=5)return 5;const p=Math.pow(10,Math.floor(Math.log10(m))),f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}

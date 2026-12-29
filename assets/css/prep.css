@@ -68,6 +68,7 @@ h3.slot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .page{break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}
   .card{border:0;padding:0;margin:0}
   th,td{padding:5px 7px}
+  .bz{break-inside:avoid;page-break-inside:avoid}.bz li{break-inside:avoid}
   #ov table{border:2px solid #000}
   #ov th{background:#1b3f5f;border:1px solid #000;font-weight:800}
   #ov td{border:1px solid #555;color:#000;font-weight:600}
