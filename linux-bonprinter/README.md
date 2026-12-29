@@ -8,6 +8,8 @@ Per bestelling print de Pi standaard **twee etiketten**, met een snee ertussen: 
 
 <p align="center"><img src="examples/sticker-voorbeeld.png" alt="Voorbeeldsticker" width="300"><br><sub>De sticker (circa 62 x 20 mm, wordt langer bij meer producten)</sub></p>
 
+In `/admin` (Instellingen, *Bon en label: logo en teksten*) stelt u het logo-adres en de voettekst voor alle bonprinters tegelijk in. Die gaan voor `BON_FOOTER`; laat u ze daar leeg, dan geldt `BON_FOOTER` (of de standaardtekst) en het logo van de bestelsite (`LOGO_URL`).
+
 Heeft de bestelsite een logo, dan komt dat linksboven op de sticker, boven het nummer. De Pi haalt het logo zelf op, bewaart het een dag en maakt er zwart-wit van (met raster, zodat ook gekleurde logo's leesbaar blijven). De bestelsite zoekt het logo in deze volgorde: `LOGO_URL`, dan `INVOICE_LOGO`, dan een bestand `logo.png` (of `.jpg`, `.jpeg`, `.webp`) in de map van de bestelsite, hetzelfde bestand dat de factuur gebruikt. Het moet een **PNG of JPG** zijn, een SVG kan de printer niet gebruiken. Zonder logo, of met `BON_LOGO=0`, blijft de sticker zoals hierboven.
 
 Kies met `BON_LAYOUT` in `/etc/bonprinter.env` wat er geprint wordt: `beide` (standaard), `bon` of `sticker`.

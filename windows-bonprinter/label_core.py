@@ -39,6 +39,7 @@ def zoek_logo(data):
 def afbeeldingen(data, lijst, jaar=None):
     """Tekent alle labels in de lijst. Het logo, de tip en de groet komen van de site en uit de eigen tekstbestanden."""
     tip, groet = label_config.teksten()
+    tip, groet = data.get("tip") or tip, data.get("groet") or groet  # de teksten uit het beheer gelden voor alle printers
     logo = zoek_logo(data)[0]
     merk = data.get("brand") or ""
     return [label_render.teken_label(o, lb, merk, logo, tip, groet, jaar) for o, lb in lijst]
@@ -55,6 +56,7 @@ def site_gegevens(cfg):
 def testlabel(data=None):
     """Een voorbeeldlabel met hetzelfde logo en dezelfde bedrijfsnaam als de echte labels (data = antwoord van de site)."""
     tip, groet = label_config.teksten()
+    tip, groet = (data or {}).get("tip") or tip, (data or {}).get("groet") or groet
     logo = zoek_logo(data or {})[0]
     return [label_render.teken_label(label_render.voorbeeld_order(), label_render.voorbeeld_label(), (data or {}).get("brand") or "Arnolds Fun & Foods", logo, tip, groet)]
 

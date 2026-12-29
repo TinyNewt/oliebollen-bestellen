@@ -49,7 +49,7 @@ def cli(a):
         return 0
     if a.testbon:
         gegevens = label_core.site_gegevens({"url": url, "sleutel": sleutel})
-        ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), gegevens.get("brand") or "Arnolds Fun & Foods", label_config.voettekst(), c["kraam_indeling"], c["kraam_kopieen"], label_core.zoek_logo(gegevens)[0])
+        ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), gegevens.get("brand") or "Arnolds Fun & Foods", gegevens.get("foot") or label_config.voettekst(), c["kraam_indeling"], c["kraam_kopieen"], label_core.zoek_logo(gegevens)[0])
         if a.naar_map:
             os.makedirs(a.naar_map, exist_ok=True)
             for i, im in enumerate(ims):
@@ -443,7 +443,7 @@ class Venster:
         def werk():
             data = self.data or label_core.site_gegevens(self.cfg)
             logo, melding = label_core.zoek_logo(data)
-            ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), data.get("brand") or "Arnolds Fun & Foods", label_config.voettekst(), self.cfg.get("kraam_indeling", "beide"), int(self.cfg.get("kraam_kopieen") or 1), logo)
+            ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), data.get("brand") or "Arnolds Fun & Foods", data.get("foot") or label_config.voettekst(), self.cfg.get("kraam_indeling", "beide"), int(self.cfg.get("kraam_kopieen") or 1), logo)
             label_send.stuur(p, ims)
             return melding
 

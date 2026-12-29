@@ -1261,7 +1261,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
-    unset($s['sugarPer'], $s['sugarGroup']); // poedersuiker is alleen intern
+    unset($s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
     out($s + ['footer' => footerInfo(), 'brand' => brandInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['doorsturen' => STOP_URL === '' ? '' : tpl('site/seizoen-doorsturen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>'])]) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
@@ -1391,8 +1391,10 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
 
+function bonTekst($k, $max) { return mb_substr(trim(str_replace("\r", '', (string)(getS()[$k] ?? ''))), 0, $max); }
+function bonTeksten() { return ['tip' => bonTekst('bonTip', 1500), 'groet' => bonTekst('bonGroet', 300), 'foot' => bonTekst('bonFoot', 300)]; } // gezamenlijke teksten voor alle bonprinters (leeg = de eigen tekst van de printersoftware)
 function bonLogoUrl() { // logo voor de sticker (moet PNG, JPG of WebP zijn, een SVG kan niet geprint worden): LOGO_URL, anders INVOICE_LOGO, anders logo.png/jpg in de map van api.php (hetzelfde bestand als voor de factuur)
-    foreach ([brandUrl(LOGO_URL), brandUrl(INVOICE_LOGO)] as $u) if ($u !== '' && !preg_match('/\.svg(\?|$)/i', $u)) return $u;
+    foreach ([brandUrl(bonTekst('bonLogo', 500)), brandUrl(LOGO_URL), brandUrl(INVOICE_LOGO)] as $u) if ($u !== '' && !preg_match('/\.svg(\?|$)/i', $u)) return $u; // eerst het logo-adres uit het beheer
     foreach (['png', 'jpg', 'jpeg', 'webp'] as $ext) if (is_file(__DIR__ . '/logo.' . $ext)) return rtrim(BASE_URL, '/') . '/logo.' . $ext . '?v=' . filemtime(__DIR__ . '/logo.' . $ext);
     return '';
 }
@@ -1431,7 +1433,7 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
         }
         $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
     }
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'lh' => bonLayouts()[0], 'jobs' => $jobs]);
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'lh' => bonLayouts()[0], 'jobs' => $jobs] + bonTeksten());
 }
 function sortSlot($t) { return preg_match('/(\d{1,2})[:.](\d{2})/', (string)$t, $m) ? sprintf('%02d:%02d', $m[1], $m[2]) : (string)$t; }
 // Overzakken van een bestelling: dezelfde indeling als packOrder() in private/js/admin.js (CSV-export). Geeft per overzak een lijst [naam => aantal].
@@ -1527,7 +1529,7 @@ if ($path === 'labels' && $m === 'GET') {
         $orders[] = ['id' => (int)$r['id'], 'name' => ($biz && !empty($biz['company'])) ? $biz['company'] : (string)$r['name'], 'date' => $r['date'], 'slot' => (string)$r['slot'], 'paid' => $r['status'] === 'paid' ? 1 : 0, 'done' => (int)$r['done'],
             'note' => trim((string)($r['note'] ?? '')), 'wishes' => $wishes, 'labels' => $labels];
     }
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'lh' => bonLayouts()[0], 'dates' => array_values($dates), 'date' => $want ?? '', 'orders' => $orders]);
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'lh' => bonLayouts()[0], 'dates' => array_values($dates), 'date' => $want ?? '', 'orders' => $orders] + bonTeksten());
 }
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van online bestellingen, voorraad en administratie.
     authPickup();
@@ -1779,7 +1781,7 @@ if (strpos($path, 'admin/') === 0) {
     if ($path === 'admin/usage') { // productlimieten en verbruik per tijdblok (alleen voor de beheerder)
         $s = getS(); $pu = [];
         foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) $pu[$d][$t] = usedPieces($d, $t);
-        out(['plimit' => groupLimits($s), 'pused' => $pu, 'sold' => stockUsed($s), 'products' => $s['products']]); // volledige producten (incl. limieten) alleen voor de beheerder
+        out(['plimit' => groupLimits($s), 'pused' => $pu, 'sold' => stockUsed($s), 'products' => $s['products'], 'priv' => array_intersect_key($s, array_flip(['sugarPer', 'sugarGroup', 'bonLogo', 'bonTip', 'bonGroet', 'bonFoot']))]); // interne instellingen (niet in de openbare config) en volledige producten (incl. limieten) alleen voor de beheerder
     }
     if ($path === 'admin/invoices' && $m === 'GET') { // alle facturen en creditfacturen, ook van vorige seizoenen en ook de vervallen of vervangen facturen
         $out = [];
@@ -1969,6 +1971,9 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
+        foreach (['bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
+        if ($body['bonLogo'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['bonLogo'])) out(['err' => 'Ongeldig logo-adres. Gebruik bijvoorbeeld https://uwsite.nl/logo.png.'], 400);
+        if (preg_match('/\.svg(\?|$)/i', $body['bonLogo'])) out(['err' => 'Een SVG-logo kan niet geprint worden. Gebruik een PNG, JPG of WebP.'], 400);
         $body['seasonStopped'] = isset($body['seasonStopped']) ? (bool)$body['seasonStopped'] : (bool)(getS()['seasonStopped'] ?? false); // blijft behouden
         $body['seasonStart'] = isset($body['seasonStart']) ? (int)$body['seasonStart'] : (int)(getS()['seasonStart'] ?? 0); // blijft behouden
         q("insert or replace into settings values('s2',?)", [json_encode($body)]);

@@ -62,6 +62,8 @@ Het logo wordt zwart-wit gemaakt (gerasterd), kleurenlogo's zijn dus prima.
 
 ## Eigen teksten
 
+**Voor alle printers tegelijk:** staat er in `/admin` (Instellingen, *Bon en label: logo en teksten*) een logo-adres, tip, groet of voettekst, dan gebruikt dit programma die en gaan de eigen teksten hieronder niet mee. Laat u een veld in het beheer leeg, dan geldt de eigen tekst van deze printer.
+
 Met de knop *Teksten aanpassen* opent een venster waarin u twee teksten wijzigt (en met een knop de standaardtekst terugzet):
 
 - Tip: de tip over opwarmen. Een laatste regel die met `>` begint komt in het kader met het potlood.

@@ -14,7 +14,7 @@ const HL=(location.search.match(/[?&]c=([0-9a-f]{24})/)||[])[1]||'';
 
 async function load(){
   cfg=await api('api/config'); orders=await api('api/admin/orders'+(HIST?'?hist=1':''));
-  const us=await api('api/admin/usage'); cfg.plimit=us.plimit;cfg.sold=us.sold;seasTxt(); cfg.pused=us.pused; cfg.products=us.products; wkLoad();
+  const us=await api('api/admin/usage'); Object.assign(cfg,us.priv||{});cfg.plimit=us.plimit;cfg.sold=us.sold;seasTxt(); cfg.pused=us.pused; cfg.products=us.products; wkLoad();
   if(!$('md').options.length)init();else syncLists();
   $('hist').checked=HIST;seasTxt();buildFilter();render();
   if(HL&&!$('code').value)$('code').value=HL;
@@ -32,7 +32,7 @@ function init(){
   syncLists();
   buildProducts();buildCaps();whenSum();
   loadLinks();lkPreview();
-  $('cap').value=cfg.cap;$('ob').value=cfg.overbag||3;$('sgp').value=cfg.sugarPer==null?6:cfg.sugarPer;$('sgg').value=cfg.sugarGroup==null?'bollen':cfg.sugarGroup;$('sgh').textContent='Groepen nu: '+([...new Set(cfg.products.map(p=>p.group).filter(Boolean))].join(', ')||'geen')+'.';$('anote').checked=cfg.allowNote!==false;$('apb').checked=cfg.allowPerbag!==false;$('acash').checked=cfg.allowCash!==false;$('anodl').checked=!!cfg.noPayDeadline;$('aovr').checked=cfg.allowOverride!==false;$('afb').checked=!!cfg.forceBase;$('afbu').textContent=cfg.base||'';$('dl').value=nlD(cfg.deadline.slice(0,10))+cfg.deadline.slice(10);$('dates').value=cfg.dates.map(nlD).join('\n');$('slots').value=cfg.slots.map(s=>fs(s).replace(/\s*uur\s*$/i,'')).join('\n');valSlots(false);valDates(false);
+  $('cap').value=cfg.cap;$('ob').value=cfg.overbag||3;$('sgp').value=cfg.sugarPer==null?6:cfg.sugarPer;$('sgg').value=cfg.sugarGroup==null?'bollen':cfg.sugarGroup;$('bnl').value=cfg.bonLogo||'';$('bnt').value=cfg.bonTip||'';$('bng').value=cfg.bonGroet||'';$('bnf').value=cfg.bonFoot||'';$('sgh').textContent='Groepen nu: '+([...new Set(cfg.products.map(p=>p.group).filter(Boolean))].join(', ')||'geen')+'.';$('anote').checked=cfg.allowNote!==false;$('apb').checked=cfg.allowPerbag!==false;$('acash').checked=cfg.allowCash!==false;$('anodl').checked=!!cfg.noPayDeadline;$('aovr').checked=cfg.allowOverride!==false;$('afb').checked=!!cfg.forceBase;$('afbu').textContent=cfg.base||'';$('dl').value=nlD(cfg.deadline.slice(0,10))+cfg.deadline.slice(10);$('dates').value=cfg.dates.map(nlD).join('\n');$('slots').value=cfg.slots.map(s=>fs(s).replace(/\s*uur\s*$/i,'')).join('\n');valSlots(false);valDates(false);
   cfg.products.forEach(p=>addP(p));
 }
 const fin=o=>o.done||o.status==='cancelled'; // afgehandeld: afgehaald of geannuleerd
@@ -601,7 +601,7 @@ async function save(){
   if(!dts.length||!sls.length){$('grpdag').open=true;await UI.alert('Vul minstens één afhaaldag en één tijdblok in.');return}
   const caps={};
   document.querySelectorAll('#capt input').forEach(i=>{if(i.value.trim()!==''&&+i.value!==+$('cap').value)(caps[i.dataset.d]=caps[i.dataset.d]||{})[i.dataset.t]=Math.max(0,parseInt(i.value,10)||0)});
-  await api('api/admin/settings','PUT',{cap:+$('cap').value,overbag:Math.max(1,parseInt($('ob').value,10)||3),sugarPer:Math.max(0,parseInt($('sgp').value,10)||0),sugarGroup:$('sgg').value.trim(),allowNote:$('anote').checked,allowPerbag:$('apb').checked,allowCash:$('acash').checked,noPayDeadline:$('anodl').checked,allowOverride:$('aovr').checked,forceBase:$('afb').checked,caps,deadline:dlv,dates:dts,slots:sls,products});
+  await api('api/admin/settings','PUT',{cap:+$('cap').value,overbag:Math.max(1,parseInt($('ob').value,10)||3),sugarPer:Math.max(0,parseInt($('sgp').value,10)||0),sugarGroup:$('sgg').value.trim(),bonLogo:$('bnl').value.trim(),bonTip:$('bnt').value,bonGroet:$('bng').value,bonFoot:$('bnf').value,allowNote:$('anote').checked,allowPerbag:$('apb').checked,allowCash:$('acash').checked,noPayDeadline:$('anodl').checked,allowOverride:$('aovr').checked,forceBase:$('afb').checked,caps,deadline:dlv,dates:dts,slots:sls,products});
   const nj=await api('api/admin/settings/notify','PUT',{email:nm});if(nj&&nj.err){await UI.alert(nj.err);return}
   closeSettings();$('setmsg').textContent='Instellingen opgeslagen ✔ (ververs de pagina als u dagen of tijdblokken heeft gewijzigd)';load();
 }

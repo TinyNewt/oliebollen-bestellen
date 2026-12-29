@@ -188,7 +188,10 @@ class Geprint:
             log("kan geprint-lijst niet bewaren:", e)
 
 
-def voet():
+def voet(data=None):
+    """De voettekst uit het beheer van de bestelsite (voor alle bonprinters gelijk), anders BON_FOOTER, anders de standaardtekst."""
+    if data and data.get("foot"):
+        return data["foot"]
     return env("BON_FOOTER", "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon.")
 
 
@@ -243,7 +246,7 @@ def ronde(basis, sleutel, geprint, laatste_fout):
             api("bon/done", sleutel, basis, {"id": job["id"], "req": job["req"]})
             continue
         try:
-            stuur_naar_printer(maak_afdrukken(job, data.get("brand") or "Bon", voet(), indeling(), int(env("BON_COPIES", "1")), data.get("logo") or ""))
+            stuur_naar_printer(maak_afdrukken(job, data.get("brand") or "Bon", voet(data), indeling(), int(env("BON_COPIES", "1")), data.get("logo") or ""))
         except Exception as e:  # printer uit, papier op, klep open ...
             fout = str(e)[:80] or e.__class__.__name__
             log("printen van", job["nr"], "mislukt:", fout)
