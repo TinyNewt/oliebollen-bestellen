@@ -24,6 +24,7 @@ Het script vraagt:
 
 Daarna installeert het alle pakketten (Chromium, enz.), zet automatisch inloggen op het bureaublad aan, zorgt dat het scherm niet uitgaat en start het klantscherm bij elke opstart volledig scherm, zonder tussenkomst. De bonprinter draait als dienst en start ook vanzelf.
 
+- **Automatisch bijwerken:** het script vraagt of de Pi bij elke opstart (na ongeveer 45 seconden, op de achtergrond) moet controleren op een nieuwe versie. Zo ja, dan werkt hij zichzelf bij met dezelfde instellingen, zonder vragen. De nieuwe versie werkt door vanaf de volgende opstart. Logboek: `/var/log/oliebollen-pi-update.log`. Uitzetten: script opnieuw draaien en bij de vraag nee antwoorden.
 - **Naar het bureaublad:** `Alt+F4` sluit het klantscherm. Op het bureaublad staat ook een knop "Klantscherm starten".
 - **Niet meer vanzelf starten:** `klantscherm uit`, weer aan met `klantscherm aan`.
 - **Verkeerde kant op gedraaid?** Draai het script opnieuw en kies de andere richting. Antwoorden worden onthouden, u hoeft alleen Enter te drukken.

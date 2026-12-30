@@ -10,11 +10,16 @@ set -u
 HIER="$(cd "$(dirname "$0")" && pwd)"
 CONF=/etc/oliebollen-pi.conf
 [ -f "$CONF" ] && . "$CONF"
+AUTO=0; [ "${1:-}" = --auto ] && AUTO=1     # --auto: zonder vragen, met de bewaarde instellingen (gebruikt door het automatisch updaten)
+REPO=TinyNewt/oliebollen-bestellen
+STAAT=/var/lib/oliebollen-pi
 
 vraag() { # vraag "tekst" "standaard" -> antwoord in $ANTW
+  [ "$AUTO" = 1 ] && { ANTW="${2:-}"; return; }
   local a; read -r -p "$1${2:+ [$2]}: " a </dev/tty; ANTW="${a:-${2:-}}"
 }
 janee() { # janee "tekst" "j|n" -> 0 bij ja
+  [ "$AUTO" = 1 ] && { [ "$2" = j ]; return; }
   local a; read -r -p "$1 [$( [ "$2" = j ] && echo J/n || echo j/N )]: " a </dev/tty; a="${a:-$2}"; case "$a" in j|J|y|Y|ja|Ja) return 0;; *) return 1;; esac
 }
 opslaan() { # opslaan NAAM WAARDE: bewaar een antwoord als standaard voor een volgende keer
@@ -25,8 +30,8 @@ opslaan() { # opslaan NAAM WAARDE: bewaar een antwoord als standaard voor een vo
 echo "=== Installatie Raspberry Pi: klantscherm en bonprinter ==="
 
 # --- Gebruiker van het bureaublad ---
-GEBR="${SUDO_USER:-}"
-if [ -z "$GEBR" ] || [ "$GEBR" = root ]; then vraag "Met welke gebruiker logt de Pi in op het bureaublad?" "pi"; GEBR="$ANTW"; fi
+GEBR="${SUDO_USER:-}"; [ "$AUTO" = 1 ] && GEBR="${GEBRUIKER:-}"
+if [ -z "$GEBR" ] || [ "$GEBR" = root ]; then vraag "Met welke gebruiker logt de Pi in op het bureaublad?" "${GEBRUIKER:-pi}"; GEBR="$ANTW"; fi
 id "$GEBR" >/dev/null 2>&1 || { echo "Gebruiker $GEBR bestaat niet."; exit 1; }
 HOME_G="$(getent passwd "$GEBR" | cut -d: -f6)"
 
@@ -40,6 +45,11 @@ verwijder_klantscherm() {
   done
   echo "Klantscherm verwijderd."
 }
+verwijder_updater() {
+  systemctl disable --now oliebollen-pi-update >/dev/null 2>&1
+  rm -f /etc/systemd/system/oliebollen-pi-update.service /usr/local/sbin/oliebollen-pi-update; rm -rf "$STAAT"
+  systemctl daemon-reload
+}
 verwijder_bonprinter() {
   systemctl disable --now bonprinter >/dev/null 2>&1
   rm -f /etc/systemd/system/bonprinter.service /etc/udev/rules.d/99-brother-ql.rules
@@ -49,7 +59,7 @@ verwijder_bonprinter() {
   echo "Bonprinter verwijderd."
 }
 GEINSTALLEERD=n; { [ -x /usr/local/bin/klantscherm ] || [ -f /etc/systemd/system/bonprinter.service ]; } && GEINSTALLEERD=j
-if [ "$GEINSTALLEERD" = j ]; then
+if [ "$GEINSTALLEERD" = j ] && [ "$AUTO" = 0 ]; then
   echo
   echo "Er is al iets geinstalleerd (klantscherm: $([ -x /usr/local/bin/klantscherm ] && echo ja || echo nee), bonprinter: $([ -f /etc/systemd/system/bonprinter.service ] && echo ja || echo nee))."
   echo "  1 = Instellingen wijzigen of bijwerken (adres, sleutel, draairichting, printer toevoegen of andere naam)"
@@ -59,9 +69,9 @@ if [ "$GEINSTALLEERD" = j ]; then
   echo "  5 = Stoppen, niets doen"
   vraag "Keuze" "1"
   case "$ANTW" in
-    2) janee "Weet u het zeker? Klantscherm en bonprinter worden van deze Pi gehaald." n && { verwijder_klantscherm; verwijder_bonprinter; rm -f "$CONF"; echo "Klaar. Chromium en de andere pakketten blijven staan; automatisch inloggen is niet teruggezet."; }; exit 0;;
-    3) verwijder_klantscherm; exit 0;;
-    4) janee "Weet u het zeker? De bonprinter wordt van deze Pi gehaald." n && verwijder_bonprinter; exit 0;;
+    2) janee "Weet u het zeker? Klantscherm en bonprinter worden van deze Pi gehaald." n && { verwijder_klantscherm; verwijder_bonprinter; verwijder_updater; rm -f "$CONF"; echo "Klaar. Chromium en de andere pakketten blijven staan; automatisch inloggen is niet teruggezet."; }; exit 0;;
+    3) verwijder_klantscherm; verwijder_updater; echo "Automatisch updaten is ook uitgezet. Draai dit script opnieuw om het weer in te stellen."; exit 0;;
+    4) janee "Weet u het zeker? De bonprinter wordt van deze Pi gehaald." n && { verwijder_bonprinter; opslaan BONPR_EERDER n; }; exit 0;;
     5) exit 0;;
     *) echo "Instellingen wijzigen: druk Enter om het huidige antwoord te houden.";;
   esac
@@ -86,7 +96,10 @@ if janee "Bonprinter (Brother QL-570) op deze Pi installeren?" "${BONPR_EERDER:-
   vraag "Printersleutel (PRINT_KEY uit config.php, minimaal 16 tekens)" "${BONKEY:-}"; BONKEY="$ANTW"
   if [ "${#BONKEY}" -lt 16 ]; then echo "Let op: de sleutel is korter dan 16 tekens, de printer zal niet werken tot u dit in /etc/bonprinter.env aanpast."; fi
 fi
-for v in SITE KLANTKEY DRAAI; do opslaan "$v" "${!v}"; done
+echo
+if janee "Bij elke opstart controleren op een nieuwe versie en die vanzelf bijwerken (met dezelfde instellingen)?" "${AUTOUPDATE:-j}"; then AUTOUPDATE=j; else AUTOUPDATE=n; fi
+for v in SITE KLANTKEY DRAAI AUTOUPDATE; do opslaan "$v" "${!v}"; done
+opslaan GEBRUIKER "$GEBR"
 opslaan BONPR_EERDER "$BONPR"
 if [ "$BONPR" = j ]; then for v in PRNAAM BONURL BONKEY; do opslaan "$v" "${!v}"; done; fi
 
@@ -105,7 +118,7 @@ if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/
 fi
 
 # --- Starter: /usr/local/bin/klantscherm ---
-cat > /usr/local/bin/klantscherm <<'STARTER'
+cat > /usr/local/bin/klantscherm.nieuw <<'STARTER'
 #!/bin/bash
 # klantscherm [start|uit|aan|stop]   (start = standaard)
 CFG="$HOME/.config/klantscherm"; mkdir -p "$CFG"
@@ -158,7 +171,7 @@ while true; do
   sleep 3                        # gecrasht of afgebroken: opnieuw starten
 done
 STARTER
-chmod 755 /usr/local/bin/klantscherm
+chmod 755 /usr/local/bin/klantscherm.nieuw && mv -f /usr/local/bin/klantscherm.nieuw /usr/local/bin/klantscherm   # via mv: een draaiend scherm blijft ongestoord
 
 # --- Onzichtbare muisaanwijzer (thema "leeg-cursor", alleen gebruikt door het klantscherm) ---
 python3 - "$HOME_G/.icons/leeg-cursor" <<'PY'
@@ -238,9 +251,60 @@ if [ "$BONPR" = j ]; then
   sleep 2; systemctl is-active bonprinter >/dev/null 2>&1 && echo "Bonprinter draait en start voortaan vanzelf bij het opstarten." || echo "De bonprinter draait nog niet. Kijk met:  journalctl -u bonprinter -n 30"
 fi
 
+# --- Automatisch bijwerken bij het opstarten ---
+if [ "$AUTOUPDATE" = j ]; then
+  mkdir -p "$STAAT"
+  cat > /usr/local/sbin/oliebollen-pi-update <<'UPDATER'
+#!/bin/bash
+# Draait bij het opstarten: is er een nieuwe versie van de Pi-software op GitHub? Dan bijwerken met de bewaarde instellingen.
+REPO=TinyNewt/oliebollen-bestellen; STAAT=/var/lib/oliebollen-pi; LOG=/var/log/oliebollen-pi-update.log
+sha() { curl -fsSL -m 20 "https://api.github.com/repos/$REPO/commits?path=$1&per_page=1" 2>/dev/null | grep -m1 '"sha"' | cut -d'"' -f4; }
+for i in $(seq 1 30); do curl -fsS -m 5 -o /dev/null https://api.github.com 2>/dev/null && break; sleep 4; done
+V="$(sha pi-installatie)-$(sha linux-bonprinter)"
+case "$V" in -*|*-) echo "$(date '+%F %T') versie niet op te halen, overgeslagen" >> "$LOG"; exit 0;; esac
+[ "$V" = "$(cat "$STAAT/versie" 2>/dev/null)" ] && exit 0
+T="$(mktemp)"
+if curl -fsSL -m 60 "https://raw.githubusercontent.com/$REPO/main/pi-installatie/installeer-pi.sh" -o "$T" && bash -n "$T"; then
+  echo "$(date '+%F %T') nieuwe versie $V, bijwerken" >> "$LOG"
+  OLIEBOLLEN_VERSIE="$V" bash "$T" --auto >> "$LOG" 2>&1 && echo "$(date '+%F %T') bijgewerkt" >> "$LOG" || echo "$(date '+%F %T') bijwerken mislukt" >> "$LOG"
+fi
+rm -f "$T"; tail -n 300 "$LOG" > "$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG"
+UPDATER
+  chmod 755 /usr/local/sbin/oliebollen-pi-update
+  cat > /etc/systemd/system/oliebollen-pi-update.service <<'UNIT'
+[Unit]
+Description=Oliebollen Pi-software bijwerken
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/bin/sleep 45
+ExecStart=/usr/local/sbin/oliebollen-pi-update
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload; systemctl enable oliebollen-pi-update >/dev/null 2>&1
+  # onthoud welke versie nu staat, zodat de eerstvolgende opstart niet onnodig opnieuw installeert
+  VNU="${OLIEBOLLEN_VERSIE:-}"
+  if [ -z "$VNU" ]; then
+    a="$(curl -fsSL -m 20 "https://api.github.com/repos/$REPO/commits?path=pi-installatie&per_page=1" 2>/dev/null | grep -m1 '"sha"' | cut -d'"' -f4)"
+    b="$(curl -fsSL -m 20 "https://api.github.com/repos/$REPO/commits?path=linux-bonprinter&per_page=1" 2>/dev/null | grep -m1 '"sha"' | cut -d'"' -f4)"
+    [ -n "$a" ] && [ -n "$b" ] && VNU="$a-$b"
+  fi
+  [ -n "$VNU" ] && echo "$VNU" > "$STAAT/versie"
+else
+  verwijder_updater
+fi
+
 echo
 echo "=== Klaar ==="
 echo "Het klantscherm start bij de volgende opstart vanzelf. Nu direct proberen:  sudo reboot"
 echo "Naar het bureaublad:  Alt+F4 (sluit het klantscherm). Niet meer vanzelf starten:  klantscherm uit    Weer aan:  klantscherm aan"
+[ "$AUTOUPDATE" = j ] && echo "Automatisch bijwerken staat aan: bij elke opstart wordt gecontroleerd op een nieuwe versie (logboek: /var/log/oliebollen-pi-update.log). Een update werkt door vanaf de volgende opstart."
 echo "Staat het scherm de verkeerde kant op? Draai dit script nog eens en kies de andere draairichting."
 [ "$BONPR" = j ] && echo "Printer: zet de schakelaar Editor Lite uit, testbon:  sudo -u bonprinter /opt/bonprinter/venv/bin/python /opt/bonprinter/bonprinter.py --test-print"
+
+exit 0
