@@ -128,6 +128,8 @@ draai
 command -v xset >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { xset s off; xset -dpms; xset s noblank; }   # scherm blijft aan
 command -v unclutter >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { unclutter -idle 1 -root >/dev/null 2>&1 & }   # muisaanwijzer weg
 
+# Onzichtbare muisaanwijzer, alleen binnen het klantscherm (werkt ook op Wayland, waar unclutter niet werkt)
+[ -d "$HOME/.icons/leeg-cursor/cursors" ] && export XCURSOR_THEME=leeg-cursor XCURSOR_PATH="$HOME/.icons:/usr/share/icons:/usr/share/pixmaps"
 CHR="$(command -v chromium || command -v chromium-browser)"
 URL="$SITE/klantscherm${KLANTKEY:+?key=$KLANTKEY}"
 # wacht tot internet er is (maximaal 2 minuten); daarna toch starten, de pagina probeert zelf opnieuw
@@ -142,6 +144,21 @@ while true; do
 done
 STARTER
 chmod 755 /usr/local/bin/klantscherm
+
+# --- Onzichtbare muisaanwijzer (thema "leeg-cursor", alleen gebruikt door het klantscherm) ---
+python3 - "$HOME_G/.icons/leeg-cursor" <<'PY'
+import os, struct, sys
+d = os.path.join(sys.argv[1], "cursors"); os.makedirs(d, exist_ok=True)
+# Xcursor-bestand met een doorzichtig beeld van 1x1 pixel
+chunk = struct.pack("<9I", 36, 0xfffd0002, 1, 1, 1, 1, 0, 0, 0) + b"\0\0\0\0"
+data = b"Xcur" + struct.pack("<4I", 16, 0x10000, 1, 0xfffd0002) + struct.pack("<2I", 1, 28) + chunk
+open(os.path.join(d, "left_ptr"), "wb").write(data)
+for n in "default arrow pointer hand hand1 hand2 text xterm ibeam crosshair cross wait watch progress left_ptr_watch help question_arrow move grab grabbing fleur not-allowed no-drop context-menu copy alias cell all-scroll col-resize row-resize n-resize e-resize s-resize w-resize ne-resize nw-resize se-resize sw-resize ew-resize ns-resize nesw-resize nwse-resize top_left_corner top_right_corner bottom_left_corner bottom_right_corner sb_h_double_arrow sb_v_double_arrow zoom-in zoom-out vertical-text".split():
+    p = os.path.join(d, n)
+    if not os.path.lexists(p): os.symlink("left_ptr", p)
+open(os.path.join(sys.argv[1], "index.theme"), "w").write("[Icon Theme]\nName=leeg-cursor\n")
+PY
+chown -R "$GEBR": "$HOME_G/.icons"
 
 # --- Instellingen en automatisch starten voor de gebruiker ---
 sudo -u "$GEBR" mkdir -p "$HOME_G/.config/klantscherm" "$HOME_G/.config/autostart"
