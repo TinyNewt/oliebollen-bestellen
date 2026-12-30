@@ -5,7 +5,7 @@ Eenmalig script om twee groepen te mailen over het tijdelijke adres `https://bes
 1. **Zakelijke klanten** met een bevestigde bestelling (betaald of nog te betalen): per bestelling een knop naar de **bon** (met QR-code) en de **factuur** (PDF) op het nieuwe adres.
 2. **Mensen met een nog niet gebruikte eenmalige bestel-link** (bij de link is een e-mailadres bewaard, de afhaaldatum is nog niet voorbij): de nieuwe link `/?k=...`.
 
-Wie in beide groepen valt, krijgt **een** mail met beide onderdelen. Links zonder e-mailadres worden onderaan het overzicht genoemd, met de nieuwe link om zelf door te sturen.
+Wie in beide groepen valt, krijgt **een** mail met **alleen de nieuwe bestel-link** (om verwarring te voorkomen); de zakelijke bestelling wordt dan niet in die mail genoemd. Links zonder e-mailadres worden onderaan het overzicht genoemd, met de nieuwe link om zelf door te sturen.
 
 Dit script staat in `docs/` en wordt dus nooit door de deploy meegestuurd. U uploadt het zelf.
 

@@ -42,7 +42,7 @@ function fslot($s) { $s = str_replace('.', ':', (string)$s); return preg_match('
 // ---- De mail zelf. $r = ['email', 'naam', 'orders' => [...], 'links' => [...]] ----
 function bouwMail($r) {
     global $BEDRIJF, $LOC, $MAPS;
-    $heeftO = !empty($r['orders']); $heeftL = !empty($r['links']);
+    $heeftL = !empty($r['links']); $heeftO = !empty($r['orders']) && !$heeftL; // wie een open eenmalige link heeft, krijgt alleen die link in de mail (voorkomt verwarring)
     $onderwerp = $heeftO && $heeftL ? 'Tijdelijk nieuw adres voor uw bestelling, bon en factuur - ' . $BEDRIJF
         : ($heeftO ? 'Tijdelijk nieuw adres voor uw bon en factuur - ' . $BEDRIJF : 'Uw bestellink heeft tijdelijk een nieuw adres - ' . $BEDRIJF);
     $knop = function ($url, $tekst, $kleur = '#a8161b') { return '<a href="' . h($url) . '" style="display:inline-block;background:' . $kleur . ';color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:bold;margin:0 6px 6px 0">' . h($tekst) . '</a>'; };
@@ -134,7 +134,7 @@ function main($G, $cli) {
     $p('Ontvangers: ' . count($lijst) . ' (zakelijk: ' . count(array_filter($lijst, function ($r) { return $r['orders']; })) . ', met open link: ' . count(array_filter($lijst, function ($r) { return $r['links']; })) . ')');
     foreach ($lijst as $r) {
         $soort = ($r['orders'] ? count($r['orders']) . ' zakelijke bestelling(en) #' . implode(', #', array_column($r['orders'], 'id')) : '') . ($r['orders'] && $r['links'] ? ' + ' : '') . ($r['links'] ? count($r['links']) . ' open link(s)' : '');
-        $p(' - ' . $r['email'] . ' (' . $r['naam'] . '): ' . $soort . (in_array(mb_strtolower($r['email']), $gedaan, true) ? '  [al eerder verstuurd]' : ''));
+        $p(' - ' . $r['email'] . ' (' . $r['naam'] . '): ' . $soort . ($r['orders'] && $r['links'] ? '  [mail bevat alleen de link, niet de zakelijke bestelling]' : '') . (in_array(mb_strtolower($r['email']), $gedaan, true) ? '  [al eerder verstuurd]' : ''));
         foreach ($r['links'] as $l) if ($l['closing']) $p('     let op: bij deze link geldt een sluitingstijd; controleer of hij nog bruikbaar is (' . ($l['choose'] ? 'kiest zelf' : nl($l['date']) . ' ' . fslot($l['slot'])) . ')');
     }
     if ($zonder) { $p(''); $p('Niet te mailen (handmatig oppakken):'); foreach ($zonder as $z) $p(' - ' . $z); }
