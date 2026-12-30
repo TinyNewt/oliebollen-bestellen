@@ -1,0 +1,171 @@
+#!/bin/bash
+# Raspberry Pi installatie voor de oliebollenkraam (Raspberry Pi OS Desktop, elke versie: Bullseye, Bookworm, Trixie; X11 of Wayland).
+#   1. Klantscherm: start na elke opstart vanzelf, volledig scherm, staand (portrait), zonder dat iemand iets hoeft te doen.
+#      U kunt altijd naar het bureaublad: sluit het scherm met Alt+F4, of typ in een terminal:  klantscherm uit
+#   2. Bonprinter (optioneel): installeert de Brother QL-570 bonprinter als dienst die bij het opstarten vanzelf start.
+# Draai met:  sudo bash installeer-pi.sh      (kan veilig opnieuw gedraaid worden, ook om iets te wijzigen)
+set -u
+[ "$(id -u)" = 0 ] || { echo "Draai dit met sudo:  sudo bash $0"; exit 1; }
+HIER="$(cd "$(dirname "$0")" && pwd)"
+CONF=/etc/oliebollen-pi.conf
+[ -f "$CONF" ] && . "$CONF"
+
+vraag() { # vraag "tekst" "standaard" -> antwoord in $ANTW
+  local a; read -r -p "$1${2:+ [$2]}: " a </dev/tty; ANTW="${a:-${2:-}}"
+}
+janee() { # janee "tekst" "j|n" -> 0 bij ja
+  local a; read -r -p "$1 [$( [ "$2" = j ] && echo J/n || echo j/N )]: " a </dev/tty; a="${a:-$2}"; case "$a" in j|J|y|Y|ja|Ja) return 0;; *) return 1;; esac
+}
+opslaan() { # opslaan NAAM WAARDE: bewaar een antwoord als standaard voor een volgende keer
+  touch "$CONF"; chmod 600 "$CONF"; grep -v "^$1=" "$CONF" > "$CONF.tmp" || true
+  printf '%s=%q\n' "$1" "$2" >> "$CONF.tmp"; mv "$CONF.tmp" "$CONF"; chmod 600 "$CONF"
+}
+
+echo "=== Installatie Raspberry Pi: klantscherm en bonprinter ==="
+
+# --- Gebruiker van het bureaublad ---
+GEBR="${SUDO_USER:-}"
+if [ -z "$GEBR" ] || [ "$GEBR" = root ]; then vraag "Met welke gebruiker logt de Pi in op het bureaublad?" "pi"; GEBR="$ANTW"; fi
+id "$GEBR" >/dev/null 2>&1 || { echo "Gebruiker $GEBR bestaat niet."; exit 1; }
+HOME_G="$(getent passwd "$GEBR" | cut -d: -f6)"
+
+# --- Vragen ---
+echo
+echo "-- Klantscherm --"
+vraag "Adres van de bestelsite (zonder slash aan het eind)" "${SITE:-https://bestel.arnoldsfunenfoods.nl}"; SITE="${ANTW%/}"
+vraag "Sleutel van het klantscherm (KLANT_KEY of KIJKSCHERM_KEY uit config.php; leeg = met inlog)" "${KLANTKEY:-}"; KLANTKEY="$ANTW"
+echo "Hoe staat de tv/monitor gedraaid?  1 = linksom gedraaid   2 = rechtsom gedraaid   3 = niet draaien (liggend)"
+vraag "Keuze" "${DRAAI:-1}"; DRAAI="$ANTW"
+case "$DRAAI" in 1|2|3) ;; *) DRAAI=1;; esac
+
+BONPR=n
+echo
+echo "-- Bonprinter --"
+if janee "Bonprinter (Brother QL-570) op deze Pi installeren?" "${BONPR_EERDER:-n}"; then
+  BONPR=j
+  vraag "Naam van deze printer (bijv. Voor of Achter; leeg als u maar een printer heeft)" "${PRNAAM:-}"; PRNAAM="$ANTW"
+  vraag "Adres van de bestelsite voor de printer" "${BONURL:-$SITE}"; BONURL="${ANTW%/}"
+  vraag "Printersleutel (PRINT_KEY uit config.php, minimaal 16 tekens)" "${BONKEY:-}"; BONKEY="$ANTW"
+  if [ "${#BONKEY}" -lt 16 ]; then echo "Let op: de sleutel is korter dan 16 tekens, de printer zal niet werken tot u dit in /etc/bonprinter.env aanpast."; fi
+fi
+for v in SITE KLANTKEY DRAAI; do opslaan "$v" "${!v}"; done
+opslaan BONPR_EERDER "$BONPR"
+if [ "$BONPR" = j ]; then for v in PRNAAM BONURL BONKEY; do opslaan "$v" "${!v}"; done; fi
+
+# --- Pakketten ---
+echo; echo "== Pakketten installeren =="
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y curl util-linux x11-xserver-utils unclutter
+apt-get install -y wlr-randr >/dev/null 2>&1 || echo "(wlr-randr niet beschikbaar: alleen nodig bij Wayland)"
+if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
+  apt-get install -y chromium || apt-get install -y chromium-browser || { echo "Chromium kon niet geinstalleerd worden."; exit 1; }
+fi
+
+# --- Starter: /usr/local/bin/klantscherm ---
+cat > /usr/local/bin/klantscherm <<'STARTER'
+#!/bin/bash
+# klantscherm [start|uit|aan|stop]   (start = standaard)
+CFG="$HOME/.config/klantscherm"; mkdir -p "$CFG"
+[ -f "$CFG/config" ] && . "$CFG/config"
+case "${1:-start}" in
+  uit)  touch "$CFG/uit"; pkill -f "user-data-dir=$CFG/chromium" 2>/dev/null; echo "Klantscherm staat uit: het start niet meer vanzelf. Weer aan:  klantscherm aan"; exit 0;;
+  aan)  rm -f "$CFG/uit"; echo "Klantscherm start weer vanzelf bij het opstarten."; exit 0;;
+  stop) pkill -f "user-data-dir=$CFG/chromium" 2>/dev/null; exit 0;;
+esac
+[ "${2:-}" = auto ] && [ -f "$CFG/uit" ] && exit 0      # automatisch starten staat uit
+exec 9>"$CFG/lock"; flock -n 9 || exit 0                # maar een keer tegelijk
+[ -f "$CFG/uit" ] && rm -f "$CFG/uit"                    # handmatig starten zet automatisch starten weer aan
+
+draai() { # scherm draaien (Wayland of X11)
+  [ "${DRAAI:-3}" = 3 ] && return
+  if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wlr-randr >/dev/null 2>&1; then
+    local uit; for uit in $(wlr-randr | grep -v '^ ' | awk '{print $1}'); do
+      wlr-randr --output "$uit" --transform "$([ "$DRAAI" = 1 ] && echo 90 || echo 270)"; done
+  elif command -v xrandr >/dev/null 2>&1; then
+    xrandr -o "$([ "$DRAAI" = 1 ] && echo left || echo right)"
+  fi
+}
+draai
+command -v xset >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { xset s off; xset -dpms; xset s noblank; }   # scherm blijft aan
+command -v unclutter >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { unclutter -idle 1 -root >/dev/null 2>&1 & }   # muisaanwijzer weg
+
+CHR="$(command -v chromium || command -v chromium-browser)"
+URL="$SITE/klantscherm${KLANTKEY:+?key=$KLANTKEY}"
+# wacht tot internet er is (maximaal 2 minuten); daarna toch starten, de pagina probeert zelf opnieuw
+for i in $(seq 1 60); do curl -fsS -m 5 -o /dev/null "$SITE" 2>/dev/null && break; sleep 2; done
+while true; do
+  sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"Crashed"/"exit_type":"Normal"/' "$CFG/chromium/Default/Preferences" 2>/dev/null
+  "$CHR" --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-translate --no-first-run \
+    --password-store=basic --autoplay-policy=no-user-gesture-required --overscroll-history-navigation=0 --disable-pinch \
+    --user-data-dir="$CFG/chromium" "$URL"
+  [ $? -eq 0 ] && break          # netjes gesloten (Alt+F4): niet opnieuw starten, u komt op het bureaublad
+  sleep 3                        # gecrasht of afgebroken: opnieuw starten
+done
+STARTER
+chmod 755 /usr/local/bin/klantscherm
+
+# --- Instellingen en automatisch starten voor de gebruiker ---
+sudo -u "$GEBR" mkdir -p "$HOME_G/.config/klantscherm" "$HOME_G/.config/autostart"
+umask 077
+printf 'SITE=%q\nKLANTKEY=%q\nDRAAI=%q\n' "$SITE" "$KLANTKEY" "$DRAAI" > "$HOME_G/.config/klantscherm/config"
+chown "$GEBR": "$HOME_G/.config/klantscherm/config"; umask 022
+rm -f "$HOME_G/.config/klantscherm/uit"
+cat > "$HOME_G/.config/autostart/klantscherm.desktop" <<DESK
+[Desktop Entry]
+Type=Application
+Name=Klantscherm
+Exec=/usr/local/bin/klantscherm start auto
+X-GNOME-Autostart-enabled=true
+DESK
+chown "$GEBR": "$HOME_G/.config/autostart/klantscherm.desktop"
+# labwc (Bookworm en nieuwer) en LXDE (Bullseye) lezen ook hun eigen lijst; de starter start toch maar een keer
+if [ -d /etc/xdg/labwc ] || [ -d "$HOME_G/.config/labwc" ]; then
+  sudo -u "$GEBR" mkdir -p "$HOME_G/.config/labwc"
+  [ -f "$HOME_G/.config/labwc/autostart" ] || { [ -f /etc/xdg/labwc/autostart ] && sudo -u "$GEBR" cp /etc/xdg/labwc/autostart "$HOME_G/.config/labwc/autostart"; }
+  touch "$HOME_G/.config/labwc/autostart"; chown "$GEBR": "$HOME_G/.config/labwc/autostart"
+  grep -q 'klantscherm start auto' "$HOME_G/.config/labwc/autostart" || echo '/usr/local/bin/klantscherm start auto &' >> "$HOME_G/.config/labwc/autostart"
+fi
+if [ -d /etc/xdg/lxsession/LXDE-pi ] || [ -d "$HOME_G/.config/lxsession/LXDE-pi" ]; then
+  sudo -u "$GEBR" mkdir -p "$HOME_G/.config/lxsession/LXDE-pi"
+  [ -f "$HOME_G/.config/lxsession/LXDE-pi/autostart" ] || { [ -f /etc/xdg/lxsession/LXDE-pi/autostart ] && sudo -u "$GEBR" cp /etc/xdg/lxsession/LXDE-pi/autostart "$HOME_G/.config/lxsession/LXDE-pi/autostart"; }
+  touch "$HOME_G/.config/lxsession/LXDE-pi/autostart"; chown "$GEBR": "$HOME_G/.config/lxsession/LXDE-pi/autostart"
+  grep -q 'klantscherm start auto' "$HOME_G/.config/lxsession/LXDE-pi/autostart" || echo '@/usr/local/bin/klantscherm start auto' >> "$HOME_G/.config/lxsession/LXDE-pi/autostart"
+fi
+
+# snelkoppeling op het bureaublad om het scherm weer te starten
+BUR="$HOME_G/Desktop"; [ -d "$BUR" ] || BUR="$(sudo -u "$GEBR" sh -c 'xdg-user-dir DESKTOP' 2>/dev/null || echo "$HOME_G/Desktop")"
+if [ -d "$BUR" ]; then
+  printf '[Desktop Entry]\nType=Application\nName=Klantscherm starten\nExec=/usr/local/bin/klantscherm start\nTerminal=false\nIcon=video-display\n' > "$BUR/Klantscherm-starten.desktop"
+  chown "$GEBR": "$BUR/Klantscherm-starten.desktop"; chmod 755 "$BUR/Klantscherm-starten.desktop"
+fi
+
+# automatisch inloggen op het bureaublad en scherm niet uitzetten
+if command -v raspi-config >/dev/null 2>&1; then
+  raspi-config nonint do_boot_behaviour B4 || echo "(automatisch inloggen kon niet worden ingesteld: zet het zelf aan in raspi-config > System Options > Boot / Auto Login > Desktop Autologin)"
+  raspi-config nonint do_blanking 1 || true
+else
+  echo "(raspi-config niet gevonden: zet automatisch inloggen op het bureaublad zelf aan)"
+fi
+
+# --- Bonprinter ---
+if [ "$BONPR" = j ]; then
+  echo; echo "== Bonprinter installeren =="
+  BP="$HIER/../linux-bonprinter"
+  if [ ! -f "$BP/install.sh" ]; then echo "Map linux-bonprinter niet gevonden naast dit script. Draai dit script uit de gekloonde repo (git clone https://github.com/TinyNewt/oliebollen-bestellen.git)."; exit 1; fi
+  sh "$BP/install.sh" || { echo "Installatie van de bonprinter mislukt."; exit 1; }
+  zet() { grep -Ev "^#? ?$1=" /etc/bonprinter.env > /etc/bonprinter.env.tmp || true; printf '%s=%s\n' "$1" "$2" >> /etc/bonprinter.env.tmp; cat /etc/bonprinter.env.tmp > /etc/bonprinter.env; rm -f /etc/bonprinter.env.tmp; }
+  zet BON_URL "$BONURL"; zet BON_KEY "$BONKEY"
+  if [ -n "$PRNAAM" ]; then zet BON_NAME "$PRNAAM"; else grep -Ev "^BON_NAME=" /etc/bonprinter.env > /etc/bonprinter.env.tmp; cat /etc/bonprinter.env.tmp > /etc/bonprinter.env; rm -f /etc/bonprinter.env.tmp; fi
+  chmod 600 /etc/bonprinter.env
+  systemctl enable bonprinter >/dev/null 2>&1
+  systemctl restart bonprinter
+  sleep 2; systemctl is-active bonprinter >/dev/null 2>&1 && echo "Bonprinter draait en start voortaan vanzelf bij het opstarten." || echo "De bonprinter draait nog niet. Kijk met:  journalctl -u bonprinter -n 30"
+fi
+
+echo
+echo "=== Klaar ==="
+echo "Het klantscherm start bij de volgende opstart vanzelf. Nu direct proberen:  sudo reboot"
+echo "Naar het bureaublad:  Alt+F4 (sluit het klantscherm). Niet meer vanzelf starten:  klantscherm uit    Weer aan:  klantscherm aan"
+echo "Staat het scherm de verkeerde kant op? Draai dit script nog eens en kies de andere draairichting."
+[ "$BONPR" = j ] && echo "Printer: zet de schakelaar Editor Lite uit, testbon:  sudo -u bonprinter /opt/bonprinter/venv/bin/python /opt/bonprinter/bonprinter.py --test-print"
