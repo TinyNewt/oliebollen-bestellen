@@ -11,7 +11,7 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .clock{font-size:4.4vh;font-weight:800;text-align:right;-webkit-flex:1 1 0;flex:1 1 0}
 .off{position:absolute;left:0;right:0;top:0;z-index:50;background:#c0141c;color:#fff;font-size:2.6vh;font-weight:700;text-align:center;padding:.8vh 2vw}
 .main{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;display:-webkit-box;display:-webkit-flex;display:flex}
-.side{-webkit-flex:0 0 27%;flex:0 0 27%;background:#3a251a;padding:2vh 1.6vw;overflow:hidden;border-right:.5vh solid #150c07}
+.side{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;-webkit-flex:0 0 27%;flex:0 0 27%;background:#3a251a;padding:2vh 1.6vw;overflow:hidden;border-right:.5vh solid #150c07}
 .work{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;padding:1.6vh 1.4vw .4vh;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
 .lbl{font-size:2.4vh;text-transform:uppercase;letter-spacing:.1em;color:#d8a53a;font-weight:700}
 .big{font-size:15vh;line-height:1;font-weight:800;margin:.6vh 0 0}
@@ -24,6 +24,13 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .pr{-webkit-box-align:center;-webkit-align-items:center;align-items:center}
 .pr .q{font-size:5.4vh;font-weight:800;color:#ffd77a;padding-left:1vw}
 .next{margin-top:2.4vh}
+.dtot{margin-top:auto;padding-top:1.4vh;border-top:1px solid #5a4030;-webkit-flex-shrink:0;flex-shrink:0}
+.dtot .lbl{font-size:1.9vh}
+.dl{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap}
+.dr{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-sizing:border-box;box-sizing:border-box;width:50%;padding:.3vh 1vw .3vh 0;font-size:2.2vh;color:#e8d9c4}
+.dr:nth-child(even){padding-right:0;padding-left:1vw}
+.dr span{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dr b{color:#ffd77a;padding-left:.6vw}
 .nx{display:-webkit-box;display:-webkit-flex;display:flex;font-size:2.8vh;padding:.6vh 0;color:#e8d9c4}
 .nx span:first-child{-webkit-flex:1 1 0;flex:1 1 0}
 .nx b{color:#fff}
@@ -79,7 +86,7 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
   .big{font-size:6.5vh;display:inline-block;margin:0 2vw 0 0;vertical-align:middle}
   .sub{display:inline-block;vertical-align:middle;margin:0}
   .pbar{margin-top:.8vh}
-  .prod{margin-top:.8vh}.prod .lbl,.next{display:none}
+  .prod{margin-top:.8vh}.prod .lbl,.next,.dtot{display:none}
   .pr{display:inline-block;border:0;padding:.2vh 0;margin-right:3vw}
   .pr .n{display:inline;font-size:2.4vh}.pr .q{font-size:3.2vh;padding-left:.6vw}
   .cols4 .c{width:31.7%}
