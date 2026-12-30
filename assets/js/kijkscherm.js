@@ -49,14 +49,24 @@
     var os = [], open = [];
     for (i = 0; i < all.length; i++) { o = all[i]; if (o.date !== day) continue; os.push(o); if (!o.packed) open.push(o); }
     v.total = os.length; v.left = open.length;
-    var q = {}, names = D.products.slice(0), nm0;
-    for (i = 0; i < open.length; i++) for (n = 0; n < open[i].items.length; n++) { var it = open[i].items[n]; q[it.name] = (q[it.name] || 0) + it.qty; if (names.indexOf(it.name) < 0) names.push(it.name); }
-    for (nm0 in kq) { q[nm0] = (q[nm0] || 0) + kq[nm0]; if (names.indexOf(nm0) < 0) names.push(nm0); } // het totaal telt de kraam mee
-    v.prod = []; for (i = 0; i < names.length; i++) if (q[names[i]]) v.prod.push([names[i], q[names[i]], kq[names[i]] || 0]);
-    v.anyKr = v.kr.o.length > 0;
     var groups = {}, keys = [];
     for (i = 0; i < open.length; i++) { var k = open[i].slot; if (!groups[k]) { groups[k] = []; keys.push(k); } groups[k].push(open[i]); }
     keys.sort(function (a, b) { return slotMin(a)[0] - slotMin(b)[0]; });
+    // Nog te gaan: alleen wat nodig is voor het huidige afhaalblok (het eerste blok met openstaande bestellingen) en wat van eerdere blokken te laat nog open staat; de kraam telt altijd mee
+    var q = {}, names = D.products.slice(0), nm0, need = [], nowM = now.getUTCHours() * 60 + now.getUTCMinutes();
+    var last = -1;
+    for (i = 0; i < keys.length; i++) if (i === 0 || slotMin(keys[i])[0] <= nowM) { need = need.concat(groups[keys[i]]); last = i; }
+    for (i = 0; i < need.length; i++) for (n = 0; n < need[i].items.length; n++) { var it = need[i].items[n]; q[it.name] = (q[it.name] || 0) + it.qty; if (names.indexOf(it.name) < 0) names.push(it.name); }
+    for (nm0 in kq) { q[nm0] = (q[nm0] || 0) + kq[nm0]; if (names.indexOf(nm0) < 0) names.push(nm0); } // het totaal telt de kraam mee
+    v.prod = []; for (i = 0; i < names.length; i++) if (q[names[i]]) v.prod.push([names[i], q[names[i]], kq[names[i]] || 0]);
+    v.anyKr = v.kr.o.length > 0;
+    if (last >= 0) { // ook "Nog in te pakken" en de voortgangsbalk gaan over het huidige blok (plus wat te laat nog openstaat)
+      var inS = {}, t2 = 0; for (i = 0; i <= last; i++) inS[keys[i]] = 1;
+      for (i = 0; i < os.length; i++) if (inS[os[i].slot]) t2++;
+      v.total = t2; v.left = need.length;
+    }
+    v.prodSlot = last >= 0 ? slotTxt(keys[last]) : '';
+    v.prodLate = last > 0 ? 1 : 0;
     if (keys.length) {
       var sm = slotMin(keys[0]), nm = now.getUTCHours() * 60 + now.getUTCMinutes();
       // alles moet ingepakt zijn voordat het afhaalblok begint: is het blok begonnen en staat er nog iets open, dan is het achterstallig
@@ -108,7 +118,7 @@
     $('day').innerHTML = esc(v.day || '');
     var h = '', i;
     if (!v.empty) h = '<div class="lbl">Nog in te pakken</div><div class="big">' + v.left + '</div><div class="sub">' + (v.total - v.left) + ' van ' + v.total + ' bestellingen ingepakt</div><div class="pbar"><i id="pb"></i></div>';
-    if (v.prod.length) { h += '<div class="prod"><div class="lbl">Nog te gaan' + (v.anyKr ? ' (incl. kraam)' : '') + '</div>'; for (i = 0; i < v.prod.length; i++) h += '<div class="pr"><span class="n">' + esc(v.prod[i][0]) + (v.prod[i][2] ? '<span class="kx">waarvan ' + v.prod[i][2] + ' kraam</span>' : '') + '</span><span class="q">' + v.prod[i][1] + '</span></div>'; h += '</div>'; }
+    if (v.prod.length) { h += '<div class="prod"><div class="lbl">Nog te gaan' + (v.prodSlot ? ' ' + (v.prodLate ? 'tot en met ' : 'voor ') + esc(v.prodSlot) : '') + (v.anyKr ? ' (incl. kraam)' : '') + '</div>'; for (i = 0; i < v.prod.length; i++) h += '<div class="pr"><span class="n">' + esc(v.prod[i][0]) + (v.prod[i][2] ? '<span class="kx">waarvan ' + v.prod[i][2] + ' kraam</span>' : '') + '</span><span class="q">' + v.prod[i][1] + '</span></div>'; h += '</div>'; }
     if (v.next && v.next.length) { h += '<div class="next"><div class="lbl">Daarna</div>'; for (i = 0; i < v.next.length && i < 5; i++) h += '<div class="nx"><span>' + esc(v.next[i][0]) + '</span><b>' + v.next[i][1] + ' best.</b></div>'; h += '</div>'; }
     $('side').innerHTML = h; if ($('pb')) $('pb').style.width = (v.total ? Math.round(100 * (v.total - v.left) / v.total) : 0) + '%';
     var c = $('cards'), m = $('more'); m.innerHTML = '';
