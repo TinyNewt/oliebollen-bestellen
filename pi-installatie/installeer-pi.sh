@@ -94,7 +94,8 @@ if [ "$BONPR" = j ]; then for v in PRNAAM BONURL BONKEY; do opslaan "$v" "${!v}"
 echo; echo "== Pakketten installeren =="
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y curl util-linux x11-xserver-utils unclutter
+apt-get install -y curl util-linux x11-xserver-utils
+apt-get install -y unclutter-xfixes || apt-get install -y unclutter || echo "(unclutter niet beschikbaar)"
 apt-get install -y wlr-randr >/dev/null 2>&1 || echo "(wlr-randr niet beschikbaar: alleen nodig bij Wayland)"
 if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
   apt-get install -y chromium || apt-get install -y chromium-browser || { echo "Chromium kon niet geinstalleerd worden."; exit 1; }
@@ -126,7 +127,13 @@ draai() { # scherm draaien (Wayland of X11)
 }
 draai
 command -v xset >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { xset s off; xset -dpms; xset s noblank; }   # scherm blijft aan
-command -v unclutter >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { unclutter -idle 1 -root >/dev/null 2>&1 & }   # muisaanwijzer weg
+# Muisaanwijzer verbergen. Op Wayland (Trixie) draait het klantscherm via XWayland zodat unclutter kan werken.
+EXTRA=""
+[ -n "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ] && EXTRA="--ozone-platform=x11"
+if [ -n "${DISPLAY:-}" ] && command -v unclutter >/dev/null 2>&1; then
+  pkill -x unclutter 2>/dev/null
+  { unclutter --timeout 1 --jitter 3 >/dev/null 2>&1 || unclutter -idle 1 -root >/dev/null 2>&1; } &
+fi
 
 # Onzichtbare muisaanwijzer, alleen binnen het klantscherm (werkt ook op Wayland, waar unclutter niet werkt)
 if [ -d "$HOME/.icons/leeg-cursor/cursors" ]; then
@@ -141,7 +148,7 @@ URL="$SITE/klantscherm${KLANTKEY:+?key=$KLANTKEY}"
 for i in $(seq 1 60); do curl -fsS -m 5 -o /dev/null "$SITE" 2>/dev/null && break; sleep 2; done
 while true; do
   sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"Crashed"/"exit_type":"Normal"/' "$CFG/chromium/Default/Preferences" 2>/dev/null
-  "$CHR" --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-translate --no-first-run \
+  "$CHR" $EXTRA --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-translate --no-first-run \
     --password-store=basic --autoplay-policy=no-user-gesture-required --overscroll-history-navigation=0 --disable-pinch \
     --user-data-dir="$CFG/chromium" "$URL"
   [ $? -eq 0 ] && break          # netjes gesloten (Alt+F4): niet opnieuw starten, u komt op het bureaublad
