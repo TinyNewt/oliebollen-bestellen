@@ -1101,7 +1101,7 @@ if ($path === 'kijkscherm/data' && $m === 'GET') { // kijkscherm zonder aanrakin
     }
     $wk = array_map(function ($r) { return ['nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; },
         q("select nr,items,paid,status,created from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'orders' => $res, 'walkin' => $wk, 'products' => array_values(array_map(function ($p) { return $p['name']; }, $s['products']))]);
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'ahead' => max(0, min(600, (int)($s['kijkVooruit'] ?? 45))), 'orders' => $res, 'walkin' => $wk, 'products' => array_values(array_map(function ($p) { return $p['name']; }, $s['products']))]);
 }
 if ($path === 'pickup-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('pickup.html'); exit; }
 if ($path === 'login' && $m === 'POST') {
@@ -1262,7 +1262,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
-    unset($s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
+    unset($s['kijkVooruit'], $s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
     out($s + ['footer' => footerInfo(), 'brand' => brandInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['doorsturen' => STOP_URL === '' ? '' : tpl('site/seizoen-doorsturen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>'])]) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
@@ -1782,7 +1782,7 @@ if (strpos($path, 'admin/') === 0) {
     if ($path === 'admin/usage') { // productlimieten en verbruik per tijdblok (alleen voor de beheerder)
         $s = getS(); $pu = [];
         foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) $pu[$d][$t] = usedPieces($d, $t);
-        out(['plimit' => groupLimits($s), 'pused' => $pu, 'sold' => stockUsed($s), 'products' => $s['products'], 'priv' => array_intersect_key($s, array_flip(['sugarPer', 'sugarGroup', 'bonLogo', 'bonTip', 'bonGroet', 'bonFoot']))]); // interne instellingen (niet in de openbare config) en volledige producten (incl. limieten) alleen voor de beheerder
+        out(['plimit' => groupLimits($s), 'pused' => $pu, 'sold' => stockUsed($s), 'products' => $s['products'], 'priv' => array_intersect_key($s, array_flip(['kijkVooruit', 'sugarPer', 'sugarGroup', 'bonLogo', 'bonTip', 'bonGroet', 'bonFoot']))]); // interne instellingen (niet in de openbare config) en volledige producten (incl. limieten) alleen voor de beheerder
     }
     if ($path === 'admin/invoices' && $m === 'GET') { // alle facturen en creditfacturen, ook van vorige seizoenen en ook de vervallen of vervangen facturen
         $out = [];
@@ -1972,6 +1972,7 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
+        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45)));
         foreach (['iconUrl' => 500, 'bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
         if ($body['bonLogo'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['bonLogo'])) out(['err' => 'Ongeldig logo-adres. Gebruik bijvoorbeeld https://uwsite.nl/logo.png.'], 400);
         if ($body['iconUrl'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['iconUrl'])) out(['err' => 'Ongeldig adres van het pictogram. Gebruik bijvoorbeeld https://uwsite.nl/icoon.png.'], 400);

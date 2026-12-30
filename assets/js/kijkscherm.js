@@ -54,8 +54,9 @@
     keys.sort(function (a, b) { return slotMin(a)[0] - slotMin(b)[0]; });
     // Nog te gaan: alleen wat nodig is voor het huidige afhaalblok (het eerste blok met openstaande bestellingen) en wat van eerdere blokken te laat nog open staat; de kraam telt altijd mee
     var q = {}, names = D.products.slice(0), nm0, need = [], nowM = now.getUTCHours() * 60 + now.getUTCMinutes();
+    var ahead = D.ahead == null ? 45 : +D.ahead, quiet = keys.length && ahead > 0 && slotMin(keys[0])[0] - nowM > ahead; // rustig: het eerstvolgende blok begint pas over meer dan 'ahead' minuten, dan nog niets tonen
     var last = -1;
-    for (i = 0; i < keys.length; i++) if (i === 0 || slotMin(keys[i])[0] <= nowM) { need = need.concat(groups[keys[i]]); last = i; }
+    for (i = 0; i < keys.length; i++) if ((i === 0 && !quiet) || slotMin(keys[i])[0] <= nowM) { need = need.concat(groups[keys[i]]); last = i; }
     for (i = 0; i < need.length; i++) for (n = 0; n < need[i].items.length; n++) { var it = need[i].items[n]; q[it.name] = (q[it.name] || 0) + it.qty; if (names.indexOf(it.name) < 0) names.push(it.name); }
     for (nm0 in kq) { q[nm0] = (q[nm0] || 0) + kq[nm0]; if (names.indexOf(nm0) < 0) names.push(nm0); } // het totaal telt de kraam mee
     v.prod = []; for (i = 0; i < names.length; i++) if (q[names[i]]) v.prod.push([names[i], q[names[i]], kq[names[i]] || 0]);
@@ -73,6 +74,7 @@
       v.cur = { slot: slotTxt(keys[0]), orders: groups[keys[0]], label: day !== today ? '' : (nm >= sm[0] ? 'late' : 'straks') };
       v.cd = (day === today && nm < sm[0]) ? sm[0] - nm : 0; // minuten tot het blok begint (staat buiten de vergelijking, zodat het scherm niet elke minuut opnieuw wordt opgebouwd)
       v.next = []; for (i = 1; i < keys.length; i++) v.next.push([slotTxt(keys[i]), groups[keys[i]].length]);
+      if (quiet) { v.quiet = { slot: v.cur.slot, n: v.cur.orders.length }; v.cur = null; v.next = []; v.left = 0; v.total = 0; }
     }
     return v;
   }
@@ -107,7 +109,7 @@
     e.className = 'kr' + (l.cols > 1 ? ' c2' : '');
   }
   function draw() {
-    var v = view(), c0 = v.clock, cd = v.cur ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr;
+    var v = view(), c0 = v.clock, cd = (v.cur || v.quiet) ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr;
     var lay = layout(v, kr); v.lay = lay.key; var s = JSON.stringify(v);
     if (c0) $('clock').innerHTML = c0;
     $('off').hidden = !v.off; $('off').innerHTML = esc(v.off || ''); if (v.off) offBar($('off'));
@@ -117,12 +119,13 @@
     if (v.fatal) { $('day').innerHTML = ''; $('side').innerHTML = ''; $('head').innerHTML = ''; $('more').innerHTML = ''; $('cards').className = 'cards'; $('cards').innerHTML = '<div class="ok"><div class="t w">' + esc(v.fatal) + '</div></div>'; return; }
     $('day').innerHTML = esc(v.day || '');
     var h = '', i;
-    if (!v.empty) h = '<div class="lbl">Nog in te pakken</div><div class="big">' + v.left + '</div><div class="sub">' + (v.total - v.left) + ' van ' + v.total + ' bestellingen ingepakt</div><div class="pbar"><i id="pb"></i></div>';
+    if (!v.empty && !v.quiet) h = '<div class="lbl">Nog in te pakken</div><div class="big">' + v.left + '</div><div class="sub">' + (v.total - v.left) + ' van ' + v.total + ' bestellingen ingepakt</div><div class="pbar"><i id="pb"></i></div>';
     if (v.prod.length) { h += '<div class="prod"><div class="lbl">Nog te gaan' + (v.prodSlot ? ' ' + (v.prodLate ? 'tot en met ' : 'voor ') + esc(v.prodSlot) : '') + (v.anyKr ? ' (incl. kraam)' : '') + '</div>'; for (i = 0; i < v.prod.length; i++) h += '<div class="pr"><span class="n">' + esc(v.prod[i][0]) + (v.prod[i][2] ? '<span class="kx">waarvan ' + v.prod[i][2] + ' kraam</span>' : '') + '</span><span class="q">' + v.prod[i][1] + '</span></div>'; h += '</div>'; }
     if (v.next && v.next.length) { h += '<div class="next"><div class="lbl">Daarna</div>'; for (i = 0; i < v.next.length && i < 5; i++) h += '<div class="nx"><span>' + esc(v.next[i][0]) + '</span><b>' + v.next[i][1] + ' best.</b></div>'; h += '</div>'; }
     $('side').innerHTML = h; if ($('pb')) $('pb').style.width = (v.total ? Math.round(100 * (v.total - v.left) / v.total) : 0) + '%';
     var c = $('cards'), m = $('more'); m.innerHTML = '';
     if (v.empty) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">' + esc(v.empty) + '</div></div>'; return; }
+    if (v.quiet) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="t">Het is nu rustig</div><div class="s">Eerstvolgend afhaalblok: ' + esc(v.quiet.slot) + ' (' + v.quiet.n + (v.quiet.n === 1 ? ' bestelling' : ' bestellingen') + ') <span class="k cd" id="cd"></span></div></div>'; setCd(cd); return; }
     if (!v.cur) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">Alles is ingepakt</div><div class="s">' + v.total + ' bestellingen klaar</div></div>'; return; }
     var lab = { late: '<span class="l late">Achterstallig</span>', straks: '<span class="l">Eerstvolgend afhaalblok</span>', '': '' }[v.cur.label];
     $('head').innerHTML = lab + '<span class="t">' + esc(v.cur.slot) + '</span><span class="k">' + v.cur.orders.length + (v.cur.orders.length === 1 ? ' bestelling' : ' bestellingen') + '</span><span class="k cd" id="cd"></span>';
