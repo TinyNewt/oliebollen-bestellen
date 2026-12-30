@@ -88,13 +88,19 @@ function banner(o){
 function render(){
   const el=$('order');
   $('viabag').hidden=!!cur;$('viabag').textContent=viaBag?'Annuleren: weer de bon van de klant scannen':'Klant heeft geen QR-code? Scan een zak van de bestelling';
-  if(!cur){el.innerHTML='';$('hint').textContent=viaBag?'Scan een zak van de bestelling':'Scan de bon van de klant';return}
+  if(!cur){el.innerHTML='';$('info').innerHTML='';$('hint').textContent=viaBag?'Scan een zak van de bestelling':'Scan de bon van de klant';return}
   const o=cur.order,bg=cur.bags,tot=bg.total;
   const ok=o.status==='paid'&&!o.done;
   let chips='';
   if(tot){chips='<div class="chips">'+Array.from({length:tot},(_,i)=>`<div class="chip ${bg.scanned.includes(i+1)?'on':''}">${i+1}/${tot}</div>`).join('')+'</div>'}
   const n=bg.scanned.length;
   const prog=tot?`<b>Overzakken: ${n} van ${tot} gescand</b>`:'<b>Overzakken: nog geen gescand</b>';
+  { // vaste strook bovenaan (blijft in beeld bij scrollen): bestelnummer, naam, blok, status en zakken
+    const cls=ok&&o.packed_at&&o.date===today()?'green':(o.status==='paid'&&!o.done?'orange':(o.done?'orange':'red'));
+    const st=o.done?'AL AFGEHAALD':o.status==='paid'?(o.credit>0?'BETAALD - klant krijgt '+eur(o.credit)+' terug':'BETAALD'):o.status==='unpaid'?'NIET BETAALD '+eur(o.due!=null?o.due:o.total):o.status==='pending'?'WACHT OP BETALING':o.status==='cancelled'?'GEANNULEERD':'VERLOPEN';
+    const warn2=[];if(ok&&!o.packed_at)warn2.push('niet ingepakt');if(o.date&&o.date!==today())warn2.push('afhaaldatum '+nlDate(o.date));
+    $('info').innerHTML=`<div class="inf ${cls}"><div class="no">#${o.id}</div><div class="w"><b>${esc(o.name)}</b><span>${esc(fs(o.slot))}</span><span class="st">${st}${warn2.length?' · '+esc(warn2.join(' · ')):''}</span></div>${tot?`<div class="z">${n}/${tot}<small>zakken</small></div>`:''}</div>`;
+  }
   $('hint').textContent=ok?'Scan de overzakken':'Scan de bon van de volgende klant';
   el.innerHTML=banner(o)+
    (!o.done&&!o.packed_at&&(o.status==='paid'||o.status==='unpaid')?'<div class="ban orange">Let op: deze bestelling is nog niet ingepakt<small>Controleer of de bestelling klaarstaat voordat u hem meegeeft.</small></div>':'')+

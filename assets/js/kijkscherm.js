@@ -74,7 +74,7 @@
       v.cur = { slot: slotTxt(keys[0]), orders: groups[keys[0]], label: day !== today ? '' : (nm >= sm[0] ? 'late' : 'straks') };
       v.cd = (day === today && nm < sm[0]) ? sm[0] - nm : 0; // minuten tot het blok begint (staat buiten de vergelijking, zodat het scherm niet elke minuut opnieuw wordt opgebouwd)
       v.next = []; for (i = 1; i < keys.length; i++) v.next.push([slotTxt(keys[i]), groups[keys[i]].length]);
-      if (quiet) { v.quiet = { slot: v.cur.slot, n: v.cur.orders.length }; v.cur = null; v.next = []; v.left = 0; v.total = 0; }
+      if (quiet) { v.quiet = { slot: v.cur.slot, n: v.cur.orders.length }; v.cur = null; v.next = []; for (i = 0; i < keys.length; i++) v.next.push([slotTxt(keys[i]), groups[keys[i]].length]); v.left = 0; v.total = 0; }
     }
     return v;
   }
@@ -121,7 +121,7 @@
     var h = '', i;
     if (!v.empty && !v.quiet) h = '<div class="lbl">Nog in te pakken</div><div class="big">' + v.left + '</div><div class="sub">' + (v.total - v.left) + ' van ' + v.total + ' bestellingen ingepakt</div><div class="pbar"><i id="pb"></i></div>';
     if (v.prod.length) { h += '<div class="prod"><div class="lbl">Nog te gaan' + (v.prodSlot ? ' ' + (v.prodLate ? 'tot en met ' : 'voor ') + esc(v.prodSlot) : '') + (v.anyKr ? ' (incl. kraam)' : '') + '</div>'; for (i = 0; i < v.prod.length; i++) h += '<div class="pr"><span class="n">' + esc(v.prod[i][0]) + (v.prod[i][2] ? '<span class="kx">waarvan ' + v.prod[i][2] + ' kraam</span>' : '') + '</span><span class="q">' + v.prod[i][1] + '</span></div>'; h += '</div>'; }
-    if (v.next && v.next.length) { h += '<div class="next"><div class="lbl">Daarna</div>'; for (i = 0; i < v.next.length && i < 5; i++) h += '<div class="nx"><span>' + esc(v.next[i][0]) + '</span><b>' + v.next[i][1] + ' best.</b></div>'; h += '</div>'; }
+    if (v.next && v.next.length) { h += '<div class="next"><div class="lbl">' + (v.quiet ? 'Komende blokken' : 'Daarna') + '</div>'; for (i = 0; i < v.next.length && i < 5; i++) h += '<div class="nx"><span>' + esc(v.next[i][0]) + '</span><b>' + v.next[i][1] + ' best.</b></div>'; h += '</div>'; }
     $('side').innerHTML = h; if ($('pb')) $('pb').style.width = (v.total ? Math.round(100 * (v.total - v.left) / v.total) : 0) + '%';
     var c = $('cards'), m = $('more'); m.innerHTML = '';
     if (v.empty) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">' + esc(v.empty) + '</div></div>'; return; }

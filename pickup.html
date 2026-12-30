@@ -7,14 +7,16 @@
 <title>Afhalen - {{bedrijf}}</title>
 <!--ICONS-->
 
-<link rel="stylesheet" href="assets/css/pickup.css">
+<link rel="stylesheet" href="assets/css/pickup.css?v=3">
 <link rel="stylesheet" href="assets/css/dlg.css">
 <script src="assets/js/ui.js"></script>
 </head>
 <body>
+<div id="stick">
 <header><b>Afhalen</b><a class="nav" href="prep">Voorbereiden &rarr;</a><a class="nav" href="kraam">Kraam</a><button class="sec" id="reset" data-style="padding:6px 12px">Volgende klant</button></header>
+<div id="top"><div id="msg" aria-live="polite"></div><div id="info"></div></div>
+</div>
 <main>
-  <div id="msg" aria-live="polite" data-style="margin:0 0 8px"></div>
   <div class="card" data-style="margin-top:0">
     <b>Zoeken</b> <span class="muted">(naam, telefoon of bestelnummer)</span>
     <input id="q" placeholder="Begin met typen…" autocomplete="off" data-style="margin-top:8px">
