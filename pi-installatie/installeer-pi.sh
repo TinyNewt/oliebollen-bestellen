@@ -246,9 +246,14 @@ if [ "$BONPR" = j ]; then
   zet BON_URL "$BONURL"; zet BON_KEY "$BONKEY"
   if [ -n "$PRNAAM" ]; then zet BON_NAME "$PRNAAM"; else grep -Ev "^BON_NAME=" /etc/bonprinter.env > /etc/bonprinter.env.tmp; cat /etc/bonprinter.env.tmp > /etc/bonprinter.env; rm -f /etc/bonprinter.env.tmp; fi
   chmod 600 /etc/bonprinter.env
-  systemctl enable bonprinter >/dev/null 2>&1
-  systemctl restart bonprinter
-  sleep 2; systemctl is-active bonprinter >/dev/null 2>&1 && echo "Bonprinter draait en start voortaan vanzelf bij het opstarten." || echo "De bonprinter draait nog niet. Kijk met:  journalctl -u bonprinter -n 30"
+  systemctl disable bonprinter >/dev/null 2>&1
+  systemctl stop bonprinter >/dev/null 2>&1
+  udevadm trigger --subsystem-match=usb --action=add; sleep 3   # start de dienst als de printer al aangesloten is
+  if grep -qs 2028 /sys/bus/usb/devices/*/idProduct 2>/dev/null; then
+    systemctl is-active bonprinter >/dev/null 2>&1 && echo "Printer gevonden: de bonprinter draait." || echo "Printer gevonden, maar de bonprinter draait niet. Kijk met:  journalctl -u bonprinter -n 30"
+  else
+    echo "Geen printer aangesloten of hij staat uit: de bonprinter start vanzelf zodra de printer aan en aangesloten is."
+  fi
 fi
 
 # --- Automatisch bijwerken bij het opstarten ---

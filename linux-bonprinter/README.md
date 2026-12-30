@@ -49,7 +49,7 @@ Aanbevolen: Raspberry Pi OS (Bullseye of nieuwer), Pi met ethernet of wifi.
    ```sh
    sudo -u bonprinter /opt/bonprinter/venv/bin/python /opt/bonprinter/bonprinter.py --test-print
    ```
-5. **Dienst starten:** `sudo systemctl restart bonprinter`. Daarna start hij vanzelf bij elke opstart van de Pi, ook na een stroomstoring. Meekijken: `journalctl -u bonprinter -f`.
+5. **Dienst starten:** de dienst start vanzelf zodra de printer aangesloten en aan is (en stopt als hij weg is of uitstaat), ook na een stroomstoring. Staat de printer al aan, dan start hij na `sudo sh install.sh` meteen. Handmatig: `sudo systemctl start bonprinter`. Meekijken: `journalctl -u bonprinter -f`.
 
 Zet daarna op `/kraam` een bestelling neer: na een paar seconden komt de bon.
 

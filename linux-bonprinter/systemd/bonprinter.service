@@ -1,7 +1,9 @@
 [Unit]
 Description=Bonnenprinter oliebollenkraam
-After=network-online.target
+After=network-online.target dev-brotherql.device
 Wants=network-online.target
+# Alleen draaien zolang de printer aangesloten en aan is (de udev-regel start de dienst zodra hij verschijnt)
+BindsTo=dev-brotherql.device
 
 [Service]
 User=bonprinter
@@ -12,6 +14,3 @@ StateDirectory=bonprinter
 ExecStart=/opt/bonprinter/venv/bin/python /opt/bonprinter/bonprinter.py
 Restart=always
 RestartSec=5
-
-[Install]
-WantedBy=multi-user.target

@@ -1,2 +1,3 @@
-# Brother QL-570 (04f9:2028): toegang voor de groep plugdev, zodat de dienst niet als root hoeft te draaien
-SUBSYSTEM=="usb", ATTR{idVendor}=="04f9", ATTR{idProduct}=="2028", MODE="0660", GROUP="plugdev"
+# Brother QL-570 (04f9:2028): toegang voor de groep plugdev, zodat de dienst niet als root hoeft te draaien.
+# De bonprinter-dienst start alleen als de printer aangesloten en aan is, en stopt zodra hij weg is.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f9", ATTR{idProduct}=="2028", MODE="0660", GROUP="plugdev", TAG+="systemd", ENV{SYSTEMD_ALIAS}="/dev/brotherql", ENV{SYSTEMD_WANTS}="bonprinter.service"

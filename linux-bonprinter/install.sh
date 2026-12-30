@@ -29,5 +29,6 @@ install -m 644 "$HIER/systemd/99-brother-ql.rules" /etc/udev/rules.d/99-brother-
 install -m 644 "$HIER/systemd/bonprinter.service" /etc/systemd/system/bonprinter.service
 udevadm control --reload-rules && udevadm trigger
 systemctl daemon-reload
-systemctl enable bonprinter
+systemctl disable bonprinter >/dev/null 2>&1 || true   # de dienst start via udev, alleen als de printer aangesloten is
+udevadm trigger --subsystem-match=usb --action=add
 echo "Klaar. Testen:  sudo -u bonprinter /opt/bonprinter/venv/bin/python /opt/bonprinter/bonprinter.py --test-print"

@@ -22,7 +22,7 @@ Het script vraagt:
 - of het scherm staand moet (linksom of rechtsom gedraaid) of liggend;
 - of de **bonprinter** (Brother QL-570) op deze Pi moet komen. Zo ja: de naam van de printer (bijv. Voor of Achter), het adres en de `PRINT_KEY`.
 
-Daarna installeert het alle pakketten (Chromium, enz.), zet automatisch inloggen op het bureaublad aan, zorgt dat het scherm niet uitgaat en start het klantscherm bij elke opstart volledig scherm, zonder tussenkomst. De bonprinter draait als dienst en start ook vanzelf.
+Daarna installeert het alle pakketten (Chromium, enz.), zet automatisch inloggen op het bureaublad aan, zorgt dat het scherm niet uitgaat en start het klantscherm bij elke opstart volledig scherm, zonder tussenkomst. De bonprinter draait als dienst die alleen start als de printer aangesloten en aan is. Staat de printer uit of ontbreekt hij, dan draait de dienst niet (en worden er dus geen bonnen opgehaald). Zodra de printer aan gaat, start de dienst vanzelf met uw instellingen.
 
 - **Automatisch bijwerken:** het script vraagt of de Pi bij elke opstart (na ongeveer 45 seconden, op de achtergrond) moet controleren op een nieuwe versie. Zo ja, dan werkt hij zichzelf bij met dezelfde instellingen, zonder vragen. De nieuwe versie werkt door vanaf de volgende opstart. Logboek: `/var/log/oliebollen-pi-update.log`. Uitzetten: script opnieuw draaien en bij de vraag nee antwoorden.
 - **Naar het bureaublad:** `Alt+F4` sluit het klantscherm. Op het bureaublad staat ook een knop "Klantscherm starten".
