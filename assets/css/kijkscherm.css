@@ -97,3 +97,7 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
   .pr .n .kx{display:inline;margin-left:.8vw;font-size:1.8vh}
   .brand{font-size:2.4vh}.day{font-size:2.4vh}.clock{font-size:3.4vh}
 }
+.c.hi{border:.6vh solid #ff2a2a;box-shadow:0 0 2.4vh rgba(255,42,42,.9);-webkit-animation:hip 1.4s ease-in-out infinite;animation:hip 1.4s ease-in-out infinite}
+.c .ar{background:#c0141c;color:#fff;font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:.62em;padding:.2em .5em;margin:-.1em -.1em .35em;border-radius:.3em}
+@-webkit-keyframes hip{50%{box-shadow:0 0 .6vh rgba(255,42,42,.5)}}
+@keyframes hip{50%{box-shadow:0 0 .6vh rgba(255,42,42,.5)}}

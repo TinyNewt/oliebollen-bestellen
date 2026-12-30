@@ -57,6 +57,7 @@
     var ahead = D.ahead == null ? 45 : +D.ahead, quiet = keys.length && ahead > 0 && slotMin(keys[0])[0] - nowM > ahead; // rustig: het eerstvolgende blok begint pas over meer dan 'ahead' minuten, dan nog niets tonen
     var last = -1;
     for (i = 0; i < keys.length; i++) if ((i === 0 && !quiet) || slotMin(keys[i])[0] <= nowM) { need = need.concat(groups[keys[i]]); last = i; }
+    var urg = []; for (i = 0; i < open.length; i++) if (open[i].arr) { urg.push(open[i]); if (need.indexOf(open[i]) < 0) need.push(open[i]); } // klant is er (bon geopend bij het afhalen): meteen meetellen, ook uit een later blok
     for (i = 0; i < need.length; i++) for (n = 0; n < need[i].items.length; n++) { var it = need[i].items[n]; q[it.name] = (q[it.name] || 0) + it.qty; if (names.indexOf(it.name) < 0) names.push(it.name); }
     for (nm0 in kq) { q[nm0] = (q[nm0] || 0) + kq[nm0]; if (names.indexOf(nm0) < 0) names.push(nm0); } // het totaal telt de kraam mee
     v.prod = []; for (i = 0; i < names.length; i++) if (q[names[i]]) v.prod.push([names[i], q[names[i]], kq[names[i]] || 0]);
@@ -68,6 +69,7 @@
     if (last >= 0) { // ook "Nog in te pakken" en de voortgangsbalk gaan over het huidige blok (plus wat te laat nog openstaat)
       var inS = {}, t2 = 0; for (i = 0; i <= last; i++) inS[keys[i]] = 1;
       for (i = 0; i < os.length; i++) if (inS[os[i].slot]) t2++;
+      for (i = 0; i < urg.length; i++) if (!inS[urg[i].slot]) t2++; // een klant uit een later blok die er al is, telt mee
       v.total = t2; v.left = need.length;
     }
     v.prodSlot = last >= 0 ? slotTxt(keys[last]) : '';
@@ -80,6 +82,13 @@
       v.next = []; for (i = 1; i < keys.length; i++) v.next.push([slotTxt(keys[i]), groups[keys[i]].length]);
       if (quiet) { v.quiet = { slot: v.cur.slot, n: v.cur.orders.length }; v.cur = null; v.next = []; for (i = 0; i < keys.length; i++) v.next.push([slotTxt(keys[i]), groups[keys[i]].length]); v.left = 0; v.total = 0; }
     }
+    if (urg.length) { // voorrang: de klant staat er al, dus deze bestelling bovenaan, rood omrand
+      urg.sort(function (x, y) { return x.id - y.id; });
+      var rest = [], cur0 = v.cur ? v.cur.orders : [];
+      for (i = 0; i < cur0.length; i++) if (!cur0[i].arr) rest.push(cur0[i]);
+      if (!v.cur) { v.cur = { slot: '', orders: [], label: 'urg' }; v.quiet = null; v.cd = 0; v.left = urg.length; v.total = urg.length; }
+      v.cur.orders = urg.concat(rest);
+    }
     return v;
   }
 
@@ -91,7 +100,7 @@
   function cardHtml(o) {
     var li = '', i, it;
     for (i = 0; i < o.items.length; i++) { it = o.items[i]; li += '<li><b>' + it.qty + '</b> &times; ' + esc(it.name) + (it.bag ? ' <span class="bg">(' + it.bag + ' per zakje)</span>' : '') + '</li>'; }
-    return '<div class="c"><div class="hd"><span class="no">#' + o.id + '</span><span class="nm">' + esc(o.name) + '</span></div><ul>' + li + '</ul>' + (o.note ? '<div class="nt">' + esc(o.note) + '</div>' : '') + '</div>';
+    return '<div class="c' + (o.arr ? ' hi' : '') + '">' + (o.arr ? '<div class="ar">Klant is er' + (o.slot ? ' &middot; ' + esc(slotTxt(o.slot)) : '') + '</div>' : '') + '<div class="hd"><span class="no">#' + o.id + '</span><span class="nm">' + esc(o.name) + '</span></div><ul>' + li + '</ul>' + (o.note ? '<div class="nt">' + esc(o.note) + '</div>' : '') + '</div>';
   }
 
   // Breedte van de kolommen (liggend scherm): de kraamkolom groeit mee met het aantal bestellingen aan de kraam, de online kaarten met het aantal online kaarten.
@@ -134,8 +143,8 @@
     if (v.empty) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">' + esc(v.empty) + '</div></div>'; return; }
     if (v.quiet) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="t">Het is nu rustig</div><div class="s">Eerstvolgend afhaalblok: ' + esc(v.quiet.slot) + ' (' + v.quiet.n + (v.quiet.n === 1 ? ' bestelling' : ' bestellingen') + ') <span class="k cd" id="cd"></span></div></div>'; setCd(cd); return; }
     if (!v.cur) { $('head').innerHTML = ''; c.className = 'cards'; c.innerHTML = '<div class="ok"><div class="b">&#10003;</div><div class="t">Alles is ingepakt</div><div class="s">' + v.total + ' bestellingen klaar</div></div>'; return; }
-    var lab = { late: '<span class="l late">Achterstallig</span>', straks: '<span class="l">Eerstvolgend afhaalblok</span>', '': '' }[v.cur.label];
-    $('head').innerHTML = lab + '<span class="t">' + esc(v.cur.slot) + '</span><span class="k">' + v.cur.orders.length + (v.cur.orders.length === 1 ? ' bestelling' : ' bestellingen') + '</span><span class="k cd" id="cd"></span>';
+    var lab = { late: '<span class="l late">Achterstallig</span>', straks: '<span class="l">Eerstvolgend afhaalblok</span>', urg: '<span class="l late">Klant is er</span>', '': '' }[v.cur.label];
+    $('head').innerHTML = lab + (v.cur.slot ? '<span class="t">' + esc(v.cur.slot) + '</span>' : '') + '<span class="k">' + v.cur.orders.length + (v.cur.orders.length === 1 ? ' bestelling' : ' bestellingen') + '</span><span class="k cd" id="cd"></span>';
     setCd(cd);
     var cnt = v.cur.orders.length, html = '';
     for (i = 0; i < cnt; i++) html += cardHtml(v.cur.orders[i]);
@@ -160,8 +169,11 @@
   }
   var pgT = 0, pgSize = 0, pgIdx = 0, pgList = [];
   function page() {
-    var c = $('cards'), pages = Math.ceil(pgList.length / pgSize), html = '', i, a = pgIdx * pgSize;
-    for (i = a; i < Math.min(pgList.length, a + pgSize); i++) html += cardHtml(pgList[i]);
+    var c = $('cards'), pin = [], rest = [], i;
+    for (i = 0; i < pgList.length; i++) (pgList[i].arr ? pin : rest).push(pgList[i]); // klanten die er al zijn, staan op elke pagina
+    var sz = Math.max(1, pgSize - pin.length), pages = Math.max(1, Math.ceil(rest.length / sz)), html = '', a = pgIdx * sz;
+    for (i = 0; i < pin.length; i++) html += cardHtml(pin[i]);
+    for (i = a; i < Math.min(rest.length, a + sz); i++) html += cardHtml(rest[i]);
     c.innerHTML = html; $('more').innerHTML = 'Pagina ' + (pgIdx + 1) + ' van ' + pages;
     pgIdx = (pgIdx + 1) % pages; pgT = setTimeout(page, 8000);
   }

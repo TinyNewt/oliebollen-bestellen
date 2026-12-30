@@ -42,7 +42,7 @@ $db->exec("create table if not exists loginfail(k text primary key,n integer,ts 
 $db->exec("create table if not exists audit(id integer primary key autoincrement,ts integer,user text,role text,action text,detail text)");
 $db->exec("create table if not exists orders(id integer primary key autoincrement,name text,phone text,date text,slot text,
  items text,total integer,method text,status text,source text,pay_id text,created integer)");
-foreach (['done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer', 'ownmail integer default 0', 'zakcode text'] as $c) {
+foreach (['arrived integer default 0', 'done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer', 'ownmail integer default 0', 'zakcode text'] as $c) {
     try { $db->exec("alter table orders add column $c"); } catch (Exception $e) {} // migraties
 }
 // zakcode: een eigen, willekeurige code per bestelling voor de QR-code op de overzakken. Anders dan 'token' geeft deze code geen toegang tot de bestelling: alleen de medewerkerspagina's (/prep, /pickup, /admin) kunnen er iets mee.
@@ -1089,14 +1089,14 @@ if ($path === 'kijkscherm/data' && $m === 'GET') { // kijkscherm zonder aanrakin
     $w = whoAmI(); $keyOk = strlen(KIJKSCHERM_KEY) >= 16 && hash_equals(KIJKSCHERM_KEY, (string)($_GET['key'] ?? ''));
     if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => strlen(KIJKSCHERM_KEY) < 16 ? 'Het kijkscherm staat uit. Zet KIJKSCHERM_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
     $s = getS(); $today = date('Y-m-d');
-    $rows = q("select id,name,date,slot,items,status,done,packed_at,note,perbag,paypick from orders where status in ('paid','unpaid') and date=? order by slot,id", [$today])->fetchAll(PDO::FETCH_ASSOC); // alleen vandaag: geen bestellingen van volgende dagen
+    $rows = q("select id,name,date,slot,items,status,done,packed_at,note,perbag,paypick,arrived from orders where status in ('paid','unpaid') and date=? order by slot,id", [$today])->fetchAll(PDO::FETCH_ASSOC); // alleen vandaag: geen bestellingen van volgende dagen
     $res = [];
     foreach ($rows as $r) {
         if ($r['status'] === 'unpaid' && !payAtPick($r)) continue; // nog niet betaald en niet 'betalen bij afhalen': nog niet inpakken
         if ($r['done']) { $res[] = ['id' => (int)$r['id'], 'date' => $r['date'], 'slot' => $r['slot'], 'packed' => 1, 'done' => 1]; continue; } // al afgehaald: telt alleen mee voor de voortgang
         $pb = json_decode((string)($r['perbag'] ?? ''), true) ?: [];
         $nm = preg_split('/\s+/u', trim((string)$r['name'])); $short = $nm[0] . (count($nm) > 1 ? ' ' . mb_strtoupper(mb_substr(end($nm), 0, 1)) . '.' : ''); // 'Piet de Vries' wordt 'Piet V.'
-        $res[] = ['id' => (int)$r['id'], 'name' => $short, 'date' => $r['date'], 'slot' => $r['slot'], 'packed' => (int)!empty($r['packed_at']), 'done' => 0, 'note' => mb_substr((string)($r['note'] ?? ''), 0, 120),
+        $res[] = ['id' => (int)$r['id'], 'name' => $short, 'date' => $r['date'], 'slot' => $r['slot'], 'packed' => (int)!empty($r['packed_at']), 'done' => 0, 'arr' => (int)!empty($r['arrived']), 'note' => mb_substr((string)($r['note'] ?? ''), 0, 120),
             'items' => array_map(function ($l) use ($pb) { return ['name' => $l['name'], 'qty' => (int)$l['qty'], 'bag' => (int)($pb[$l['id'] ?? ''] ?? 0)]; }, json_decode($r['items'], true) ?: [])];
     }
     $wk = array_map(function ($r) { return ['nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; },
@@ -1631,7 +1631,7 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
         : (preg_match('/^[0-9a-f]{24}$/', $zk) ? q("select * from orders where zakcode=?", [$zk])->fetch(PDO::FETCH_ASSOC) : false);
     if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
     $fresh = function () use ($r) { return q("select * from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC); };
-    if ($path === 'pickup/order') out(pickupState($r));
+    if ($path === 'pickup/order') { if (!$r['done'] && empty($r['arrived'])) q("update orders set arrived=? where id=?", [time(), (int)$r['id']]); out(pickupState($r)); } // de bon is geopend/gescand bij het afhalen: de klant is er (het kijkscherm toont deze bestelling met voorrang)
     if ($path === 'pickup/scan') { // een overzak-label scannen: nummer en totaal staan in de QR-code
         $bag = (int)($body['bag'] ?? 0); $tt = (int)($body['total'] ?? 0);
         if ($bag < 1 || $tt < 1 || $bag > $tt || $tt > 50) out(['err' => 'Dit label heeft geen geldig zaknummer. Exporteer de CSV opnieuw.'], 400);
