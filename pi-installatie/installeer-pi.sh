@@ -3,9 +3,10 @@
 #   1. Klantscherm: start na elke opstart vanzelf, volledig scherm, staand (portrait), zonder dat iemand iets hoeft te doen.
 #      U kunt altijd naar het bureaublad: sluit het scherm met Alt+F4, of typ in een terminal:  klantscherm uit
 #   2. Bonprinter (optioneel): installeert de Brother QL-570 bonprinter als dienst die bij het opstarten vanzelf start.
-# Draai met:  sudo bash installeer-pi.sh      (kan veilig opnieuw gedraaid worden, ook om iets te wijzigen)
+# Draai met:  curl -fsSL https://raw.githubusercontent.com/TinyNewt/oliebollen-bestellen/main/pi-installatie/installeer-pi.sh | sudo bash
+#   of:       sudo bash installeer-pi.sh      (kan veilig opnieuw gedraaid worden, ook om iets te wijzigen)
 set -u
-[ "$(id -u)" = 0 ] || { echo "Draai dit met sudo:  sudo bash $0"; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Draai dit met sudo, bijvoorbeeld:  curl -fsSL https://raw.githubusercontent.com/TinyNewt/oliebollen-bestellen/main/pi-installatie/installeer-pi.sh | sudo bash"; exit 1; }
 HIER="$(cd "$(dirname "$0")" && pwd)"
 CONF=/etc/oliebollen-pi.conf
 [ -f "$CONF" ] && . "$CONF"
@@ -189,7 +190,12 @@ fi
 if [ "$BONPR" = j ]; then
   echo; echo "== Bonprinter installeren =="
   BP="$HIER/../linux-bonprinter"
-  if [ ! -f "$BP/install.sh" ]; then echo "Map linux-bonprinter niet gevonden naast dit script. Draai dit script uit de gekloonde repo (git clone https://github.com/TinyNewt/oliebollen-bestellen.git)."; exit 1; fi
+  if [ ! -f "$BP/install.sh" ]; then   # script is los gedownload (curl): haal de bonprinter-bestanden van GitHub
+    TMPD="$(mktemp -d)"; echo "Bonprinter-bestanden downloaden..."
+    curl -fsSL https://github.com/TinyNewt/oliebollen-bestellen/archive/refs/heads/main.tar.gz | tar xz -C "$TMPD" || { echo "Downloaden mislukt (is de repo publiek en is er internet?)."; exit 1; }
+    BP="$(ls -d "$TMPD"/*/linux-bonprinter | head -1)"
+    [ -f "$BP/install.sh" ] || { echo "linux-bonprinter niet gevonden in de download."; exit 1; }
+  fi
   sh "$BP/install.sh" || { echo "Installatie van de bonprinter mislukt."; exit 1; }
   zet() { grep -Ev "^#? ?$1=" /etc/bonprinter.env > /etc/bonprinter.env.tmp || true; printf '%s=%s\n' "$1" "$2" >> /etc/bonprinter.env.tmp; cat /etc/bonprinter.env.tmp > /etc/bonprinter.env; rm -f /etc/bonprinter.env.tmp; }
   zet BON_URL "$BONURL"; zet BON_KEY "$BONKEY"

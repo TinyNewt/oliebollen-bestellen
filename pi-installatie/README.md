@@ -2,6 +2,14 @@
 
 Een script voor Raspberry Pi OS **met bureaublad** (elke versie, X11 of Wayland):
 
+Alleen met curl (geen git nodig):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/TinyNewt/oliebollen-bestellen/main/pi-installatie/installeer-pi.sh | sudo bash
+```
+
+Of met git:
+
 ```sh
 git clone --depth 1 https://github.com/TinyNewt/oliebollen-bestellen.git
 cd oliebollen-bestellen/pi-installatie
