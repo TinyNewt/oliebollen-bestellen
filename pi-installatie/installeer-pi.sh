@@ -95,7 +95,10 @@ echo; echo "== Pakketten installeren =="
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y curl util-linux x11-xserver-utils
-apt-get install -y unclutter-xfixes || apt-get install -y unclutter || echo "(unclutter niet beschikbaar)"
+if ! dpkg -s unclutter-xfixes >/dev/null 2>&1; then   # het oude unclutter werkt niet op Wayland: vervangen door de xfixes-variant
+  apt-get remove -y unclutter unclutter-startup >/dev/null 2>&1
+  apt-get install -y unclutter-xfixes || apt-get install -y unclutter || echo "(unclutter niet beschikbaar)"
+fi
 apt-get install -y wlr-randr >/dev/null 2>&1 || echo "(wlr-randr niet beschikbaar: alleen nodig bij Wayland)"
 if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
   apt-get install -y chromium || apt-get install -y chromium-browser || { echo "Chromium kon niet geinstalleerd worden."; exit 1; }
