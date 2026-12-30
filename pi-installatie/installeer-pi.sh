@@ -29,6 +29,43 @@ if [ -z "$GEBR" ] || [ "$GEBR" = root ]; then vraag "Met welke gebruiker logt de
 id "$GEBR" >/dev/null 2>&1 || { echo "Gebruiker $GEBR bestaat niet."; exit 1; }
 HOME_G="$(getent passwd "$GEBR" | cut -d: -f6)"
 
+# --- Al eerder geinstalleerd? Dan keuze: wijzigen of verwijderen ---
+verwijder_klantscherm() {
+  /usr/local/bin/klantscherm stop 2>/dev/null
+  rm -f /usr/local/bin/klantscherm "$HOME_G/.config/autostart/klantscherm.desktop" "$HOME_G/Desktop/Klantscherm-starten.desktop"
+  rm -rf "$HOME_G/.config/klantscherm"
+  for f in "$HOME_G/.config/labwc/autostart" "$HOME_G/.config/lxsession/LXDE-pi/autostart"; do
+    [ -f "$f" ] && sed -i '/klantscherm start auto/d' "$f"
+  done
+  echo "Klantscherm verwijderd."
+}
+verwijder_bonprinter() {
+  systemctl disable --now bonprinter >/dev/null 2>&1
+  rm -f /etc/systemd/system/bonprinter.service /etc/udev/rules.d/99-brother-ql.rules
+  rm -rf /opt/bonprinter /var/lib/bonprinter
+  if janee "Ook de instellingen (/etc/bonprinter.env, met de printersleutel) verwijderen?" j; then rm -f /etc/bonprinter.env; fi
+  userdel bonprinter 2>/dev/null; systemctl daemon-reload; udevadm control --reload-rules 2>/dev/null
+  echo "Bonprinter verwijderd."
+}
+GEINSTALLEERD=n; { [ -x /usr/local/bin/klantscherm ] || [ -f /etc/systemd/system/bonprinter.service ]; } && GEINSTALLEERD=j
+if [ "$GEINSTALLEERD" = j ]; then
+  echo
+  echo "Er is al iets geinstalleerd (klantscherm: $([ -x /usr/local/bin/klantscherm ] && echo ja || echo nee), bonprinter: $([ -f /etc/systemd/system/bonprinter.service ] && echo ja || echo nee))."
+  echo "  1 = Instellingen wijzigen of bijwerken (adres, sleutel, draairichting, printer toevoegen of andere naam)"
+  echo "  2 = Alles verwijderen (klantscherm en bonprinter)"
+  echo "  3 = Alleen het klantscherm verwijderen"
+  echo "  4 = Alleen de bonprinter verwijderen"
+  echo "  5 = Stoppen, niets doen"
+  vraag "Keuze" "1"
+  case "$ANTW" in
+    2) janee "Weet u het zeker? Klantscherm en bonprinter worden van deze Pi gehaald." n && { verwijder_klantscherm; verwijder_bonprinter; rm -f "$CONF"; echo "Klaar. Chromium en de andere pakketten blijven staan; automatisch inloggen is niet teruggezet."; }; exit 0;;
+    3) verwijder_klantscherm; exit 0;;
+    4) janee "Weet u het zeker? De bonprinter wordt van deze Pi gehaald." n && verwijder_bonprinter; exit 0;;
+    5) exit 0;;
+    *) echo "Instellingen wijzigen: druk Enter om het huidige antwoord te houden.";;
+  esac
+fi
+
 # --- Vragen ---
 echo
 echo "-- Klantscherm --"

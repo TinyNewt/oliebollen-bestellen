@@ -19,4 +19,4 @@ Daarna installeert het alle pakketten (Chromium, enz.), zet automatisch inloggen
 - **Naar het bureaublad:** `Alt+F4` sluit het klantscherm. Op het bureaublad staat ook een knop "Klantscherm starten".
 - **Niet meer vanzelf starten:** `klantscherm uit`, weer aan met `klantscherm aan`.
 - **Verkeerde kant op gedraaid?** Draai het script opnieuw en kies de andere richting. Antwoorden worden onthouden, u hoeft alleen Enter te drukken.
-- Het script mag opnieuw gedraaid worden, bijvoorbeeld om de printer later toe te voegen.
+- Het script mag opnieuw gedraaid worden. Het vraagt dan wat u wilt: instellingen wijzigen (adres, sleutel, draairichting, printer toevoegen of een andere naam geven), alles verwijderen, alleen het klantscherm of alleen de bonprinter verwijderen. Pakketten en automatisch inloggen blijven bij verwijderen staan.
