@@ -5,13 +5,12 @@
 // Zet dit bestand in dezelfde map als config.php en api.php (public_html/bestel).
 // Standaard wordt er NIETS verstuurd: u ziet eerst een overzicht (proefdraai).
 //
-// Via de browser:   https://bestel.arnoldsfunenfoods.nl/tijdelijk_adres_mail.php?sleutel=UW_SLEUTEL
-//   mail naar uzelf:  ...&test=uw@adres.nl        (stuurt de eerste mail als proef naar dit adres)
-//   echt versturen:   ...&versturen=1
+// Via de browser:   https://bestel.arnoldsfunenfoods.nl/tijdelijk_adres_mail.php   (verwijder het bestand na gebruik: er is geen wachtwoord)
+//   mail naar uzelf:  ...?test=uw@adres.nl        (stuurt de eerste mail als proef naar dit adres)
+//   echt versturen:   ...?versturen=1
 // Via SSH:          php tijdelijk_adres_mail.php            |  php tijdelijk_adres_mail.php --test=uw@adres.nl  |  php tijdelijk_adres_mail.php --versturen
 
 // ================= INSTELLEN =================
-const SLEUTEL    = 'ZET-HIER-EEN-LANG-WILLEKEURIG-WACHTWOORD'; // alleen nodig via de browser; minimaal 16 tekens
 const NIEUW      = 'https://bestel.arnoldsfunenfoods.nl';      // tijdelijk adres, zonder slash aan het eind
 const OUD        = 'https://besteloliebol.nl';                 // adres dat nu geblokkeerd is
 const VAN        = 'Arnolds Fun & Foods <info@arnoldsfunenfoods.nl>'; // afzender: een adres op een domein dat WEL werkt (niet @besteloliebol.nl: zonder werkende DNS komt zo'n mail in de spam)
@@ -123,8 +122,6 @@ function main($G, $cli) {
     $p = function ($t) use ($cli, $nl) { echo $cli ? $t . "\n" : htmlspecialchars($t) . $nl; };
     if (!$cli) {
         header('Content-Type: text/html; charset=UTF-8'); header('X-Robots-Tag: noindex');
-        $sl = (string)($G['sleutel'] ?? '');
-        if (strlen(SLEUTEL) < 16 || strpos(SLEUTEL, 'ZET-HIER') === 0 || !hash_equals(SLEUTEL, $sl)) { http_response_code(403); echo 'Geen toegang. Stel SLEUTEL in het script in en open de pagina met ?sleutel=...'; return; }
         echo '<!doctype html><meta charset="utf-8"><title>Tijdelijk adres mailen</title><body style="font:14px/1.5 Arial,sans-serif;max-width:900px;margin:20px auto;padding:0 12px">';
     }
     [$lijst, $zonder] = ontvangers();
@@ -147,7 +144,7 @@ function main($G, $cli) {
         $p(verstuur($test, '[PROEF] ' . $o, $m) ? 'Proefmail verstuurd naar ' . $test . ' (inhoud van ' . $lijst[0]['email'] . ').' : 'Proefmail versturen mislukt.');
         return;
     }
-    if (!$versturen) { $p('PROEFDRAAI: er is niets verstuurd. Voeg ' . ($cli ? '--versturen' : '&versturen=1') . ' toe om echt te versturen, of ' . ($cli ? '--test=adres' : '&test=adres') . ' voor een proefmail naar uzelf.'); return; }
+    if (!$versturen) { $p('PROEFDRAAI: er is niets verstuurd. Voeg ' . ($cli ? "--versturen" : "?versturen=1") . ' toe om echt te versturen, of ' . ($cli ? '--test=adres' : '?test=adres') . ' voor een proefmail naar uzelf.'); return; }
     $n = 0; $mis = 0;
     foreach ($lijst as $r) {
         $k = mb_strtolower($r['email']);
