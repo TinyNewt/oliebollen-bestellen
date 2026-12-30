@@ -129,7 +129,12 @@ command -v xset >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { xset s off
 command -v unclutter >/dev/null 2>&1 && [ -z "${WAYLAND_DISPLAY:-}" ] && { unclutter -idle 1 -root >/dev/null 2>&1 & }   # muisaanwijzer weg
 
 # Onzichtbare muisaanwijzer, alleen binnen het klantscherm (werkt ook op Wayland, waar unclutter niet werkt)
-[ -d "$HOME/.icons/leeg-cursor/cursors" ] && export XCURSOR_THEME=leeg-cursor XCURSOR_PATH="$HOME/.icons:/usr/share/icons:/usr/share/pixmaps"
+if [ -d "$HOME/.icons/leeg-cursor/cursors" ]; then
+  export XCURSOR_THEME=leeg-cursor XCURSOR_PATH="$HOME/.icons:/usr/share/icons:/usr/share/pixmaps"
+  # Nieuwere Chromium (Trixie) leest het cursorthema uit de GTK-instellingen: geef die alleen aan het klantscherm mee
+  for g in gtk-3.0 gtk-4.0; do mkdir -p "$CFG/xdg/$g"; printf '[Settings]\ngtk-cursor-theme-name=leeg-cursor\ngtk-cursor-theme-size=24\n' > "$CFG/xdg/$g/settings.ini"; done
+  export XDG_CONFIG_HOME="$CFG/xdg"
+fi
 CHR="$(command -v chromium || command -v chromium-browser)"
 URL="$SITE/klantscherm${KLANTKEY:+?key=$KLANTKEY}"
 # wacht tot internet er is (maximaal 2 minuten); daarna toch starten, de pagina probeert zelf opnieuw
