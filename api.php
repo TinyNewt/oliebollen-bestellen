@@ -8,6 +8,7 @@ if (!defined('MAPS_URL')) define('MAPS_URL', 'https://maps.app.goo.gl/9DzkwbegL5
 if (!defined('KLANT_KEY')) define('KLANT_KEY', ''); // sleutel voor het klantscherm /klantscherm?key=... (minimaal 16 tekens; de KIJKSCHERM_KEY werkt hier ook)
 if (!defined('PRINT_KEY')) define('PRINT_KEY', ''); // sleutel voor de bonnenprinter (aparte Pi-software, zie docs/linux-bonprinter.md); minimaal 16 tekens, leeg = bonnen uit
 foreach (['KLANT_MELDING_ELKE' => 'KLANT_BEURT_SEC', 'KLANT_TELAAT_ONLINE_ELKE' => 'KLANT_TELAAT_ONLINE_BEURTEN', 'KLANT_TELAAT_KRAAM_ELKE' => 'KLANT_TELAAT_KRAAM_BEURTEN', 'KLANT_MELDING_1_ELKE' => 'KLANT_MELDING_1_BEURTEN'] as $old => $new) if (defined($old) && !defined($new)) define($new, constant($old)); // oude namen uit een eerdere versie blijven werken
+if (!defined('KRAAM_KEY')) define('KRAAM_KEY', ''); // sleutel voor het kraamscherm /kraam?key=... op een tablet zonder inlog (minimaal 16 tekens; leeg = alleen met inlog)
 if (!defined('KIJKSCHERM_KEY')) define('KIJKSCHERM_KEY', ''); // sleutel voor het kijkscherm /kijkscherm?key=... (minimaal 16 tekens; leeg = alleen voor ingelogde medewerkers)
 if (!defined('FOOTER_PHONE')) define('FOOTER_PHONE', ''); // telefoonnummer in de voettekst van de bestelpagina (leeg = niet tonen)
 if (!defined('FOOTER_URL')) define('FOOTER_URL', ''); // website in de voettekst, met https:// (leeg = niet tonen)
@@ -911,6 +912,15 @@ function syncPay($r) {
 
 // ---- Afhaaltool (/pickup): eigen wachtwoord (PICKUP_PASS); het beheerwachtwoord werkt hier ook, andersom niet ----
 function authPickup() { login(['admin', 'staff', 'pickup']); }
+// Kraamscherm met sleutel: een geldige KRAAM_KEY in de link zet een cookie (alleen voor het kraamscherm, niet voor de rest van het beheer).
+function kraamCookie() { return hash_hmac('sha256', 'kraamscherm', KRAAM_KEY); }
+function kraamKeyOk() { // geldige sleutel in de link of het bijbehorende cookie
+    if (strlen(KRAAM_KEY) < 16) return false;
+    $g = (string)($_GET['key'] ?? '');
+    if ($g !== '' && hash_equals(KRAAM_KEY, $g)) { @setcookie('ob_kraam', kraamCookie(), ['expires' => time() + 86400 * 365, 'path' => sessPath(), 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); return true; }
+    return isset($_COOKIE['ob_kraam']) && hash_equals(kraamCookie(), (string)$_COOKIE['ob_kraam']);
+}
+function authKraam() { global $ME; if (!whoAmI() && kraamKeyOk()) { $ME = ['kraamscherm', 'pickup', 0]; return; } authPickup(); }
 function pickupState($r) { // bestelling + voortgang van de gescande overzakken (zonder telefoon/e-mail)
     $rows = q("select bag,total from pickup_scans where order_id=? order by bag", [$r['id']])->fetchAll(PDO::FETCH_ASSOC);
     $tot = array_values(array_unique(array_map(function ($x) { return (int)$x['total']; }, $rows)));
@@ -987,11 +997,11 @@ if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: st
 }
 if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpagina's: alleen met het juiste wachtwoord
     $n = substr($path, 6);
-    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js' || $n === 'kraam.js') authPickup(); else out(['err' => 'Niet gevonden'], 404);
+    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); elseif ($n === 'kraam.js') authKraam(); else out(['err' => 'Niet gevonden'], 404);
     header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
 }
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
-if ($path === 'kraam-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
+if ($path === 'kraam-page') { if (!whoAmI() && kraamKeyOk()) $ME = ['kraamscherm', 'pickup', 0]; else pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
 if ($path === 'klantscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('klantscherm.html'); exit; } // geen inlog: de pagina bevat geen gegevens
 if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIJKSCHERM_KEY in de link, of een ingelogde medewerker.
     header('Cache-Control: no-store');
@@ -1533,7 +1543,7 @@ if ($path === 'labels' && $m === 'GET') {
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'lh' => bonLayouts()[0], 'dates' => array_values($dates), 'date' => $want ?? '', 'orders' => $orders] + bonTeksten());
 }
 if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kraam: open (wordt gemaakt) > ready (klaar) > done (meegegeven). Los van online bestellingen, voorraad en administratie.
-    authPickup();
+    authKraam();
     $today = date('Y-m-d');
     $ps = getSW();
     $row = function ($r) use ($ps) { $its = json_decode((string)$r['items'], true) ?: []; $qt = []; foreach ($its as $l) { $k = (string)($l['id'] ?? ''); if ($k === '') foreach ($ps['products'] as $pp) if ($pp['name'] === ($l['name'] ?? null)) $k = (string)$pp['id']; $qt[$k] = ($qt[$k] ?? 0) + (int)($l['qty'] ?? 0); }
