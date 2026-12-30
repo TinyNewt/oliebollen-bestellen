@@ -25,12 +25,12 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .pr .q{font-size:5.4vh;font-weight:800;color:#ffd77a;padding-left:1vw}
 .next{margin-top:2.4vh}
 .dtot{margin-top:auto;padding-top:1.4vh;border-top:1px solid #5a4030;-webkit-flex-shrink:0;flex-shrink:0}
-.dtot .lbl{font-size:1.9vh}
+.dtot .lbl{font-size:2.3vh}
 .dl{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap}
-.dr{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-sizing:border-box;box-sizing:border-box;width:50%;padding:.3vh 1vw .3vh 0;font-size:2.2vh;color:#e8d9c4}
-.dr:nth-child(even){padding-right:0;padding-left:1vw}
+.dr{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-sizing:border-box;box-sizing:border-box;width:50%;padding:.4vh .6vw .4vh 0;font-size:2.5vh;color:#e8d9c4}
+.dr:nth-child(even){padding-right:0;padding-left:.6vw}
 .dr span{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.dr b{color:#ffd77a;padding-left:.6vw}
+.dr b{color:#ffd77a;padding-left:.4vw}
 .nx{display:-webkit-box;display:-webkit-flex;display:flex;font-size:2.8vh;padding:.6vh 0;color:#e8d9c4}
 .nx span:first-child{-webkit-flex:1 1 0;flex:1 1 0}
 .nx b{color:#fff}
