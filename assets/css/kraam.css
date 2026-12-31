@@ -236,3 +236,5 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
  .kleft{width:40%}
 }
 
+
+.wtb{display:inline-block;margin-left:10px;padding:2px 9px;border-radius:8px;background:#d8a53a;color:#2a1a10;font-weight:700;font-size:15px}.wtb[hidden]{display:none}

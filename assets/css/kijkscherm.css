@@ -101,3 +101,6 @@ body{background:#241710;color:#fff;font-family:Roboto,"Helvetica Neue",Arial,san
 .c .ar{background:#c0141c;color:#fff;font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:.62em;padding:.2em .5em;margin:-.1em -.1em .35em;border-radius:.3em}
 @-webkit-keyframes hip{50%{box-shadow:0 0 .6vh rgba(255,42,42,.5)}}
 @keyframes hip{50%{box-shadow:0 0 .6vh rgba(255,42,42,.5)}}
+
+.clock .wt{font-size:2.4vh;font-weight:700;color:#d8a53a;margin-right:2.2vw;white-space:nowrap}
+@media (orientation:portrait){.clock .wt{font-size:1.9vh;margin-right:1.2vw}}

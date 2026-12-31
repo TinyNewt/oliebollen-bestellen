@@ -39,6 +39,7 @@
     if (errMsg && !D) { v.fatal = errMsg; return v; }
     if (errMsg || (new Date().getTime() - lastOk) > 40000) v.off = 'Geen verbinding' + (lastOk ? ' - gegevens van ' + hhmm(new Date((D.now + D.tzoff + (lastOk - got) / 1000) * 1000)) : '');
     v.clock = hhmm(now);
+    v.wt = (D.wacht && D.wacht.on) ? Math.max(5, +D.wacht.min || 5) : 0; // geschatte wachttijd (alleen als het te druk is, of altijd als dat in het beheer staat)
     // bestellingen aan de kraam (geen online bestelling): te maken en klaar
     var wk = D.walkin || [], kq = {}, w, n;
     v.kr = { o: [], r: [] };
@@ -122,9 +123,9 @@
     e.className = 'kr' + (l.cols > 1 ? ' c2' : '');
   }
   function draw() {
-    var v = view(), c0 = v.clock, cd = (v.cur || v.quiet) ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr;
+    var v = view(), c0 = v.clock, wt = v.wt, cd = (v.cur || v.quiet) ? v.cd : 0, kr = v.kr; v.clock = ''; delete v.cd; delete v.kr; delete v.wt;
     var lay = layout(v, kr); v.lay = lay.key; var s = JSON.stringify(v);
-    if (c0) $('clock').innerHTML = c0;
+    if (c0) $('clock').innerHTML = (wt ? '<span class="wt">Wachttijd ca. ' + wt + ' min</span>' : '') + c0;
     $('off').hidden = !v.off; $('off').innerHTML = esc(v.off || ''); if (v.off) offBar($('off'));
     setCd(cd); applyLay(lay);
     var tog = drawKr(kr || { o: [], r: [] }, lay.key); // de kolom aan de kraam verandert de breedte van de kaarten: dan alles opnieuw

@@ -196,6 +196,18 @@ function klantSlideDef($b) { // beginwaarde van een slide: aan; herhaling uit co
     if ($n !== '') $k = defined("KLANT_MELDING_{$n}_BEURTEN") ? constant("KLANT_MELDING_{$n}_BEURTEN") : (defined("KLANT_MELDING_{$n}_ELKE") ? constant("KLANT_MELDING_{$n}_ELKE") : ($n === '1' ? 3 : 0));
     return ['on' => true, 'k' => (int)$k, 'd' => 0]; // d: eigen duur in seconden, 0 = de gewone slideduur
 }
+function wachtInfo($kc, $open) { // geschatte wachttijd aan de kraam: $open = openstaande kraambestellingen als [x, aangemaakt]. 'on' = dezelfde voorwaarde als de te-laat-slide op het klantscherm
+    $now = time(); $oud = 0; $laat = 0; $grens = max(1, (int)$kc['kraam']['min']) * 60;
+    foreach ($open as $x) { $oud = max($oud, $now - (int)$x[1]); if ($now - (int)$x[1] >= $grens) $laat++; } // $laat: aantal kraambestellingen dat al te lang openstaat
+    $dur = []; foreach (q("select created,ready_at from walkin where day=? and ready_at>=? and status in ('ready','done')", [date('Y-m-d'), $now - 3600])->fetchAll(PDO::FETCH_ASSOC) as $r) if ((int)$r['ready_at'] > (int)$r['created']) $dur[] = (int)$r['ready_at'] - (int)$r['created']; // zo lang duurde het de afgelopen uur
+    $wacht = max($dur ? array_sum($dur) / count($dur) : 0, $oud); // verwacht: het gemiddelde van het afgelopen uur, minstens zo lang als de oudste bestelling nu al wacht
+    return ['laat' => $laat, 'min' => max(5, (int)(ceil($wacht / 60 / 5) * 5)), 'on' => !empty($kc['kraam']['on']) && $open && $laat >= max(1, (int)$kc['kraam']['vanaf'])]; // minuten naar boven afgerond op 5
+}
+function wachtScherm() { // voor het kijkscherm en het kraamscherm: ['on' => 1 zodra de te-laat-slide speelt (of altijd, als dat in het beheer staat), 'min' => verwachte wachttijd]
+    $open = []; foreach (q("select created from walkin where day=? and status='open'", [date('Y-m-d')])->fetchAll(PDO::FETCH_COLUMN) as $c) $open[] = [0, (int)$c];
+    $wi = wachtInfo(klantCfg(), $open); $altijd = !empty(getS()['wachtAltijd']);
+    return ['on' => ($wi['on'] || $altijd) ? 1 : 0, 'min' => $wi['min']];
+}
 function klantCfg() {
     $d = klantDef(); $v = json_decode((string)q("select v from settings where k='klant'")->fetchColumn(), true);
     if (!is_array($v)) return $d;
@@ -1058,12 +1070,9 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $extra = []; $eo = $kc['online']['on'] ? (int)$kc['online']['k'] : 0; $ek = $kc['kraam']['on'] ? (int)$kc['kraam']['k'] : 0; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_BEURTEN
     if ($eo > 0 && count($po) >= max(1, (int)$kc['online']['vanaf']) && ($h = trim(tpl('klantscherm/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
     if ($ek > 0 && $open) {
-        $now = time(); $oud = 0; $laat = 0; $grens = max(1, (int)$kc['kraam']['min']) * 60;
-        foreach ($open as $x) { $oud = max($oud, $now - (int)$x[1]); if ($now - (int)$x[1] >= $grens) $laat++; } // $laat: aantal kraambestellingen dat al te lang openstaat
-        if ($laat >= max(1, (int)$kc['kraam']['vanaf'])) {
-            $dur = []; foreach (q("select created,ready_at from walkin where day=? and ready_at>=? and status in ('ready','done')", [$today, $now - 3600])->fetchAll(PDO::FETCH_ASSOC) as $r) if ((int)$r['ready_at'] > (int)$r['created']) $dur[] = (int)$r['ready_at'] - (int)$r['created']; // zo lang duurde het de afgelopen uur
-            $wacht = max($dur ? array_sum($dur) / count($dur) : 0, $oud); // verwacht: het gemiddelde van het afgelopen uur, minstens zo lang als de oudste bestelling nu al wacht
-            $min = max(5, (int)(ceil($wacht / 60 / 5) * 5)); // naar boven afgerond op 5 minuten
+        $wi = wachtInfo($kc, $open);
+        if ($wi['on']) {
+            $min = $wi['min'];
             $tl = array_values(array_filter(array_map('trim', preg_split('/\R/', tpl('klantscherm/klantscherm-onderaan-telaat', ['wacht' => $min]))), function ($l) { return $l !== '' && $l[0] !== '#'; })); if ($tl) $onder = $tl; // onderaan: andere teksten zolang het te druk is
             if (($h = trim(tpl('klantscherm/klantscherm-telaat-kraam', ['wacht' => $min]))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $ek))];
         }
@@ -1111,7 +1120,7 @@ if ($path === 'kijkscherm/data' && $m === 'GET') { // kijkscherm zonder aanrakin
     }
     $wk = array_map(function ($r) { return ['nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; },
         q("select nr,items,paid,status,created from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
-    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'ahead' => max(0, min(600, (int)($s['kijkVooruit'] ?? 45))), 'orders' => $res, 'walkin' => $wk, 'products' => array_values(array_map(function ($p) { return $p['name']; }, $s['products']))]);
+    out(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'ahead' => max(0, min(600, (int)($s['kijkVooruit'] ?? 45))), 'wacht' => wachtScherm(), 'orders' => $res, 'walkin' => $wk, 'products' => array_values(array_map(function ($p) { return $p['name']; }, $s['products']))]);
 }
 if ($path === 'pickup-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('pickup.html'); exit; }
 if ($path === 'login' && $m === 'POST') {
@@ -1272,7 +1281,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
-    unset($s['kijkVooruit'], $s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
+    unset($s['kijkVooruit'], $s['wachtAltijd'], $s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
     out($s + ['footer' => footerInfo(), 'brand' => brandInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['doorsturen' => STOP_URL === '' ? '' : tpl('site/seizoen-doorsturen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>'])]) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
@@ -1560,7 +1569,7 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
             if ((!$qs || !empty($p['walk'])) && (int)($p['bagcap'] ?? 0) > 1) $qs[] = (int)$p['bagcap']; // kraamproducten: staffel en zak samen
             $qs = array_values(array_unique($qs));
             sort($qs); $g = $p['group'] ?: $p['id']; return ['id' => $p['id'], 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3), 'price' => (int)$p['price'], 'g' => (string)$g, 'deals' => (object)($gd[$g] ?? [])]; }, $s['products']);
-        out(['now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'printers' => printOn() ? array_map(function ($p) { return ['name' => $p['name'], 'ok' => time() - (int)$p['seen'] < 60 ? 1 : 0, 'err' => (string)$p['err']]; }, q("select * from bon_printers where seen>? order by name", [time() - 3 * 86400])->fetchAll(PDO::FETCH_ASSOC)) : [], 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
+        out(['wacht' => wachtScherm(), 'now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'printers' => printOn() ? array_map(function ($p) { return ['name' => $p['name'], 'ok' => time() - (int)$p['seen'] < 60 ? 1 : 0, 'err' => (string)$p['err']]; }, q("select * from bon_printers where seen>? order by name", [time() - 3 * 86400])->fetchAll(PDO::FETCH_ASSOC)) : [], 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
     }
     if ($path === 'kraam/add') {
         $pm = []; foreach (getSW()['products'] as $p) $pm[(string)$p['id']] = $p['name'];
@@ -1792,7 +1801,7 @@ if (strpos($path, 'admin/') === 0) {
     if ($path === 'admin/usage') { // productlimieten en verbruik per tijdblok (alleen voor de beheerder)
         $s = getS(); $pu = [];
         foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) $pu[$d][$t] = usedPieces($d, $t);
-        out(['plimit' => groupLimits($s), 'pused' => $pu, 'sold' => stockUsed($s), 'products' => $s['products'], 'priv' => array_intersect_key($s, array_flip(['kijkVooruit', 'sugarPer', 'sugarGroup', 'bonLogo', 'bonTip', 'bonGroet', 'bonFoot']))]); // interne instellingen (niet in de openbare config) en volledige producten (incl. limieten) alleen voor de beheerder
+        out(['plimit' => groupLimits($s), 'pused' => $pu, 'sold' => stockUsed($s), 'products' => $s['products'], 'priv' => array_intersect_key($s, array_flip(['kijkVooruit', 'wachtAltijd', 'sugarPer', 'sugarGroup', 'bonLogo', 'bonTip', 'bonGroet', 'bonFoot']))]); // interne instellingen (niet in de openbare config) en volledige producten (incl. limieten) alleen voor de beheerder
     }
     if ($path === 'admin/invoices' && $m === 'GET') { // alle facturen en creditfacturen, ook van vorige seizoenen en ook de vervallen of vervangen facturen
         $out = [];
@@ -1982,7 +1991,7 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
-        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45)));
+        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wachtAltijd'] = !empty($body['wachtAltijd']);
         foreach (['iconUrl' => 500, 'bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
         if ($body['bonLogo'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['bonLogo'])) out(['err' => 'Ongeldig logo-adres. Gebruik bijvoorbeeld https://uwsite.nl/logo.png.'], 400);
         if ($body['iconUrl'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['iconUrl'])) out(['err' => 'Ongeldig adres van het pictogram. Gebruik bijvoorbeeld https://uwsite.nl/icoon.png.'], 400);

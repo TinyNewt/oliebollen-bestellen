@@ -232,6 +232,7 @@
       D = d; got = new Date().getTime();
       if (!$('prods').firstChild || D.products.length !== $('prods').children.length) drawProds();
       drawList(); drawPrint(); $('upd').innerHTML = 'Bijgewerkt ' + hm(D.now);
+      var w = $('wt'); if (D.wacht && D.wacht.on) { w.firstChild ? w.firstChild.nodeValue = 'Wachttijd ca. ' + D.wacht.min + ' min' : w.appendChild(document.createTextNode('Wachttijd ca. ' + D.wacht.min + ' min')); w.hidden = false; } else w.hidden = true;
     });
   }
   // Knoppen reageren meteen: het scherm wordt direct aangepast en de server volgt. Gaat het mis, dan wordt het oude scherm teruggezet.
