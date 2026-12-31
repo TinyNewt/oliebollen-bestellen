@@ -1111,7 +1111,7 @@ async function whoami(){
 async function myLinks(){
   try{const j=await(await fetch('api/me')).json();const L=$('mylinksl'),pg=(j.pages||[]).filter(x=>x.name!=='/admin');if(!pg.length)return;
     L.textContent='';pg.forEach(x=>{const p=document.createElement('p'),a=document.createElement('a'),b=document.createElement('b');a.href=x.url;a.target='_blank';a.rel='noopener';b.textContent=x.name;a.appendChild(b);p.appendChild(a);p.appendChild(document.createTextNode(' '+x.desc));L.appendChild(p)});
-    $('mylinks').hidden=false}catch(e){}
+    $('mylinks').hidden=false;$('mylinks').open=true}catch(e){}
 }
 async function loadUsers(){
   const j=await api('api/admin/users');if(!j.users)return;
