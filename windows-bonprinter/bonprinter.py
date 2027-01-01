@@ -32,14 +32,6 @@ def cli(a):
     c = label_config.laad()
     url, sleutel = a.url or c["url"], a.sleutel or c["sleutel"]
     printer = a.printer or label_send.kies_printer(c["printer"])
-    if a.logo or a.logo_weg:
-        try:
-            label_config.zet_logo("" if a.logo_weg else a.logo)
-        except Exception as e:
-            print("Fout: dat is geen bruikbare afbeelding (%s)." % e)
-            return 1
-        print("eigen logo verwijderd" if a.logo_weg else "eigen logo opgeslagen: " + label_config.lokaal_logo())
-        return 0
     if a.lijst_printers:
         for n in label_send.lijst_printers():
             print(n)
@@ -50,7 +42,7 @@ def cli(a):
         return 0
     if a.testbon:
         gegevens = label_core.site_gegevens({"url": url, "sleutel": sleutel})
-        ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), gegevens.get("brand") or "Arnolds Fun & Foods", gegevens.get("foot") or label_config.voettekst(), c["kraam_indeling"], c["kraam_kopieen"], label_core.zoek_logo(gegevens)[0])
+        ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), gegevens.get("brand") or "Arnolds Fun & Foods", gegevens.get("foot") or kraam_bon.STANDAARD_VOET, c["kraam_indeling"], c["kraam_kopieen"], label_core.zoek_logo(gegevens)[0])
         if a.naar_map:
             os.makedirs(a.naar_map, exist_ok=True)
             for i, im in enumerate(ims):
@@ -192,7 +184,6 @@ class Venster:
         self.nr.bind("<Return>", lambda e: self.zoek())
         ttk.Button(een, text="Zoeken", command=self.zoek).pack(side="left")
         ttk.Button(een, text="Testlabel", command=self.test).pack(side="right")
-        ttk.Button(een, text="Teksten aanpassen", command=self.open_map).pack(side="right", padx=6)
 
         kr = ttk.LabelFrame(self.root, text="Bonnen van de kraam", padding=(8, 4))
         kr.pack(fill="x", padx=8, pady=(4, 4), side="bottom")
@@ -581,7 +572,7 @@ class Venster:
         def werk():
             data = self.data or label_core.site_gegevens(self.cfg)
             logo, melding = label_core.zoek_logo(data)
-            ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), data.get("brand") or "Arnolds Fun & Foods", data.get("foot") or label_config.voettekst(), self.cfg.get("kraam_indeling", "beide"), int(self.cfg.get("kraam_kopieen") or 1), logo)
+            ims = kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), data.get("brand") or "Arnolds Fun & Foods", data.get("foot") or kraam_bon.STANDAARD_VOET, self.cfg.get("kraam_indeling", "beide"), int(self.cfg.get("kraam_kopieen") or 1), logo)
             label_send.stuur(p, ims)
             return melding
 
@@ -592,49 +583,6 @@ class Venster:
             if melding:
                 self.mb.showwarning("Geen logo", melding)
         self.thread(werk, klaar, "Testbon afdrukken ...")
-
-    def open_map(self):
-        """Venster om de tip en de groet op het label aan te passen (geen Kladblok nodig)."""
-        tk, ttk = self.tk, self.ttk
-        tip, groet = label_config.teksten()
-        voet = label_config.voettekst()
-        w = tk.Toplevel(self.root)
-        w.title("Teksten op het label")
-        w.transient(self.root)
-        w.grab_set()
-        f = ttk.Frame(w, padding=12)
-        f.pack(fill="both", expand=True)
-        ttk.Label(f, text="Tip (een laatste regel die met > begint komt in het kader met het potlood):").pack(anchor="w")
-        t1 = tk.Text(f, width=64, height=9, wrap="word")
-        t1.insert("1.0", tip)
-        t1.pack(pady=(2, 10))
-        ttk.Label(f, text="Groet onderaan ({jaar} wordt het nieuwe jaar, {bedrijf} de bedrijfsnaam):").pack(anchor="w")
-        t2 = tk.Text(f, width=64, height=4, wrap="word")
-        t2.insert("1.0", groet)
-        t2.pack(pady=(2, 10))
-        ttk.Label(f, text="Voettekst onderaan de bon van de kraam:").pack(anchor="w")
-        t3 = tk.Text(f, width=64, height=3, wrap="word")
-        t3.insert("1.0", voet)
-        t3.pack(pady=(2, 10))
-        knoppen = ttk.Frame(f)
-        knoppen.pack(fill="x")
-
-        def standaard():
-            t1.delete("1.0", "end")
-            t2.delete("1.0", "end")
-            t1.insert("1.0", label_render.STANDAARD_TIP)
-            t2.insert("1.0", label_render.STANDAARD_GROET)
-            t3.delete("1.0", "end")
-            t3.insert("1.0", kraam_bon.STANDAARD_VOET)
-
-        def opslaan():
-            label_config.bewaar_teksten(t1.get("1.0", "end"), t2.get("1.0", "end"))
-            label_config.bewaar_voettekst(t3.get("1.0", "end"))
-            w.destroy()
-            self.zet("Teksten opgeslagen. Ze staan op de volgende labels.")
-        ttk.Button(knoppen, text="Standaardtekst terugzetten", command=standaard).pack(side="left")
-        ttk.Button(knoppen, text="Opslaan", command=opslaan).pack(side="right")
-        ttk.Button(knoppen, text="Annuleren", command=w.destroy).pack(side="right", padx=6)
 
     def instellingen(self):
         tk, ttk = self.tk, self.ttk
@@ -659,36 +607,9 @@ class Venster:
         pr.set(label_send.kies_printer(self.cfg.get("printer", "")))
         pr.grid(row=2, column=1, padx=8)
 
-        ttk.Label(f, text="Logo bovenaan").grid(row=3, column=0, sticky="w", pady=4)
-        lg = ttk.Frame(f)
-        lg.grid(row=3, column=1, sticky="w", padx=8)
-        lgtxt = tk.StringVar()
-
-        def logotekst():
-            p = label_config.lokaal_logo()
-            lgtxt.set(("Eigen logo: " + os.path.basename(p)) if p else "Het logo van de site")
-        logotekst()
-        ttk.Label(lg, textvariable=lgtxt, width=24).pack(side="left")
-
-        def kies():
-            from tkinter import filedialog
-            pad = filedialog.askopenfilename(parent=w, title="Kies uw logo", filetypes=[("Afbeelding", "*.png *.jpg *.jpeg *.webp *.bmp *.gif"), ("Alle bestanden", "*.*")])
-            if pad:
-                try:
-                    label_config.zet_logo(pad)
-                except Exception as e:
-                    self.mb.showerror("Logo", "Dat is geen bruikbare afbeelding: %s" % e)
-                logotekst()
-
-        def weg():
-            label_config.zet_logo("")
-            logotekst()
-        ttk.Button(lg, text="Kies logo ...", command=kies).pack(side="left", padx=4)
-        ttk.Button(lg, text="Verwijderen", command=weg).pack(side="left")
-
-        ttk.Label(f, text="Bon van de kraam").grid(row=4, column=0, sticky="w", pady=4)
+        ttk.Label(f, text="Bon van de kraam").grid(row=3, column=0, sticky="w", pady=4)
         kb = ttk.Frame(f)
-        kb.grid(row=4, column=1, sticky="w", padx=8)
+        kb.grid(row=3, column=1, sticky="w", padx=8)
         namen_ind = dict((k, t) for k, t in kraam_bon.INDELINGEN)
         ind = ttk.Combobox(kb, width=16, state="readonly", values=[t for _, t in kraam_bon.INDELINGEN])
         ind.set(namen_ind.get(self.cfg.get("kraam_indeling", "beide"), "Bon en sticker"))
@@ -728,7 +649,7 @@ class Venster:
             if self.poller:
                 self.kraam_start()  # nieuwe instellingen meteen gebruiken
         bt = ttk.Frame(f)
-        bt.grid(row=5, column=1, sticky="e", pady=10)
+        bt.grid(row=4, column=1, sticky="e", pady=10)
         ttk.Button(bt, text="Verbinding testen", command=test_verbinding).pack(side="left", padx=6)
         ttk.Button(bt, text="Opslaan", command=opslaan).pack(side="left")
 
@@ -742,8 +663,6 @@ def main(argv=None):
     p.add_argument("--sleutel")
     p.add_argument("--printer", help="Windows-printernaam, bijvoorbeeld 'Brother QL-570'")
     p.add_argument("--lijst-printers", action="store_true")
-    p.add_argument("--logo", metavar="BESTAND", help="kies een eigen logo (PNG of JPG) voor bovenaan de labels")
-    p.add_argument("--logo-weg", action="store_true", help="verwijder het eigen logo (dan geldt het logo van de site)")
     p.add_argument("--voorbeeld", metavar="BESTAND.PNG")
     p.add_argument("--testlabel", action="store_true")
     p.add_argument("--testbon", action="store_true", help="druk een voorbeeldbon van de kraam af")
@@ -753,7 +672,7 @@ def main(argv=None):
     p.add_argument("--zoek", metavar="TEKST", help="zoek op nummer, naam of telefoon en druk alle gevonden bestellingen af")
     p.add_argument("--naar-map", metavar="MAP", help="sla de labels op als PNG in plaats van te printen")
     a = p.parse_args(argv)
-    if any([a.lijst_printers, a.voorbeeld, a.testlabel, a.testbon, a.dag, a.bestelling, a.zoek, a.logo, a.logo_weg]):
+    if any([a.lijst_printers, a.voorbeeld, a.testlabel, a.testbon, a.dag, a.bestelling, a.zoek]):
         return cli(a)
     Venster().start()
     return 0

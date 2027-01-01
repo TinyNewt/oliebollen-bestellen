@@ -29,7 +29,7 @@ Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma o
 
 - Zet onderin het venster een vinkje bij **Automatisch afdrukken**. Het programma kijkt dan elke paar seconden of er een nieuwe bestelling is op `/kraam` en print die. Ook *Bon nog een keer* op `/kraam` werkt.
 - **Laat het programma open** (en de pc aan) zolang de kraam open is. Het vinkje blijft bewaard en gaat bij de volgende start vanzelf weer aan.
-- Bij Instellingen kiest u *Bon en sticker*, *Alleen bon* of *Alleen sticker*, en het aantal bonnen. De voettekst onderaan de bon past u aan bij *Teksten aanpassen*.
+- Bij Instellingen kiest u *Bon en sticker*, *Alleen bon* of *Alleen sticker*, en het aantal bonnen.
 - Met **Testbon** drukt u een voorbeeldbon af.
 - **Zet dit alleen op een plek aan: op de Pi of in dit programma.** Doen ze het allebei, dan komt elke bon dubbel. Daarom waarschuwt het programma: de regel onderin is **rood** en de titel zegt "KRAAMBONNEN STAAN AAN" zolang het aan staat, bij het starten vraagt het programma of het echt aan moet blijven, en bij afsluiten waarschuwt het dat er dan geen bonnen meer komen.
 - De kraambonnen zijn een aparte wachtrij: ze bevatten alleen bestellingen die aan de kraam zijn ingevoerd (K1, K2 ...), **nooit een voorbestelling**, ook niet als die op het klantscherm als "te laat" in de wachtrij staat. Voor de zekerheid slaat het programma alles zonder K-nummer over.
@@ -45,30 +45,18 @@ Open **Instellingen**:
 | Adres van de bestelsite | bijvoorbeeld `https://besteloliebol.nl` |
 | Sleutel | dezelfde `PRINT_KEY` als in `config.php` (die gebruikt ook de Pi-bonprinter), minimaal 16 tekens. Plakken kan, met het vinkje *Sleutel zichtbaar maken* controleert u wat er staat |
 | Printer | de naam in Windows, bijvoorbeeld `Brother QL-570` |
-| Logo bovenaan | zie hieronder |
 
 De sleutel staat alleen op deze computer, in `%APPDATA%\Oliebollen Bonprinter\config.json`.
 
 Druk op **Verbinding testen** om te zien of adres en sleutel kloppen. Druk daarna eerst op **Testlabel** om te zien of de printer en het afsnijden werken.
 
-## Het logo
+## Logo en teksten
 
-Het programma gebruikt, in deze volgorde:
+Logo en teksten stelt u niet in dit programma in, maar **op de bestelsite**, voor alle printers tegelijk: in `/admin` (Instellingen, *Bon en label: logo en teksten*) zet u het logo-adres, de tip, de groet en de voettekst van de kraambon. Het programma haalt ze zelf op en past ze bij de volgende bon of het volgende label toe.
 
-1. Een **eigen logo**: Instellingen > *Kies logo ...* (PNG of JPG, liefst breed en met witte of doorzichtige achtergrond). Dit is de zekerste manier en dezelfde afbeelding als in P-touch Editor.
-2. Anders het **logo van de site**: `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png` naast `api.php`) in `config.php`. Het moet een PNG, JPG of WebP zijn, een SVG kan niet geprint worden.
-3. Anders staat bovenaan de bedrijfsnaam, en laat het programma weten dat er geen logo is.
-
-Het logo wordt zwart-wit gemaakt (gerasterd), kleurenlogo's zijn dus prima.
-
-## Eigen teksten
-
-**Voor alle printers tegelijk:** staat er in `/admin` (Instellingen, *Bon en label: logo en teksten*) een logo-adres, tip, groet of voettekst, dan gebruikt dit programma die en gaan de eigen teksten hieronder niet mee. Laat u een veld in het beheer leeg, dan geldt de eigen tekst van deze printer.
-
-Met de knop *Teksten aanpassen* opent een venster waarin u twee teksten wijzigt (en met een knop de standaardtekst terugzet):
-
-- Tip: de tip over opwarmen. Een laatste regel die met `>` begint komt in het kader met het potlood.
-- Groet: de groet onderaan. `{jaar}` wordt het nieuwe jaar (vanaf november het volgende jaar) en `{bedrijf}` de bedrijfsnaam.
+- Het logo moet een PNG, JPG of WebP zijn (een SVG kan niet geprint worden). Staat er in het beheer niets, dan gebruikt de site `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png` naast `api.php`) uit `config.php`. Het logo wordt zwart-wit gemaakt (gerasterd), kleurenlogo's zijn dus prima.
+- In `{groet}` wordt `{jaar}` het nieuwe jaar (vanaf november het volgende jaar) en `{bedrijf}` de bedrijfsnaam. Een laatste regel van de tip die met `>` begint komt in het kader met het potlood.
+- Is een tekst in het beheer leeg, dan gebruikt het programma een ingebouwde standaardtekst. Is er helemaal geen logo, dan staat bovenaan de bedrijfsnaam en laat het programma dat weten.
 
 ## Opdrachtregel (alleen voor wie dat wil)
 
@@ -84,7 +72,6 @@ python bonprinter.py --dag 2026-12-31 --naar-map uit  # niet printen, maar PNG-b
 python bonprinter.py --testlabel
 python bonprinter.py --testbon                      # voorbeeldbon van de kraam (met --naar-map uit als PNG)
 python bonprinter.py --lijst-printers
-python bonprinter.py --logo C:\pad\logo.png         # eigen logo kiezen (--logo-weg verwijdert het)
 python bonprinter.py --url https://... --sleutel ... --printer "Brother QL-570"
 ```
 
@@ -98,7 +85,7 @@ Instellingen die u meegeeft, gelden alleen voor die keer. Opgeslagen instellinge
 | Geen verbinding met de bestelsite | Controleer het adres (met `https://`) en de internetverbinding. |
 | 404 op `api/labels` | Upload de nieuwste `api.php` van de bestelsite. |
 | Printer doet niets | Is de Editor Lite-lamp uit? Staat de juiste printer gekozen? Is de rol 62 mm? |
-| Geen logo | Kies een eigen logo (zie boven). |
+| Geen logo | Zet het logo-adres in het beheer van de bestelsite (zie *Logo en teksten*). |
 | Alles lukt niet | Sla de labels op met `--naar-map uit` en print de PNG-bestanden met een ander programma (breedte 696 punten = 62 mm bij 300 dpi). |
 
 ## Let op: nog niet op echte hardware getest

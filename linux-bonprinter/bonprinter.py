@@ -74,14 +74,9 @@ def teken_bon(job, merk, voet, sj=None):
 
 def laad_logo(url):
     """Haalt het logo van de bestelsite op (een keer per dag, daarna uit de cache) en maakt er zwart-wit van. Geeft None als er geen bruikbaar logo is."""
-    if env("BON_LOGO", "1") == "0":
-        return None
-    bestand = env("BON_LOGO_FILE")
     cache = os.path.join(os.path.dirname(env("BON_STATE", "/var/lib/bonprinter/geprint.json")), "logo.img")
     try:
-        if bestand:
-            raw = open(bestand, "rb").read()
-        elif url:
+        if url:
             vers = os.path.exists(cache) and os.path.exists(cache + ".url") and open(cache + ".url").read() == url and time.time() - os.path.getmtime(cache) < 86400
             if not vers:
                 try:
@@ -100,7 +95,7 @@ def laad_logo(url):
             return None
         import io
         if raw.lstrip()[:1] == b"<":
-            log("logo is een SVG: dat kan niet geprint worden, zet een PNG of JPG als logo op de bestelsite (of BON_LOGO_FILE)")
+            log("logo is een SVG: dat kan niet geprint worden, zet een PNG of JPG als logo op de bestelsite ")
             return None
         im = Image.open(io.BytesIO(raw))
         im.load()
@@ -191,10 +186,10 @@ class Geprint:
 
 
 def voet(data=None):
-    """De voettekst uit het beheer van de bestelsite (voor alle bonprinters gelijk), anders BON_FOOTER, anders de standaardtekst."""
+    """De voettekst uit het beheer van de bestelsite (voor alle bonprinters gelijk), anders de standaardtekst."""
     if data and data.get("foot"):
         return data["foot"]
-    return env("BON_FOOTER", "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon.")
+    return "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon."
 
 
 def indeling():
@@ -261,14 +256,14 @@ def ronde(basis, sleutel, geprint, laatste_fout):
 
 def main():
     a = sys.argv[1:]
-    merk = env("BON_BRAND", "Arnolds Fun & Foods")
+    merk = "Voorbeeld"  # --preview en --test-print: logo en teksten komen bij echte bonnen van de bestelsite (beheer)
     if a[:1] == ["--preview"]:  # tekent bon en sticker naar PNG, bijvoorbeeld bon.png en bon-sticker.png
         naam = a[1] if len(a) > 1 else "bon-voorbeeld.png"
         teken_bon(voorbeeld(), merk, voet()).save(naam)
-        teken_sticker(voorbeeld(), laad_logo(env("BON_LOGO_URL"))).save(os.path.splitext(naam)[0] + "-sticker.png")
+        teken_sticker(voorbeeld(), None).save(os.path.splitext(naam)[0] + "-sticker.png")
         return
     if a[:1] == ["--test-print"]:
-        stuur_naar_printer(maak_afdrukken(voorbeeld(), merk, voet(), indeling(), 1, env("BON_LOGO_URL")))
+        stuur_naar_printer(maak_afdrukken(voorbeeld(), merk, voet(), indeling(), 1, ""))
         log("testbon geprint (%s)" % indeling())
         return
     basis, sleutel = env("BON_URL"), env("BON_KEY")

@@ -107,7 +107,7 @@ def ronde(cfg, geprint, laatste_fout, melding=None):
             if not printer:
                 raise RuntimeError("geen printer gekozen")
             logo = label_core.zoek_logo(data)[0]
-            ims = maak_afdrukken(job, data.get("brand") or "Bon", data.get("foot") or label_config.voettekst(), cfg.get("kraam_indeling", "beide"), int(cfg.get("kraam_kopieen") or 1), logo)
+            ims = maak_afdrukken(job, data.get("brand") or "Bon", data.get("foot") or STANDAARD_VOET, cfg.get("kraam_indeling", "beide"), int(cfg.get("kraam_kopieen") or 1), logo)
             label_send.stuur(printer, ims)
         except Exception as e:  # printer uit, papier op, klep open ...
             fout = (str(e) or e.__class__.__name__)[:80]

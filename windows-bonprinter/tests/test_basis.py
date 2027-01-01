@@ -84,29 +84,13 @@ class Basis(unittest.TestCase):
         self.assertTrue(all(i.size[0] == 696 for i in ims))
         self.assertEqual(len(kraam_bon.maak_afdrukken(kraam_bon.voorbeeld(), "Test", "voet", "sticker")), 1)
 
-    def test_eigen_logo(self):
-        from PIL import Image
-        old = os.environ.get("HOME"), os.environ.get("APPDATA")
-        with tempfile.TemporaryDirectory() as d:
-            os.environ["HOME"] = os.environ["APPDATA"] = d
-            try:
-                self.assertEqual(label_config.lokaal_logo(), "")
-                src = os.path.join(d, "bron.png")
-                Image.new("RGB", (300, 100), (200, 0, 0)).save(src)
-                label_config.zet_logo(src)
-                self.assertTrue(label_config.lokaal_logo().endswith("logo.png"))
-                logo, melding = label_core.zoek_logo({})
-                self.assertIsNotNone(logo)
-                self.assertEqual(melding, "")
-                label_config.zet_logo("")
-                self.assertEqual(label_config.lokaal_logo(), "")
-                self.assertTrue(label_core.zoek_logo({"logo": ""})[1])
-            finally:
-                for k, v in zip(("HOME", "APPDATA"), old):
-                    if v is None:
-                        os.environ.pop(k, None)
-                    else:
-                        os.environ[k] = v
+    def test_logo_en_teksten_komen_van_de_site(self):
+        logo, melding = label_core.zoek_logo({"logo": ""})
+        self.assertIsNone(logo)
+        self.assertIn("beheer", melding)
+        ims = label_core.afbeeldingen({"tip": "Eigen tip", "groet": "Eigen groet", "brand": "Test"}, [(label_render.voorbeeld_order(), label_render.voorbeeld_label())])
+        self.assertEqual(len(ims), 1)
+        self.assertFalse(hasattr(label_config, "teksten") or hasattr(label_config, "zet_logo"))
 
 
 if __name__ == "__main__":

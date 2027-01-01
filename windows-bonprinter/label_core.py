@@ -25,26 +25,19 @@ def paren(data, ids=None, slot=None):
 
 
 def zoek_logo(data):
-    """(logo, melding). Eerst het eigen logo.png in de programmamap, anders het logo dat de site opgeeft. melding is leeg als het gelukt is."""
-    pad = label_config.lokaal_logo()
-    if pad:
-        logo = label_api.laad_logo_bestand(pad)
-        if logo is not None:
-            return logo, ""
-        return None, "Het eigen logo (%s) kan niet gelezen worden." % pad
+    """(logo, melding). Het logo is dat van de bestelsite (beheer, of LOGO_URL in config.php). melding is leeg als het gelukt is."""
     url = (data or {}).get("logo") or ""
     if not url:
-        return None, "Er is geen logo: de site geeft er geen op (LOGO_URL in config.php, een PNG of JPG) en er is geen eigen logo gekozen (Instellingen > Logo kiezen)."
+        return None, "Er is geen logo: de bestelsite geeft er geen op. Zet het logo-adres in het beheer (Instellingen, Bon en label: logo en teksten), een PNG of JPG."
     logo, reden = label_api.haal_logo(url, label_config.map_pad())
     if logo is None:
-        return None, "Het logo van de site (%s) kan niet geladen worden: %s.\n\nU kunt zelf een logo kiezen bij Instellingen > Kies logo." % (url, reden)
+        return None, "Het logo van de site (%s) kan niet geladen worden: %s." % (url, reden)
     return logo, ""
 
 
 def afbeeldingen(data, lijst, jaar=None):
-    """Tekent alle labels in de lijst. Het logo, de tip en de groet komen van de site en uit de eigen tekstbestanden."""
-    tip, groet = label_config.teksten()
-    tip, groet = data.get("tip") or tip, data.get("groet") or groet  # de teksten uit het beheer gelden voor alle printers
+    """Tekent alle labels in de lijst. Het logo, de tip en de groet komen van de bestelsite (beheer); ontbreekt een tekst daar, dan de standaardtekst."""
+    tip, groet = data.get("tip") or label_render.STANDAARD_TIP, data.get("groet") or label_render.STANDAARD_GROET
     logo = zoek_logo(data)[0]
     merk = data.get("brand") or ""
     return [label_render.teken_label(o, lb, merk, logo, tip, groet, jaar) for o, lb in lijst]
@@ -60,8 +53,7 @@ def site_gegevens(cfg):
 
 def testlabel(data=None):
     """Een voorbeeldlabel met hetzelfde logo en dezelfde bedrijfsnaam als de echte labels (data = antwoord van de site)."""
-    tip, groet = label_config.teksten()
-    tip, groet = (data or {}).get("tip") or tip, (data or {}).get("groet") or groet
+    tip, groet = (data or {}).get("tip") or label_render.STANDAARD_TIP, (data or {}).get("groet") or label_render.STANDAARD_GROET
     logo = zoek_logo(data or {})[0]
     return [label_render.teken_label(label_render.voorbeeld_order(), label_render.voorbeeld_label(), (data or {}).get("brand") or "Arnolds Fun & Foods", logo, tip, groet)]
 
