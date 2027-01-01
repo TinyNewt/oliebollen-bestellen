@@ -139,6 +139,22 @@ class KraamAlleenK(unittest.TestCase):
         self.assertEqual(pr.call_count, 2)  # S3 en de volgnummerbon wel, de voorbestelling #17 niet
 
 
+class IcoonBadge(unittest.TestCase):
+    def test_badge_bon_en_toeter_staan_rechtsonder_en_laten_de_rest_staan(self):
+        import importlib.util
+        from PIL import Image
+        spec = importlib.util.spec_from_file_location("maak_icoon", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "maak_icoon.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        basis = Image.new("RGBA", (300, 300), (10, 120, 30, 255))
+        a, b = m.met_badge(basis, "bon"), m.met_badge(basis, "toeter")
+        for im in (a, b):
+            self.assertEqual(im.size, (256, 256))
+            self.assertEqual(im.getpixel((10, 10)), (10, 120, 30, 255))            # linksboven blijft het logo
+            self.assertEqual(im.getpixel((230, 230))[:3] != (10, 120, 30), True)    # rechtsonder ligt de badge
+        self.assertNotEqual(a.tobytes(), b.tobytes())                                # bonnetje en toeter zijn verschillend
+
+
 class WitLogo(unittest.TestCase):
     def test_wit_logo_op_doorzichtig_blijft_zichtbaar(self):
         from PIL import Image, ImageDraw

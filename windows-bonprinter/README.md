@@ -94,7 +94,7 @@ De layout, de bestelkoppeling, de volgorde en de printopdracht (rasterdata voor 
 
 ## Zelf bouwen
 
-Het pictogram van het programma is hetzelfde als het icoon van de website (`ICON_URL` in `config.php`). Het wordt bij het bouwen automatisch opgehaald (`tools/maak_icoon.py`). Lukt dat niet, dan staat er een waarschuwing in het bouwlogboek en krijgt u een vervangend icoon.
+Het pictogram van het programma is het icoon van de website met een klein bonnetje rechtsonder (het omroepprogramma heeft een toeter), zodat u de programma's uit elkaar houdt. Het is hetzelfde als het icoon van de website (`ICON_URL` in `config.php`). Het wordt bij het bouwen automatisch opgehaald (`tools/maak_icoon.py`). Lukt dat niet, dan staat er een waarschuwing in het bouwlogboek en krijgt u een vervangend icoon.
 
 De `.exe` wordt automatisch gebouwd door GitHub Actions (`.github/workflows/windows-bonprinter.yml` in de hoofdmap van de repo) bij elke wijziging in de map `windows-bonprinter/` op `main`, en komt dan bij *Releases* als "Bonprinter (Windows), nieuwste versie". Handmatig starten kan ook: *Actions > Windows-programma bouwen > Run workflow*.
 

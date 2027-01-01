@@ -31,7 +31,7 @@ jobs:
       - name: Pictogram van de website ophalen
         run: |
           pip install pillow
-          python tools/maak_icoon.py --site https://bestel.arnoldsfunenfoods.nl
+          python tools/maak_icoon.py --site https://bestel.arnoldsfunenfoods.nl --badge toeter
       - run: >
           pyinstaller --noconfirm --onefile --windowed --name OliebollenOmroep
           --icon assets/icoon.ico --add-data "assets;assets"
