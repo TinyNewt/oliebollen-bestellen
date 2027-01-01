@@ -129,7 +129,7 @@ async function saveOrder(){
   let j=editId?await api('api/admin/order/'+editId,'PUT',b):await api('api/admin/order','POST',b);
   for(let n=0;editId&&j&&j.need&&n<4;n++){ // eerst keuzes maken: factuur vervangen en/of verschil verrekenen
     if(j.need==='invoice'){
-      const c=await dlg({title:'Factuur wordt vervangen',body:'<p>Voor deze bestelling is al een factuur uitgegeven (<b>'+esc(j.invno)+'</b>).</p><p>De wijziging maakt een creditfactuur voor de oude factuur en een nieuwe factuur met een nieuw nummer.</p>',buttons:[{t:'Doorgaan en opslaan',v:'go',cls:'pri'}]});
+      const c=await dlg(j.sup?{title:'Aanvullende factuur',body:'<p>Voor deze bestelling is al een factuur uitgegeven (<b>'+esc(j.invno)+'</b>).</p><p>Er komen alleen extra producten bij. Die factuur blijft geldig; de extra producten komen op een aanvullende factuur met een nieuw nummer (geen creditfactuur).</p>',buttons:[{t:'Doorgaan en opslaan',v:'go',cls:'pri'}]}:{title:'Factuur wordt vervangen',body:'<p>Voor deze bestelling is al een factuur uitgegeven (<b>'+esc(j.invno)+'</b>).</p><p>De wijziging maakt een creditfactuur voor de oude factuur en een nieuwe factuur met een nieuw nummer.</p>',buttons:[{t:'Doorgaan en opslaan',v:'go',cls:'pri'}]});
       if(!c)return;
       b.reinvoice=true}
     else if(j.need==='settle'){
@@ -296,8 +296,9 @@ async function invDocs(id){
   const row=(no,txt,sub,amt)=>`<a class="dlgl" href="api/invoice/${o.token}?no=${encodeURIComponent(no)}" target="_blank"><b>${esc(no)}</b> ${esc(txt)}<small>${esc(sub)}</small><span>${amt<0?'- '+eur(-amt):eur(amt)}</span></a>`;
   const d8=t=>t?fmtT(t).slice(0,10):'';
   let h='<p>Tik op een document om het te openen.</p>';
-  if(o.invno)h+=row(o.invno,o.status==='cancelled'?'Factuur (vervallen)':'Factuur (actueel)',o.invdate?d8(o.invdate):'',o.total);
-  [...(o.docs||[])].reverse().forEach(d=>{h+=row(d.no,d.kind==='credit'?'Creditfactuur':'Eerdere factuur (vervangen)',(d.kind==='credit'&&d.ref?'op '+d.ref+' · ':'')+d8(d.ts),d.amount||0)});
+  const sp=o.invsup?JSON.parse(o.invsup):null;
+  if(o.invno)h+=row(o.invno,o.status==='cancelled'?'Factuur (vervallen)':(sp?'Aanvullende factuur (actueel)':'Factuur (actueel)'),(sp&&sp.ref?'op '+sp.ref+' · ':'')+(o.invdate?d8(o.invdate):''),sp?sp.total:o.total);
+  [...(o.docs||[])].reverse().forEach(d=>{h+=row(d.no,d.kind==='credit'?'Creditfactuur':(d.credited?'Eerdere factuur (vervangen)':(d.sup?'Aanvullende factuur (geldig)':'Factuur (geldig)')),(d.kind==='credit'&&d.ref?'op '+d.ref+' · ':'')+d8(d.ts),d.amount||0)});
   const bt=[];
   if(o.email){const cr=[...(o.docs||[])].reverse().find(d=>d.kind==='credit');
     if(cr)bt.push({t:'Creditfactuur '+cr.no+' mailen aan de klant',v:'m:'+cr.no});
@@ -462,7 +463,7 @@ function invRender(){
     const net=INV.filter(d=>(d.company||d.name).trim().toLowerCase()===(c.r[0].company||c.r[0].name).trim().toLowerCase()).reduce((s,d)=>s+d.amount,0);
     h+=`<h4 data-style="margin:14px 0 4px">${esc(c.n)} <small data-style="font-weight:400">· ${c.r.length} document${c.r.length>1?'en':''} · netto gefactureerd ${eur(net)}</small></h4>`;
     c.r.forEach(d=>{n++;if(n>300)return;
-      const soort=d.kind==='credit'?'Creditfactuur':(d.live?(d.status==='cancelled'?'Factuur (vervallen)':'Factuur'):'Factuur (vervangen of gecrediteerd)');
+      const soort=d.kind==='credit'?'Creditfactuur':(d.live?(d.status==='cancelled'?'Factuur (vervallen)':(d.sup?'Aanvullende factuur':'Factuur')):(d.credited?'Factuur (vervangen of gecrediteerd)':(d.sup?'Aanvullende factuur':'Factuur')));
       h+=`<div data-style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><a class="btn" href="api/invoice/${d.token}?no=${encodeURIComponent(d.no)}" target="_blank" data-style="display:inline-block;padding:6px 10px;border:1px solid #888;border-radius:4px;background:#eee;color:#000;text-decoration:none;font-size:14px"><b>${esc(d.no)}</b></a><span>${esc(soort)}${d.ref?' op '+esc(d.ref):''}</span><span>${d.ts?fmtT(d.ts).slice(0,10):''}</span><span>bestelling #${d.order}</span><b data-style="margin-left:auto">${d.amount<0?'- '+eur(-d.amount):eur(d.amount)}</b></div>`});
   });
   l.innerHTML=h+(cut?'<p class="vol">Er zijn meer dan 300 resultaten: maak de zoekopdracht specifieker.</p>':'');

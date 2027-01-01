@@ -43,7 +43,7 @@ $db->exec("create table if not exists loginfail(k text primary key,n integer,ts 
 $db->exec("create table if not exists audit(id integer primary key autoincrement,ts integer,user text,role text,action text,detail text)");
 $db->exec("create table if not exists orders(id integer primary key autoincrement,name text,phone text,date text,slot text,
  items text,total integer,method text,status text,source text,pay_id text,created integer)");
-foreach (['arrived integer default 0', 'done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer', 'ownmail integer default 0', 'zakcode text'] as $c) {
+foreach (['arrived integer default 0', 'done integer default 0', 'token text', 'email text', 'discount integer default 0', 'mailed integer default 0', 'adjust integer default 0', 'cancel_reason text', 'vat integer', 'done_at integer', 'note text', 'paypick integer default 0', 'perbag text', 'packed_at integer', 'link text', 'biz text', 'refunded integer default 0', 'paid_amt integer', 'pay_extra text', 'top_id text', 'invno text', 'invdate integer', 'paid_at integer', 'ownmail integer default 0', 'zakcode text', 'invsup text'] as $c) {
     try { $db->exec("alter table orders add column $c"); } catch (Exception $e) {} // migraties
 }
 // zakcode: een eigen, willekeurige code per bestelling voor de QR-code op de overzakken. Anders dan 'token' geeft deze code geen toegang tot de bestelling: alleen de medewerkerspagina's (/prep, /pickup, /admin) kunnen er iets mee.
@@ -766,11 +766,12 @@ function updateOrder($id, $b) {
     // Is er al geld ontvangen en wijkt het nieuwe totaal daarvan af? Dan moet de beheerder kiezen hoe het verschil wordt verrekend.
     $got = $old === 'paid' ? (($cur['paid_amt'] ?? null) !== null ? (int)$cur['paid_amt'] : (int)$cur['total']) : (($old === 'unpaid' && ($cur['paid_amt'] ?? null) !== null) ? (int)$cur['paid_amt'] : null);
     // Zakelijke bestelling met al uitgegeven factuur en een inhoudelijke wijziging: oude factuur crediteren en een nieuwe maken
-    $reinv = false;
+    $reinv = false; $sup = null;
     if (!empty($cur['biz']) && !empty($cur['invno'])) {
         $sig = function ($lines, $disc, $adj, $tot, $biz) { return json_encode([array_map(function ($l) { return [$l['id'] ?? '', (int)$l['qty'], (int)$l['price'], (string)$l['name']]; }, $lines ?: []), (int)$disc, (int)$adj, (int)$tot, $biz ?: null]); };
         $reinv = $sig(json_decode((string)$cur['items'], true), $cur['discount'], $cur['adjust'], $cur['total'], json_decode((string)$cur['biz'], true)) !== $sig($o['lines'], $o['discount'], $o['adjust'], $o['total'], is_string($o['biz']) ? json_decode($o['biz'], true) : $o['biz']);
-        if ($reinv && empty($b['reinvoice'])) return ['need' => 'invoice', 'invno' => $cur['invno']];
+        if ($reinv) $sup = supplementOf($cur, $o); // alleen extra producten erbij: aanvullende factuur, de bestaande factuur blijft geldig
+        if ($reinv && empty($b['reinvoice'])) return ['need' => 'invoice', 'invno' => $cur['invno'], 'sup' => $sup ? 1 : 0];
     }
     $set = null; $diff = 0; $how = '';
     if ($got !== null && $new !== (int)$cur['total'] && ($req === '' || $req === $old)) { // totaal gewijzigd en status niet bewust aangepast; bij een gelijk totaal blijft een openstaand verschil gewoon staan
@@ -798,20 +799,21 @@ function updateOrder($id, $b) {
         q("update orders set status=?, paid_amt=? where id=? and status!='cancelled'", [$set[0], $set[1], $id]);
         if ($set[0] === 'unpaid') q("update orders set paypick=1 where id=?", [$id]);
         elseif (isset($b['paypick'])) q("update orders set paypick=? where id=?", [(int)!!$b['paypick'], $id]);
-        $inv = $reinv ? reinvoice($cur, $o) : null;
+        $inv = $reinv ? reinvoice($cur, $o, $sup) : null;
         if (!empty($b['mailchange']) && ($diff !== 0 || $reinv)) changeMail($id, $how, $diff, $got, $inv);
         return ['ok' => true];
     }
     if (isset($b['paypick'])) q("update orders set paypick=? where id=?", [(int)!!$b['paypick'], $id]);
     if (in_array($b['status'] ?? '', ['paid', 'unpaid'])) { q("update orders set status=?, paid_amt=case when status=? then paid_amt else null end where id=? and status!='cancelled'", [$b['status'], $b['status'], $id]); q("update orders set paid_at=? where id=? and status='paid' and paid_at is null", [time(), $id]); }
     if (($b['status'] ?? '') === 'paid' && $old === 'unpaid') receipt($id, true, true); // betalingsbevestiging per mail
-    $inv = $reinv ? reinvoice($cur, $o) : null;
+    $inv = $reinv ? reinvoice($cur, $o, $sup) : null;
     invEnsure($id); // bestelling is zakelijk geworden of hersteld: nog geen nummer? dan nu
     if ($reinv && !empty($b['mailchange'])) changeMail($id, '', 0, 0, $inv);
     return ['ok' => true];
 }
 // Oude factuur crediteren en (bij een zakelijke bestelling) direct een nieuwe factuur laten maken; geeft [creditnummer, nieuw nummer]
-function reinvoice($cur, $o) {
+function reinvoice($cur, $o, $sup = null) {
+    if ($sup) return [null, invoiceSupplement($cur, $sup), 'sup' => true];
     $cn = invoiceVoid($cur); $nn = '';
     if ($o['biz']) { $f = q("select * from orders where id=?", [$cur['id']])->fetch(PDO::FETCH_ASSOC); if ($f) $nn = invoiceNo($f)[0]; }
     return [$cn, $nn];
@@ -831,7 +833,7 @@ function changeMail($id, $how, $diff, $got, $inv = null) {
     else $pay = $how === 'cash' ? 'Het totaal is <b>' . $a . '</b> lager geworden. Dit verschil heeft u contant terug gekregen.' : ($how === 'mollie' ? 'Het totaal is <b>' . $a . '</b> lager geworden. Wij hebben dit bedrag teruggestort; het staat meestal binnen enkele werkdagen op de rekening waarmee u heeft betaald.' : 'Het totaal is <b>' . $a . '</b> lager geworden. U krijgt dit bedrag van ons terug bij het afhalen.');
     if ($open && MOLLIE_KEY !== '' && $v['due'] > 0) $knop = tpl('mail/wijziging-knop', ['link' => $link, 'bedrag' => eur($v['due'])]);
     $ib = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'];
-    $fac = ($inv && ($inv[0] || $inv[1])) ? '<p>Omdat uw bestelling is gewijzigd, hebben wij uw factuur vervangen:' . ($inv[0] ? '<br>&bull; <a href="' . h($ib . '?no=' . urlencode($inv[0])) . '">Creditfactuur ' . h($inv[0]) . '</a> (vervangt de eerdere factuur)' : '') . ($inv[1] ? '<br>&bull; <a href="' . h($ib) . '">Nieuwe factuur ' . h($inv[1]) . '</a>' : '') . '</p>' : '';
+    $fac = !empty($inv['sup']) ? '<p>Voor de extra producten hebben wij een aanvullende factuur gemaakt. Uw eerdere factuur blijft geldig.<br>&bull; <a href="' . h($ib) . '">Aanvullende factuur ' . h($inv[1]) . '</a></p>' : (($inv && ($inv[0] || $inv[1])) ? '<p>Omdat uw bestelling is gewijzigd, hebben wij uw factuur vervangen:' . ($inv[0] ? '<br>&bull; <a href="' . h($ib . '?no=' . urlencode($inv[0])) . '">Creditfactuur ' . h($inv[0]) . '</a> (vervangt de eerdere factuur)' : '') . ($inv[1] ? '<br>&bull; <a href="' . h($ib) . '">Nieuwe factuur ' . h($inv[1]) . '</a>' : '') . '</p>' : '');
     [$subject, $html] = tplMail('mail/wijziging', ['nr' => (int)$r['id'], 'naam' => h($r['name']), 'regels' => $regels, 'kortingen' => $kort, 'totaal' => eur($v['total']),
         'btw_percentage' => $v['vatRate'], 'excl' => eur($v['excl']), 'btw' => eur($v['vat']), 'betaling' => $pay !== '' ? '<p>' . $pay . '</p>' : '', 'knop' => $knop, 'factuur' => $fac,
         'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])), 'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'link' => $link]);
@@ -1183,17 +1185,54 @@ function invSnap($r) {
     $v = view($r);
     return ['lines' => $v['lines'], 'discount' => $v['discount'], 'adjust' => $v['adjust'], 'total' => $v['total'], 'vatRate' => $v['vatRate'], 'vat' => $v['vat'], 'excl' => $v['excl'], 'biz' => $v['biz'], 'date' => $r['date'], 'slot' => $r['slot'], 'orderId' => (int)$r['id']];
 }
+// Nummers van facturen die al gecrediteerd zijn (een creditfactuur kan meerdere facturen tegelijk crediteren: ref = "nr1, nr2")
+function invCredited($id) {
+    $set = [];
+    foreach (q("select ref from invdocs where order_id=? and kind='credit'", [$id])->fetchAll(PDO::FETCH_COLUMN) as $ref) foreach (explode(', ', (string)$ref) as $n) $set[$n] = true;
+    return $set;
+}
+// Is de wijziging een zuivere toevoeging (alleen extra producten; klantgegevens, prijzen en kortingen ongewijzigd)? Dan de momentopname van de aanvullende factuur, anders null
+function supplementOf($cur, $o) {
+    if (empty($cur['biz']) || empty($cur['invno'])) return null;
+    $biz = is_string($o['biz']) ? json_decode($o['biz'], true) : $o['biz'];
+    if (json_encode($biz ?: null) !== json_encode(json_decode((string)$cur['biz'], true) ?: null)) return null;
+    if ((int)$o['discount'] !== (int)$cur['discount'] || (int)$o['adjust'] !== (int)($cur['adjust'] ?? 0)) return null; // korting gewijzigd (bijv. hogere staffel): creditfactuur en nieuwe factuur
+    $agg = function ($lines) { $a = []; foreach ($lines ?: [] as $l) { $k = ($l['id'] ?? '') . '|' . (int)$l['price'] . '|' . (string)$l['name']; if (!isset($a[$k])) $a[$k] = ['l' => $l, 'q' => 0]; $a[$k]['q'] += (int)$l['qty']; } return $a; };
+    $old = $agg(json_decode((string)$cur['items'], true)); $new = $agg($o['lines']);
+    foreach ($old as $k => $x) if (!isset($new[$k]) || $new[$k]['q'] < $x['q']) return null;
+    $delta = []; $t = 0;
+    foreach ($new as $k => $x) { $dq = $x['q'] - (isset($old[$k]) ? $old[$k]['q'] : 0); if ($dq > 0) { $l = $x['l']; $l['qty'] = $dq; $delta[] = $l; $t += $dq * (int)$l['price']; } }
+    if (!$delta || (int)$o['total'] - (int)$cur['total'] !== $t) return null;
+    $rate = ($cur['vat'] === null || $cur['vat'] === '') ? (int)VAT_RATE : (int)$cur['vat']; $v = vatOf($t, $rate);
+    return ['lines' => $delta, 'discount' => 0, 'adjust' => 0, 'total' => $t, 'vatRate' => $rate, 'vat' => $v, 'excl' => $t - $v, 'biz' => $biz, 'date' => $o['date'], 'slot' => $o['slot'], 'orderId' => (int)$cur['id'], 'sup' => true, 'ref' => (string)$cur['invno']];
+}
+// Extra producten op een aanvullende factuur met eigen nummer; de bestaande factuur wordt vastgelegd en blijft geldig (geen creditfactuur). Geeft het nieuwe nummer.
+function invoiceSupplement($cur, $snap) {
+    global $db;
+    $db->exec('begin immediate');
+    $c = q("select invno,invdate,invsup from orders where id=?", [$cur['id']])->fetch(PDO::FETCH_ASSOC);
+    if (empty($c['invno'])) { $db->exec('commit'); return ''; }
+    $prev = !empty($c['invsup']) ? (string)$c['invsup'] : json_encode(invSnap($cur)); // de actuele factuur zoals die was
+    q("insert into invdocs(order_id,no,kind,ref,ts,data) values(?,?,?,?,?,?)", [$cur['id'], $c['invno'], 'invoice', '', (int)$c['invdate'], $prev]);
+    $nn = invSeqNext(); $now = time(); $pv = json_decode($prev, true) ?: []; $snap['ref'] = !empty($pv['ref']) ? (string)$pv['ref'] : (string)$c['invno']; // de aanvulling verwijst naar de eerste factuur
+    q("update orders set invno=?, invdate=?, invsup=? where id=?", [$nn, $now, json_encode($snap), $cur['id']]);
+    $db->exec('commit');
+    return $nn;
+}
 // Een al uitgegeven factuur laten vervallen: de oude factuur wordt vastgelegd en er komt een creditfactuur (eigen nummer). Geeft het nummer van de creditfactuur of null.
 function invoiceVoid($r) {
     global $db;
     if (empty($r['invno']) || empty($r['biz'])) return null;
     $db->exec('begin immediate');
-    $c = q("select invno,invdate from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC);
+    $c = q("select invno,invdate,invsup from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC);
     if (empty($c['invno'])) { $db->exec('commit'); return null; }
     $snap = json_encode(invSnap($r)); $cn = invSeqNext(); $now = time();
-    q("insert into invdocs(order_id,no,kind,ref,ts,data) values(?,?,?,?,?,?)", [$r['id'], $c['invno'], 'invoice', '', (int)$c['invdate'], $snap]);
-    q("insert into invdocs(order_id,no,kind,ref,ts,data) values(?,?,?,?,?,?)", [$r['id'], $cn, 'credit', $c['invno'], $now, $snap]);
-    q("update orders set invno=null, invdate=null where id=?", [$r['id']]);
+    $cred = invCredited($r['id']); $geldig = [];
+    foreach (q("select no from invdocs where order_id=? and kind='invoice' order by id", [$r['id']])->fetchAll(PDO::FETCH_COLUMN) as $n) if (empty($cred[$n])) $geldig[] = $n; // eerdere facturen die nog gelden (bij aanvullende facturen)
+    q("insert into invdocs(order_id,no,kind,ref,ts,data) values(?,?,?,?,?,?)", [$r['id'], $c['invno'], 'invoice', '', (int)$c['invdate'], !empty($c['invsup']) ? (string)$c['invsup'] : $snap]);
+    $geldig[] = $c['invno'];
+    q("insert into invdocs(order_id,no,kind,ref,ts,data) values(?,?,?,?,?,?)", [$r['id'], $cn, 'credit', implode(', ', $geldig), $now, $snap]); // een creditfactuur voor het hele bedrag van alle geldige facturen
+    q("update orders set invno=null, invdate=null, invsup=null where id=?", [$r['id']]);
     $db->exec('commit');
     return $cn;
 }
@@ -1212,10 +1251,10 @@ function invoicePage($token) {
     elseif (empty($r['invno']) && $r['status'] === 'cancelled') { foreach (array_reverse($docs) as $d) if ($d['kind'] === 'credit') { $D = $d; break; } if (!$D) $msg('Deze bestelling is geannuleerd; er is geen factuur.'); }
     $v = view($r);
     if ($D) { $S = json_decode($D['data'], true); $kind = $D['kind']; $no = $D['no']; $ts = (int)$D['ts']; $live = false; }
-    else { $S = invSnap($r); [$no, $ts] = invoiceNo($r); $kind = 'invoice'; $live = true; }
+    else { $S = !empty($r['invsup']) ? (json_decode((string)$r['invsup'], true) ?: invSnap($r)) : invSnap($r); [$no, $ts] = invoiceNo($r); $kind = 'invoice'; $live = true; }
     $cred = $kind === 'credit'; $z = $S['biz'] ?: ['company' => '', 'attn' => '', 'street' => '', 'zip' => '', 'city' => '', 'kvk' => '', 'btw' => '', 'ref' => ''];
     $m = function ($c) use ($cred) { return ($cred ? '-' : '') . eur($c); };
-    $titel = $cred ? 'Creditfactuur' : 'Factuur';
+    $titel = $cred ? 'Creditfactuur' : (!empty($S['sup']) ? 'Aanvullende factuur' : 'Factuur');
     $regels = '';
     foreach ($S['lines'] as $l) $regels .= tpl('site/factuur-regel', ['aantal' => (int)$l['qty'], 'naam' => h($l['name']), 'prijs' => $m($l['price']), 'bedrag' => $m($l['qty'] * $l['price'])]);
     $kort = ''; $teken = $cred ? '+' : '−';
@@ -1229,10 +1268,12 @@ function invoicePage($token) {
         if ($r['status'] === 'cancelled') { $stat = 'Deze bestelling is geannuleerd. Deze factuur is vervallen.'; $sred = true; }
         elseif ($r['status'] === 'paid') $stat = (int)$v['total'] === 0 ? 'Er is niets te betalen.' : 'Reeds voldaan. Dank u wel.';
         else $stat = 'Te betalen: ' . eur($v['due']) . ' ' . ($pp ? 'bij het afhalen' : 'contant of met pin bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . '.';
-    } elseif ($cred) $stat = 'Creditfactuur bij factuur ' . $D['ref'] . '. Hiermee vervalt die factuur.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : '');
-    else { $cn = q("select no from invdocs where order_id=? and kind='credit' and ref=?", [$r['id'], $no])->fetchColumn(); $stat = 'Deze factuur is gecrediteerd met creditfactuur ' . $cn . '.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : ''); }
+    } elseif ($cred) $stat = 'Creditfactuur bij ' . (strpos((string)$D['ref'], ',') !== false ? 'facturen ' : 'factuur ') . $D['ref'] . '. Hiermee vervalt die factuur.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : '');
+    else { $cn = ''; foreach ($docs as $dd2) if ($dd2['kind'] === 'credit' && in_array($no, explode(', ', (string)$dd2['ref']), true)) $cn = $dd2['no'];
+        $stat = $cn !== '' ? 'Deze factuur is gecrediteerd met creditfactuur ' . $cn . '.' . (!empty($r['invno']) ? ' De vervangende factuur is ' . $r['invno'] . '.' : '') : 'Deze factuur blijft geldig. Voor extra producten is een aanvullende factuur gemaakt' . (!empty($r['invno']) ? ' (nu ' . $r['invno'] . ')' : '') . '.'; }
     $statHtml = $live && $r['status'] === 'unpaid' ? str_replace(eur($v['due']), '<b>' . eur($v['due']) . '</b>', h($stat)) . (MOLLIE_KEY !== '' && dueOf($r) > 0 ? '. Online betalen kan via <a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">de bestelpagina</a>.' : '') : ($sred ? '<b style="color:#a8161b">' . h($stat) . '</b>' : (($live && $r['status'] === 'paid' && (int)$v['total'] !== 0) ? '<b>Reeds voldaan.</b> Dank u wel.' : h($stat)));
     if ($live && $r['status'] === 'unpaid') $statHtml = '<b>' . h('Te betalen: ' . eur($v['due'])) . '</b> ' . h($pp ? 'bij het afhalen' : 'contant of met pin bij de kraam' . (date('Y-m-d') <= $dd ? ', uiterlijk ' . nl($dd) : '')) . (MOLLIE_KEY !== '' && dueOf($r) > 0 ? '. Online betalen kan via <a href="' . h(BASE_URL . '/?o=' . $r['token']) . '">de bestelpagina</a>' : '') . '.';
+    if ($live && !empty($S['sup'])) { $pre = 'Aanvulling op factuur ' . $S['ref'] . '. '; $stat = $pre . $stat; $statHtml = h($pre) . $statHtml; }
     // Overzicht van alle documenten bij deze bestelling (alleen op de webpagina)
     $base = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token']; $nav = '';
     if ($docs) {
@@ -1808,11 +1849,12 @@ if (strpos($path, 'admin/') === 0) {
         foreach (q("select * from orders where invno is not null and invno<>''")->fetchAll(PDO::FETCH_ASSOC) as $r) {
             if (empty($r['biz'])) continue;
             $z = json_decode((string)$r['biz'], true) ?: [];
-            $out[] = ['no' => $r['invno'], 'kind' => 'invoice', 'live' => true, 'ts' => (int)$r['invdate'], 'order' => (int)$r['id'], 'token' => $r['token'], 'company' => (string)($z['company'] ?? ''), 'name' => (string)$r['name'], 'amount' => (int)view($r)['total'], 'status' => $r['status']];
+            $out[] = ['no' => $r['invno'], 'kind' => 'invoice', 'live' => true, 'ts' => (int)$r['invdate'], 'order' => (int)$r['id'], 'token' => $r['token'], 'company' => (string)($z['company'] ?? ''), 'name' => (string)$r['name'], 'amount' => !empty($r['invsup']) ? (int)((json_decode((string)$r['invsup'], true) ?: [])['total'] ?? 0) : (int)view($r)['total'], 'sup' => !empty($r['invsup']), 'status' => $r['status']];
         }
+        $cm = []; foreach (q("select order_id,ref from invdocs where kind='credit'")->fetchAll(PDO::FETCH_ASSOC) as $cc) foreach (explode(', ', (string)$cc['ref']) as $n) $cm[(int)$cc['order_id'] . '|' . $n] = true;
         foreach (q("select d.*, o.token, o.name as oname, o.status as ostatus from invdocs d join orders o on o.id=d.order_id order by d.id")->fetchAll(PDO::FETCH_ASSOC) as $d) {
             $S = json_decode((string)$d['data'], true) ?: []; $cr = $d['kind'] === 'credit';
-            $out[] = ['no' => $d['no'], 'kind' => $d['kind'], 'live' => false, 'ref' => (string)$d['ref'], 'ts' => (int)$d['ts'], 'order' => (int)$d['order_id'], 'token' => $d['token'], 'company' => (string)(($S['biz']['company'] ?? '')), 'name' => (string)$d['oname'], 'amount' => ($cr ? -1 : 1) * (int)($S['total'] ?? 0), 'status' => $d['ostatus']];
+            $out[] = ['credited' => !empty($cm[(int)$d['order_id'] . '|' . $d['no']]), 'sup' => !empty($S['sup']), 'no' => $d['no'], 'kind' => $d['kind'], 'live' => false, 'ref' => (string)$d['ref'], 'ts' => (int)$d['ts'], 'order' => (int)$d['order_id'], 'token' => $d['token'], 'company' => (string)(($S['biz']['company'] ?? '')), 'name' => (string)$d['oname'], 'amount' => ($cr ? -1 : 1) * (int)($S['total'] ?? 0), 'status' => $d['ostatus']];
         }
         usort($out, function ($a, $b) { return [$b['ts'], $b['no']] <=> [$a['ts'], $a['no']]; });
         out($out);
@@ -1825,7 +1867,8 @@ if (strpos($path, 'admin/') === 0) {
         elseif (preg_match('/^[0-9a-f]{24}$/', $zk)) $rows = q("select * from orders where zakcode=?", [$zk])->fetchAll(PDO::FETCH_ASSOC);
         elseif (!empty($_GET['hist'])) $rows = q("select * from orders order by date,slot,id")->fetchAll(PDO::FETCH_ASSOC);
         else $rows = q("select * from orders where created>=? order by date,slot,id", [(int)(getS()['seasonStart'] ?? 0)])->fetchAll(PDO::FETCH_ASSOC);
-        $dm = []; foreach (q("select order_id,no,kind,ref,ts,data from invdocs order by id")->fetchAll(PDO::FETCH_ASSOC) as $d) $dm[(int)$d['order_id']][] = ['no' => $d['no'], 'kind' => $d['kind'], 'ref' => (string)$d['ref'], 'ts' => (int)$d['ts'], 'amount' => ($d['kind'] === 'credit' ? -1 : 1) * (int)((json_decode((string)$d['data'], true) ?: [])['total'] ?? 0)];
+        $dm = []; $cm = []; $all = q("select order_id,no,kind,ref,ts,data from invdocs order by id")->fetchAll(PDO::FETCH_ASSOC); foreach ($all as $d) if ($d['kind'] === 'credit') foreach (explode(', ', (string)$d['ref']) as $n) $cm[(int)$d['order_id'] . '|' . $n] = true;
+        foreach ($all as $d) $dm[(int)$d['order_id']][] = ['credited' => !empty($cm[(int)$d['order_id'] . '|' . $d['no']]), 'sup' => !empty((json_decode((string)$d['data'], true) ?: [])['sup']), 'no' => $d['no'], 'kind' => $d['kind'], 'ref' => (string)$d['ref'], 'ts' => (int)$d['ts'], 'amount' => ($d['kind'] === 'credit' ? -1 : 1) * (int)((json_decode((string)$d['data'], true) ?: [])['total'] ?? 0)];
         foreach ($rows as &$r) {
             $r['docs'] = $dm[(int)$r['id']] ?? [];
             $r['items'] = json_decode($r['items'], true);
