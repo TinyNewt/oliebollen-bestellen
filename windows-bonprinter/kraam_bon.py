@@ -91,7 +91,7 @@ def ronde(cfg, geprint, laatste_fout, melding=None):
     fout, aantal = "", 0
     for job in data.get("jobs", []):
         job["tzoff"] = data.get("tzoff", 0)
-        if not str(job.get("nr", "")).startswith("K"):  # alleen bestellingen aan de kraam (K1, K2 ...): nooit een voorbestelling (#17)
+        if not (str(job.get("nr", ""))[:1] in ("K", "S") or job.get("kind") == "wacht"):  # bestellingen aan de kraam (K1, S1 ...) en volgnummerbonnen; nooit de bon van een voorbestelling (#17)
             continue
         key = "%s:%s" % (job["id"], job["req"])
         if geprint.heeft(key):

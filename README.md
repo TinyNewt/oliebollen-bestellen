@@ -10,6 +10,8 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - Bestelformulier met staffelkortingen, afhaaldag en tijdvak, online betalen via Mollie (iDEAL e.a.) of contant bij de kraam
 - Bon per e-mail en online, met QR-code
 - Zakelijke bestellingen met factuur (pdf)
+- De klant kan de bestelling tot de bestel-deadline zelf wijzigen (producten, dag en tijd uit de vaste keuzes) of annuleren, met een reden. Online betaald bedrag gaat automatisch terug via Mollie; wat contant is betaald niet. Geldt ook voor bestellingen die u met de hand of via een eenmalige link hebt gemaakt; wijzigt of annuleert zo'n klant, dan krijgt u een uitgebreide mail
+- Online bestellingen krijgen een afhaalnummer (A65) voor op het klantscherm; de bon houdt het bestelnummer (#65)
 - Eigen naam, logo, pictogram en voettekst via `config.php`, geen aanpassing van de code nodig
 - Eenmalige bestellinks die u zelf aan een klant stuurt (mailen is niet verplicht), met op wens een melding in uw eigen mailbox zodra erop besteld is. Een wizard stelt de vragen stap voor stap, het formulier kan ook. Een link die nog niet gebruikt is, kunt u later bewerken (knop "Bewerk" bij de link). De klant kan een vaste tijd krijgen, zelf een dag en tijdblok kiezen, of een afwijkende dag buiten de ingestelde dagen krijgen, met een vaste tijd of een tijd die de klant zelf opgeeft tussen twee tijden die u instelt (bijvoorbeeld de openingstijden)
 
@@ -18,14 +20,14 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - `/pickup`: QR-scanner voor het afhalen en afrekenen aan de kraam
 - `/zak`: wat een klant ziet na het scannen van de QR-code op een overzak (alleen een vriendelijke tekst, geen bestelgegevens)
 - `/prep`: overzicht voor het inpakken en bakken
-- `/kraam`: bestellingen van klanten aan de kraam (zonder online bestelling) invoeren, klaarzetten en meegeven, met eigen K-nummers; ze verschijnen op het kijkscherm
-- Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, zie [docs/linux-bonprinter.md](docs/linux-bonprinter.md); de Pi-software staat in de map [linux-bonprinter/](linux-bonprinter/)
+- `/kraam`: bestellingen van klanten aan de kraam (zonder online bestelling) invoeren, klaarzetten en meegeven, met eigen K-nummers (en S-nummers voor kleine bestellingen die voorrang krijgen); ze verschijnen op het kijkscherm en het klantscherm. Bonnen terugkijken en opnieuw printen, en een melding als het klantscherm geen verbinding meer heeft
+- Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, en op wens een volgnummerbon voor klanten die zich melden terwijl hun bestelling nog niet klaar is, zie [docs/linux-bonprinter.md](docs/linux-bonprinter.md); de Pi-software staat in de map [linux-bonprinter/](linux-bonprinter/)
 - Labels per overzak (optioneel): Windows-programma dat de labels van voorbestellingen op de Brother QL-570 afdrukt, op volgorde van afhalen, zie [docs/windows-bonprinter.md](docs/windows-bonprinter.md); het programma staat in de map [windows-bonprinter/](windows-bonprinter/)
-- Omroep (optioneel): muziek bij de kraam en nummers omroepen met een natuurlijke stem zodra ze bij Klaar komen, als Windows-programma of op de Raspberry Pi, instellingen in /admin, zie [docs/omroep.md](docs/omroep.md).
+- Omroep (optioneel): muziek bij de kraam en nummers omroepen met een natuurlijke stem (met op wens een inleidend geluid) zodra ze bij Klaar komen, als Windows-programma of op de Raspberry Pi. Volume, stem, tekst, herhalen en muziekbron stelt u in `/admin` in, zie [docs/omroep.md](docs/omroep.md); de software staat in [linux-omroep/](linux-omroep/) en [windows-omroep/](windows-omroep/)
 - `/klantscherm`: vrolijk oud-en-nieuw-scherm voor klanten aan de kraam met alleen nummers (wordt gebakken en klaar)
 - `/kijkscherm`: kijkscherm voor een tablet in de kraam: wat er nog ingepakt moet worden, zonder aanraking (met een eigen sleutel in de link)
 
-De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/` (Linux, Raspberry Pi), `windows-bonprinter/` (Windows-programma), `linux-omroep/` en `windows-omroep/` horen niet op de webserver: upload ze niet mee (ze zijn ook via `.htaccess` afgesloten).
+De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/`, `windows-bonprinter/`, `linux-omroep/`, `windows-omroep/` (programma's voor Linux en Windows) en `pi-installatie/` (installatiescript voor de Raspberry Pi, zie [pi-installatie/README.md](pi-installatie/README.md)) horen niet op de webserver: upload ze niet mee (ze zijn ook via `.htaccess` afgesloten).
 
 **Beveiliging**
 - Strikte Content-Security-Policy (geen inline scripts of stijlen). Afbeeldingen mogen van `https:` komen, zodat een logo van een andere site werkt. Staat uw logo op uw eigen site, dan kunt u `https:` in `img-src` (`.htaccess`, nginx-config) weghalen.
@@ -60,7 +62,10 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 
 ## Documentatie
 
-- [Kijkscherm `/kijkscherm`, kraambestellingen `/kraam` en klantscherm `/klantscherm`](docs/kiosk.md): instellen van het scherm voor in de kraam, wat erop staat, de kraamwachtrij en tips voor een oude tablet.
+- [Kijkscherm `/kijkscherm`, kraambestellingen `/kraam` en klantscherm `/klantscherm`](docs/kiosk.md): instellen van het scherm voor in de kraam, wat erop staat, de kraamwachtrij (K- en S-nummers), bonnen terugkijken, het afhaalnummer (A) en de volgnummerbon, en tips voor een oude tablet.
+- [Omroep: muziek en nummers omroepen](docs/omroep.md): de app voor Windows en de Raspberry Pi, wat u in /admin instelt en hoe het inleidende geluid werkt.
+- [Bonnenprinter (Raspberry Pi)](docs/linux-bonprinter.md), [labels per overzak (Windows)](docs/windows-bonprinter.md) en [de bonnen zelf ontwerpen](docs/bonnen-svg.md).
+- [Raspberry Pi installeren](pi-installatie/README.md): een script voor klantscherm, bonprinter en omroep.
 - [Site op de webhost zetten, met back-up van de database](docs/webhost-deploy.md): een GitHub-workflow die de site via SFTP bijwerkt en eerst `orders.sqlite` veiligstelt.
 - [CSV, QR-codes, voorbereiden en afhalen](docs/csv-en-qr-codes.md): wat er in de CSV staat, hoe de zakken en labels werken, en hoe `/prep` en `/pickup` scannen.
 
@@ -74,13 +79,16 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 | `kraam.html`, `private/js/kraam.js` | Bestellingen aan de kraam (alleen na inloggen) |
 | `klantscherm.html`, `assets/js/klantscherm.js` | Klantscherm (alleen nummers; sleutel `KLANT_KEY` of `KIJKSCHERM_KEY`) |
 | `kijkscherm.html`, `assets/js/kijkscherm.js` | Kijkscherm (gegevens alleen met de sleutel `KIJKSCHERM_KEY` of na inloggen) |
-| `templates/mail/` | E-mailtemplates (bon, betalingen, links, melding aan u bij een bestelling via een eenmalige link, mail aan de klant bij een gewijzigde bestelling) |
+| `templates/mail/` | E-mailtemplates (bon, betalingen, links, melding aan u bij een bestelling via een eenmalige link, mail aan de klant bij een gewijzigde bestelling, uitgebreide melding aan u als een klant een bestelling buiten de vaste blokken wijzigt of annuleert) |
 | `templates/site/` | Paginatemplates (factuur, privacyverklaring, gesloten) |
 | `templates/klantscherm/` | Teksten en slides van het klantscherm |
 | `templates/bon/` | Layout van bon, sticker en label (SVG, te bewerken in Inkscape, zie `docs/bonnen-svg.md`) |
 | `lib/` | QR-code, factuur-pdf en [FPDF](http://www.fpdf.org/) |
 | `data/` | SQLite-database (niet in Git) |
 | `deploy/` | Voorbeeldconfiguraties voor nginx en Docker/Traefik |
+| `linux-bonprinter/`, `windows-bonprinter/` | Bonprinter voor de Raspberry Pi en labelprogramma voor Windows |
+| `linux-omroep/`, `windows-omroep/` | Omroep (muziek en nummers omroepen) voor de Raspberry Pi en voor Windows; `omroep_kern.py` staat in beide mappen identiek |
+| `pi-installatie/` | Installatiescript voor de Raspberry Pi (klantscherm, bonprinter en omroep) |
 
 ## Ontwikkelen en testen
 

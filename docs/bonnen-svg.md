@@ -66,7 +66,7 @@ Een groep met `als:` of `als_niet:` neemt alles erin mee, ook het kader. Staan t
 
 ## Gegevens
 
-**Kraambon en sticker** (`bon-kraam`, `bon-sticker`): `{nr}` (K12), `{bedrijf}`, `{tijd}`, `{voet}`; voorwaarden `betaald`, `logo` (alleen sticker); groep `producten` met `{aantal}` en `{product}`.
+**Kraambon en sticker** (`bon-kraam`, `bon-sticker`): `{nr}` (K12, of S3 voor een snelle bestelling), `{bedrijf}`, `{tijd}`, `{voet}`; voorwaarden `betaald`, `logo` (alleen sticker); groep `producten` met `{aantal}` en `{product}`.
 
 **Online label** (`bon-label`): `{bedrijf}`, `{id}`, `{dag}`, `{tijd}`, `{naam}`, `{zak}` (1/3), `{opmerking}`, `{tip}`, `{tip_banner}`, `{groet1}` tot `{groet3}`; voorwaarden `logo`, `zakken` (meer dan een zak), `betaald`, `opmerking`, `tip_aanwezig`, `tip_banner`, `groet1`, `groet3`; `qr`; groep `producten`. De tekst van tip en groet stelt u in het Windows-programma in.
 

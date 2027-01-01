@@ -119,6 +119,26 @@ class KraamAlleenK(unittest.TestCase):
         st.assert_not_called()
 
 
+    def test_s_nummers_en_volgnummerbon_worden_wel_afgedrukt(self):
+        import kraam_bon
+        import unittest.mock as mock
+
+        class G:
+            def heeft(self, k):
+                return False
+
+            def voeg_toe(self, k):
+                pass
+        jobs = [{"id": 2, "req": 1, "nr": "S3", "paid": 1, "created": 100, "items": []},
+                {"id": -5, "req": 1, "nr": "A65", "kind": "wacht", "created": 100, "items": []},
+                {"id": 3, "req": 1, "nr": "#17", "paid": 1, "created": 100, "items": []}]
+        antw = {"now": 100, "tzoff": 0, "brand": "x", "jobs": jobs}
+        with mock.patch.object(label_api, "haal", return_value=antw), mock.patch.object(label_api, "stuur"), mock.patch.object(label_send, "stuur") as pr, \
+                mock.patch.object(label_send, "kies_printer", return_value="p"), mock.patch.object(kraam_bon, "maak_afdrukken", return_value=[]):
+            fout, n = kraam_bon.ronde({"url": "u", "sleutel": "s" * 16, "printer": "bestand:/dev/null"}, G(), "")
+        self.assertEqual(pr.call_count, 2)  # S3 en de volgnummerbon wel, de voorbestelling #17 niet
+
+
 class WitLogo(unittest.TestCase):
     def test_wit_logo_op_doorzichtig_blijft_zichtbaar(self):
         from PIL import Image, ImageDraw

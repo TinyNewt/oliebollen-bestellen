@@ -8,7 +8,7 @@ Per bestelling worden standaard twee etiketten geprint: een **bon** voor de klan
 
 <p align="center"><img src="sticker-voorbeeld.png" alt="Voorbeeldsticker" width="280"></p>
 
-Op de sticker komt ook het logo. De bestelsite zoekt het in deze volgorde: `LOGO_URL` in `config.php`, dan `INVOICE_LOGO`, dan een bestand `logo.png` (of `.jpg`, `.jpeg`, `.webp`) in de map van `api.php`, hetzelfde bestand dat de factuur gebruikt. De Pi haalt het zelf op. Een SVG-logo kan niet geprint worden en wordt overgeslagen.
+Op de sticker komt ook het logo. Het logo en de teksten (tip, groet en voettekst) stelt u **op de bestelsite** in, voor alle printers tegelijk: `/admin`, Instellingen, *Bon en label: logo en teksten*. Staat daar geen logo, dan zoekt de site het in deze volgorde: `LOGO_URL` in `config.php`, dan `INVOICE_LOGO`, dan een bestand `logo.png` (of `.jpg`, `.jpeg`, `.webp`) in de map van `api.php`, hetzelfde bestand dat de factuur gebruikt. De Pi haalt het zelf op. Een SVG-logo kan niet geprint worden en wordt overgeslagen.
 
 Op de bon staan het nummer (K12), de producten, de betaalstatus (Betaald of Nog afrekenen) en de tijd. Er staan geen bedragen op: het is een wachtnummer, geen kassabon.
 
@@ -18,7 +18,8 @@ De Pi vraagt elke paar seconden aan de bestelsite of er een nieuwe bon is (`GET 
 
 - Een bon blijft in de wachtrij tot de Pi meldt dat hij geprint is. Valt het internet even weg, dan komen de bonnen daarna alsnog.
 - Een bestelling die al is meegegeven of verwijderd, wordt niet meer geprint.
-- De knop **Bon** bij een bestelling op `/kraam` print de bon opnieuw.
+- De knop **Bon** bij een bestelling op `/kraam` print de bon opnieuw. Via **Bonnen terugkijken** kan dat ook voor bestellingen die al zijn meegegeven.
+- Naast kraambonnen kan de printer ook een **volgnummerbon** printen (alleen de bon, geen sticker) voor een klant die zich bij `/pickup` meldt terwijl de online bestelling nog niet is ingepakt. Dat zet u aan in `/admin` (zie [kiosk.md](kiosk.md)). Zo'n bon komt in dezelfde wachtrij (`api/bon/next`, met `kind` = `wacht`).
 - Is de Pi niet verbonden, of meldt de printer een fout (papier op), dan staat er een rode melding boven aan `/kraam`.
 
 ## Instellen
@@ -34,7 +35,7 @@ De sleutel geeft alleen toegang tot de wachtrij met nummers, producten en betaal
 
 ## Gegevens
 
-Tabel `walkin_print` (alleen een teller per bestelling: hoe vaak een bon is gevraagd en hoe vaak de printer dat heeft afgehandeld). Oude regels worden samen met de kraambestellingen na 30 dagen opgeruimd.
+Tabel `walkin_print` (alleen een teller per bestelling: hoe vaak een bon is gevraagd en hoe vaak de printer dat heeft afgehandeld) en `wacht_print` (hetzelfde voor de volgnummerbonnen). Oude regels worden samen met de kraambestellingen na 30 dagen opgeruimd.
 
 ## Layout en meerdere printers
 

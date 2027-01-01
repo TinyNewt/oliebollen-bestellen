@@ -32,7 +32,7 @@ Als de Raspberry Pi niet in de kraam staat maar deze pc wel, kan dit programma o
 - Bij Instellingen kiest u *Bon en sticker*, *Alleen bon* of *Alleen sticker*, en het aantal bonnen.
 - Met **Testbon** drukt u een voorbeeldbon af.
 - **Zet dit alleen op een plek aan: op de Pi of in dit programma.** Doen ze het allebei, dan komt elke bon dubbel. Daarom waarschuwt het programma: de regel onderin is **rood** en de titel zegt "KRAAMBONNEN STAAN AAN" zolang het aan staat, bij het starten vraagt het programma of het echt aan moet blijven, en bij afsluiten waarschuwt het dat er dan geen bonnen meer komen.
-- De kraambonnen zijn een aparte wachtrij: ze bevatten alleen bestellingen die aan de kraam zijn ingevoerd (K1, K2 ...), **nooit een voorbestelling**, ook niet als die op het klantscherm als "te laat" in de wachtrij staat. Voor de zekerheid slaat het programma alles zonder K-nummer over.
+- De kraambonnen zijn een aparte wachtrij: ze bevatten alleen bestellingen die aan de kraam zijn ingevoerd (K1, K2 ...), **nooit een voorbestelling**, ook niet als die op het klantscherm als "te laat" in de wachtrij staat. Voor de zekerheid slaat het programma alles zonder K- of S-nummer over (de snelle kraambestellingen, zie de documentatie van /kraam). Een volgnummerbon voor een klant die zich meldt terwijl zijn online bestelling nog niet klaar is, wordt wel afgedrukt (alleen de bon, geen sticker).
 - Een bon die al ouder is dan 15 minuten (printer of pc was uit) wordt overgeslagen. Gaat het afdrukken mis (papier op, klep open), dan staat dat onderin en probeert het programma het opnieuw. De melding komt ook op `/kraam` te staan.
 - Dezelfde sleutel (`PRINT_KEY`) als voor de labels. De bonnen en de labels gebruiken dezelfde printer, ze wachten op elkaar.
 

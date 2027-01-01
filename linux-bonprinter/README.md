@@ -14,7 +14,7 @@ Heeft de bestelsite een logo, dan komt dat linksboven op de sticker, boven het n
 
 Kies met `BON_LAYOUT` in `/etc/bonprinter.env` wat er geprint wordt: `beide` (standaard), `bon` of `sticker`.
 
-Op de bon staat het **nummer** (K12), de **producten**, of er **nog afgerekend** moet worden of het al **betaald** is, en de tijd. Er staan geen bedragen op: het is een wachtnummer, geen kassabon (de kassa blijft het betaalbewijs geven).
+Op de bon staat het **nummer** (K12, of S3 voor een snelle bestelling), de **producten**, of er **nog afgerekend** moet worden of het al **betaald** is, en de tijd. Er staan geen bedragen op: het is een wachtnummer, geen kassabon (de kassa blijft het betaalbewijs geven).
 
 ## Hoe het werkt
 

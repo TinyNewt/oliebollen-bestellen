@@ -9,7 +9,7 @@ Voor de voorbestellingen komt er een label op elke overzak. Dat kan via de CSV-e
 2. Upload de nieuwste `api.php`.
 3. Zet het adres van de site en dezelfde sleutel in de Instellingen van het Windows-programma.
 
-Het logo op het label komt van `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png`/`logo.jpg` naast `api.php`). Het moet een PNG, JPG of WebP zijn, geen SVG. Het programma kan ook een eigen logo gebruiken.
+Het logo op het label komt van `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png`/`logo.jpg` naast `api.php`). Het moet een PNG, JPG of WebP zijn, geen SVG. Het logo en de teksten stelt u op de site in (`/admin`, Instellingen, *Bon en label: logo en teksten*); in het programma zelf zijn ze niet meer in te stellen.
 
 ## Het eindpunt
 
@@ -19,7 +19,7 @@ Het logo op het label komt van `LOGO_URL` (of `INVOICE_LOGO`, of `logo.png`/`log
 |---|---|
 | `date=JJJJ-MM-DD` | de afhaaldag; standaard de eerste dag vanaf vandaag |
 | `id=N` | alleen deze bestelling (ook als die al meegegeven is) |
-| `q=tekst` | zoeken over alle dagen, ook al meegegeven: bestelnummer (`17` of `#17`), naam, bedrijfsnaam of telefoonnummer (vanaf 4 cijfers). Maximaal 40 resultaten |
+| `q=tekst` | zoeken over alle dagen, ook al meegegeven: bestelnummer (`17`, `A17` of `#17`), naam, bedrijfsnaam of telefoonnummer (vanaf 4 cijfers). Maximaal 40 resultaten |
 
 Het antwoord bevat de lijst met dagen (met aantal bestellingen en labels) en de bestellingen van de gekozen dag, **op volgorde van afhalen**: tijdblok, dan bestelnummer. Per bestelling staan de overzakken (`labels`) met de producten, het zaknummer (`n` van `of`) en de QR-tekst. Dezelfde QR als in de CSV-export (`/zak?code=<zakcode>&nr=<zak>&van=<aantal>`, zonder token van de bestelling).
 
