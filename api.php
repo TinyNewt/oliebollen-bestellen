@@ -1623,6 +1623,12 @@ function bonLayouts() { // de bon- en labelontwerpen uit templates/bon/bon-*.svg
     }
     return [$h === '' ? 'standaard' : substr(md5($h), 0, 12), $uit];
 }
+if ($path === 'bon/info' && $m === 'GET') { // bedrijfsnaam, logo en teksten (beheer) zonder bonnen op te halen: voor --preview en --test-print van de Pi-software
+    header('Cache-Control: no-store');
+    $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? ($_GET['key'] ?? ''));
+    if (!printOn() || !hash_equals(PRINT_KEY, $given)) { usleep(400000); out(['err' => 'Geen toegang: controleer de sleutel.'], 403); }
+    out(['brand' => COMPANY_NAME, 'logo' => bonLogoUrl()] + bonTeksten());
+}
 if ($path === 'bon/layout' && $m === 'GET') { // de printer vergelijkt de hash uit bon/next met wat hij heeft en haalt dit alleen op als die anders is
     header('Cache-Control: no-store');
     $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? ($_GET['key'] ?? ''));

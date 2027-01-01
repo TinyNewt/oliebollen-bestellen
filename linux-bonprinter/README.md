@@ -56,7 +56,7 @@ Zet daarna op `/kraam` een bestelling neer: na een paar seconden komt de bon.
 ## Voorbeeldbon tekenen zonder printer
 
 ```sh
-python3 bonprinter.py --preview bon.png     # tekent bon.png en bon-sticker.png, vereist alleen Pillow
+python3 bonprinter.py --preview bon.png     # tekent bon.png en bon-sticker.png (met BON_URL en BON_KEY in de omgeving met de bedrijfsnaam, het logo en de teksten van de bestelsite, anders een voorbeeld zonder logo)
 ```
 
 ## Instellingen

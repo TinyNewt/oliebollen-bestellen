@@ -192,6 +192,17 @@ def voet(data=None):
     return "Uw nummer verschijnt op het scherm bij Klaar. Dit is een wachtnummer, geen kassabon."
 
 
+def site_info():
+    """Bedrijfsnaam, logo en teksten van de bestelsite (beheer), voor --preview en --test-print. Lukt dat niet (geen BON_URL/BON_KEY of geen internet), dan een voorbeeld zonder logo."""
+    basis, sleutel = env("BON_URL"), env("BON_KEY")
+    if basis and len(sleutel) >= 16:
+        try:
+            return api("bon/info", sleutel, basis)
+        except Exception as e:
+            log("logo en teksten van de bestelsite ophalen mislukt, voorbeeld zonder:", e)
+    return {}
+
+
 def indeling():
     """BON_LAYOUT: bon (alleen de bon voor de klant), sticker (alleen de sticker voor de bestelling) of beide (standaard)."""
     x = env("BON_LAYOUT", "beide").lower()
@@ -256,14 +267,15 @@ def ronde(basis, sleutel, geprint, laatste_fout):
 
 def main():
     a = sys.argv[1:]
-    merk = "Voorbeeld"  # --preview en --test-print: logo en teksten komen bij echte bonnen van de bestelsite (beheer)
     if a[:1] == ["--preview"]:  # tekent bon en sticker naar PNG, bijvoorbeeld bon.png en bon-sticker.png
         naam = a[1] if len(a) > 1 else "bon-voorbeeld.png"
-        teken_bon(voorbeeld(), merk, voet()).save(naam)
-        teken_sticker(voorbeeld(), None).save(os.path.splitext(naam)[0] + "-sticker.png")
+        d = site_info()
+        teken_bon(voorbeeld(), d.get("brand") or "Voorbeeld", voet(d)).save(naam)
+        teken_sticker(voorbeeld(), laad_logo(d.get("logo") or "")).save(os.path.splitext(naam)[0] + "-sticker.png")
         return
     if a[:1] == ["--test-print"]:
-        stuur_naar_printer(maak_afdrukken(voorbeeld(), merk, voet(), indeling(), 1, ""))
+        d = site_info()
+        stuur_naar_printer(maak_afdrukken(voorbeeld(), d.get("brand") or "Voorbeeld", voet(d), indeling(), 1, d.get("logo") or ""))
         log("testbon geprint (%s)" % indeling())
         return
     basis, sleutel = env("BON_URL"), env("BON_KEY")
