@@ -171,6 +171,10 @@
     if (n) { for (i = 0; i < l.length; i++) if (l[i].name === n) return { ok: !!l[i].ok, err: l[i].err || '', name: n }; return { ok: false, err: '', name: n }; }
     return { ok: !!D.print_ok, err: D.print_err || '', name: '' };
   }
+  function drawKlant() { // melding als het klantscherm (de nummers voor de klanten) geen verbinding meer heeft
+    var e = $('ksw'); if (!e) return;
+    e.hidden = !D.klant_off; e.innerHTML = D.klant_off ? 'Klantscherm geen verbinding' + (D.klant_min > 1 ? ' (' + D.klant_min + ' min)' : '') : '';
+  }
   function drawPrint() { // status van de bonnenprinter: een knopje in de balk bovenin, tikken geeft uitleg
     var e = $('pw'); if (!e) return;
     var st = D.print ? printState() : { ok: true, err: '', name: '' }, multi = D.print && printers().length > 1, t = '', who = st.name ? ' "' + st.name + '"' : '';
@@ -266,7 +270,7 @@
       D = d; got = new Date().getTime();
       var psig = D.products.map(function (p) { return p.id + ':' + p.left + ':' + p.out; }).join(','); // voorraad veranderd: knoppen opnieuw tekenen
       if (!$('prods').firstChild || D.products.length !== $('prods').children.length || psig !== prodSig) { prodSig = psig; drawProds(); }
-      drawList(); drawPrint(); $('upd').innerHTML = 'Bijgewerkt ' + hm(D.now);
+      drawList(); drawPrint(); drawKlant(); $('upd').innerHTML = 'Bijgewerkt ' + hm(D.now);
       var w = $('wt'); if (D.wacht && D.wacht.on) { w.firstChild ? w.firstChild.nodeValue = 'Wachttijd ca. ' + D.wacht.min + ' min' : w.appendChild(document.createTextNode('Wachttijd ca. ' + D.wacht.min + ' min')); w.hidden = false; } else w.hidden = true;
     });
   }
