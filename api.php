@@ -494,6 +494,10 @@ function getSW() { $s = getS(); foreach (walkProducts() as $w) $s['products'][] 
 // Voorraad aan de kraam (optioneel per product; geen voorraad ingevuld = niet bijhouden, bijv. wat ter plekke wordt gemaakt). Bewaard als resterend aantal, los van de voorraad voor online bestellingen.
 function kraamStock() { $v = json_decode((string)q("select v from settings where k='kraamstock'")->fetchColumn(), true); return is_array($v) ? array_map('intval', $v) : []; }
 function kraamStockSave($v) { q("insert or replace into settings values('kraamstock',?)", [json_encode((object)$v)]); }
+function kraamExtraNorm($v) { // extra aantalknoppen op /kraam: getallen van 2 tot 99, uniek, maximaal 4; invoer als tekst (3, 10, 24) of lijst
+    $l = array_filter(array_map('intval', preg_split('/[^0-9]+/', is_array($v) ? implode(',', $v) : (string)$v, -1, PREG_SPLIT_NO_EMPTY)), function ($x) { return $x > 1 && $x < 100; });
+    return array_slice(array_values(array_unique($l)), 0, 4);
+}
 function kraamOut() { $v = json_decode((string)q("select v from settings where k='kraamout'")->fetchColumn(), true); return is_array($v) ? array_values($v) : []; } // producten die tijdelijk niet beschikbaar zijn (productie loopt achter)
 function kraamStockMove($items, $sign) { // $sign -1: verkocht, +1: terug (verwijderd). Alleen producten met een voorraad.
     $st = kraamStock(); if (!$st) return; $ch = false;
@@ -1007,6 +1011,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
     elseif ($path === 'admin/walkin/stock') $a = ['Kraamvoorraad gewijzigd', ''];
     elseif ($path === 'admin/walkin/products') $a = ['Kraamproducten gewijzigd', ''];
+    elseif ($path === 'admin/walkin/aantallen') $a = ['Extra aantalknoppen aan de kraam gewijzigd', ''];
     elseif ($path === 'admin/walkin/track') $a = ['Kraamstatistiek bijhouden', !empty($b['on']) ? 'aan' : 'uit'];
     elseif ($path === 'admin/walkin/stats-reset') $a = ['Kraamstatistiek gewist', ''];
     elseif ($path === 'admin/walkin/reset') $a = ['Kraambestellingen gewist', ($b['scope'] ?? '') === 'all' ? 'alle dagen' : 'vandaag'];
@@ -2119,6 +2124,7 @@ if (strpos($path, 'admin/') === 0) {
             kraamStockSave($n); out(['ok' => true]);
         }
     }
+    if ($path === 'admin/walkin/aantallen' && $m === 'PUT') { $st = getS(); $st['kraamExtra'] = kraamExtraNorm($body['kraamExtra'] ?? ''); q("insert or replace into settings(k,v) values('s2',?)", [json_encode($st)]); out(['ok' => true, 'kraamExtra' => $st['kraamExtra']]); } // alleen de extra aantalknoppen bewaren
     if ($path === 'admin/walkin/products' && $m === 'GET') out(['products' => walkProducts()]);
     if ($path === 'admin/walkin/products' && $m === 'PUT') { // producten alleen aan de kraam: naam en prijs
         $old = []; foreach (walkProducts() as $w) $old[$w['id']] = true;
@@ -2384,7 +2390,7 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
-        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wijzigKraamUren'] = max(0, min(720, (int)($body['wijzigKraamUren'] ?? 24))); $body['wachtAltijd'] = !empty($body['wachtAltijd']); $body['wachtbon'] = !empty($body['wachtbon']); $body['snelMax'] = max(1, min(50, (int)($body['snelMax'] ?? 5) ?: 5)); $body['snelAan'] = !isset($body['snelAan']) || !empty($body['snelAan']); $body['kraamExtra'] = array_slice(array_values(array_unique(array_filter(array_map('intval', preg_split('/[^0-9]+/', is_array($body['kraamExtra'] ?? null) ? implode(',', $body['kraamExtra']) : (string)($body['kraamExtra'] ?? ''), -1, PREG_SPLIT_NO_EMPTY)), function ($x) { return $x > 1 && $x < 100; }))), 0, 4); $body['afhaalnrVooraf'] = !isset($body['afhaalnrVooraf']) || !empty($body['afhaalnrVooraf']);
+        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wijzigKraamUren'] = max(0, min(720, (int)($body['wijzigKraamUren'] ?? 24))); $body['wachtAltijd'] = !empty($body['wachtAltijd']); $body['wachtbon'] = !empty($body['wachtbon']); $body['snelMax'] = max(1, min(50, (int)($body['snelMax'] ?? 5) ?: 5)); $body['snelAan'] = !isset($body['snelAan']) || !empty($body['snelAan']); $body['kraamExtra'] = kraamExtraNorm($body['kraamExtra'] ?? ''); $body['afhaalnrVooraf'] = !isset($body['afhaalnrVooraf']) || !empty($body['afhaalnrVooraf']);
         $body['wachtbonPrinter'] = printerNaam($body['wachtbonPrinter'] ?? '');
         if ($body['wachtbonPrinter'] !== '' && !q("select 1 from bon_printers where name=?", [$body['wachtbonPrinter']])->fetchColumn()) out(['err' => 'Deze bonprinter is nog niet bekend. Laat de printer eerst aanstaan en kies de naam zoals die op /kraam staat, of laat het veld leeg (automatisch).'], 400);
         foreach (['iconUrl' => 500, 'bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);

@@ -512,6 +512,7 @@ async function wksSave(){const st={};document.querySelectorAll('#wksl .wksr').fo
   const j=await api('api/admin/walkin/stock','PUT',{stock:st});if(!j||j.err)return UI.alert(j&&j.err||'Opslaan mislukt');$('wksm').textContent='Opgeslagen ✔';wksLoad()}
 function wkpAdd(){const l=$('wkpl');if(!l.querySelector('.wkpr'))l.innerHTML='';l.insertAdjacentHTML('beforeend',wkpRow({}));l.querySelector('.wkpr:last-child .wkpn').focus()}
 function wkpDel(b){b.closest('.wkpr').remove();$('wkpm').textContent='Nog niet opgeslagen'}
+async function kxSave(){const j=await api('api/admin/walkin/aantallen','PUT',{kraamExtra:$('kxq').value});if(j&&j.ok){cfg.kraamExtra=j.kraamExtra;$('kxq').value=j.kraamExtra.join(', ');$('kxm').textContent='Opgeslagen. Ververs /kraam op de tablet.'}else $('kxm').textContent=(j&&j.err)||'Opslaan mislukt.'}
 async function wkpSave(){
   const rows=[...document.querySelectorAll('#wkpl .wkpr')],out=[];
   for(const r of rows){const n=r.querySelector('.wkpn').value.trim(),v=r.querySelector('.wkpp').value.trim().replace(',','.');
@@ -1144,7 +1145,7 @@ async function omIntroDel(){
 async function omTest(){if(!await omSave())return;const j=await api('api/admin/omroep/test','POST',{});$('omm').textContent=j&&j.ok?'Opgeslagen en testomroep gestuurd. U hoort de testtekst binnen enkele seconden.':((j&&j.err)||'Mislukt.')}
 $('oms').addEventListener('toggle',()=>{clearInterval(OMT);if($('oms').open){omLoad(true);OMT=setInterval(()=>omLoad(false),5000)}});
 ['om-vm','om-vs','om-dm'].forEach(i=>$(i).addEventListener('input',omVal));
-UI.reg({omEigenAdd,omEigenDel,omSave,omTest,omIntroUp,omIntroDel,wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({kxSave,omEigenAdd,omEigenDel,omSave,omTest,omIntroUp,omIntroDel,wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

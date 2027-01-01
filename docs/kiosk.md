@@ -53,7 +53,7 @@ In de blauwe balk bovenaan `/kraam` staan ook de knoppen **Omroep** (een venster
 
 ### Extra aantalknoppen
 
-Bij elk product staan op `/kraam` knoppen om snel een aantal toe te voegen (+6, +12, ...). Die komen uit de staffels en de zakgrootte. Veelvoorkomende aantallen van uzelf voegt u toe in `/admin` bij Instellingen, onder **Extra aantalknoppen aan de kraam** (bijvoorbeeld `3, 10, 24`; getallen van 2 tot 99, maximaal 4). Ze komen bij alle producten erbij en staan op volgorde van klein naar groot.
+Bij elk product staan op `/kraam` knoppen om snel een aantal toe te voegen (+6, +12, ...). Die komen uit de staffels en de zakgrootte. Veelvoorkomende aantallen van uzelf voegt u toe in `/admin` onder **Kraamverkoop: statistiek en K-nummers**, bij **Extra aantalknoppen** (bijvoorbeeld `3, 10, 24`; getallen van 2 tot 99, maximaal 4). Ze komen bij alle producten erbij en staan op volgorde van klein naar groot.
 
 ### Snelle bestellingen (S-nummers)
 
