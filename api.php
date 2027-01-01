@@ -1199,6 +1199,15 @@ function invSnap($r) {
     return ['lines' => $v['lines'], 'discount' => $v['discount'], 'adjust' => $v['adjust'], 'total' => $v['total'], 'vatRate' => $v['vatRate'], 'vat' => $v['vat'], 'excl' => $v['excl'], 'biz' => $v['biz'], 'date' => $r['date'], 'slot' => $r['slot'], 'orderId' => (int)$r['id']];
 }
 // Nummers van facturen die al gecrediteerd zijn (een creditfactuur kan meerdere facturen tegelijk crediteren: ref = "nr1, nr2")
+function custDocs($r) { // alle facturen en creditfacturen van deze bestelling voor de bestelpagina van de klant (oudste eerst, de actuele factuur laatst)
+    $cr = invCredited($r['id']); $o = []; $seen = [];
+    foreach (q("select no,kind,ref from invdocs where order_id=? order by id", [$r['id']])->fetchAll(PDO::FETCH_ASSOC) as $d) {
+        $seen[$d['no']] = true;
+        $o[] = ['no' => $d['no'], 'kind' => $d['kind'], 'credited' => $d['kind'] === 'invoice' && isset($cr[$d['no']]) ? 1 : 0, 'live' => 0];
+    }
+    if (!empty($r['invno']) && empty($seen[$r['invno']])) $o[] = ['no' => $r['invno'], 'kind' => 'invoice', 'credited' => isset($cr[$r['invno']]) ? 1 : 0, 'live' => 1];
+    return empty($r['biz']) && !$o ? [] : $o;
+}
 function invCredited($id) {
     $set = [];
     foreach (q("select ref from invdocs where order_id=? and kind='credit'", [$id])->fetchAll(PDO::FETCH_COLUMN) as $ref) foreach (explode(', ', (string)$ref) as $n) $set[$n] = true;
@@ -1573,7 +1582,7 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     if ($r['status'] === 'paid' || $r['status'] === 'unpaid')
         out(['state' => $r['status'], 'order' => view($r), 'company' => company(), 'deadline' => payDeadlineDate($r), 'payAtPickup' => payAtPick($r),
             'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0, 'canEdit' => customerState($r)[0], 'canCancel' => customerState($r)[1], 'editUntil' => customerState($r)[2],
-            'done' => !empty($r['done']), 'doneAt' => (int)($r['done_at'] ?? 0), 'paidAt' => (int)($r['paid_at'] ?? 0)]);
+            'docs' => custDocs($r), 'done' => !empty($r['done']), 'doneAt' => (int)($r['done_at'] ?? 0), 'paidAt' => (int)($r['paid_at'] ?? 0)]);
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
 
