@@ -51,6 +51,10 @@ Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraa
 
 In de blauwe balk bovenaan `/kraam` staan ook de knoppen **Omroep** (een venster om de muziek en de omroepen te bedienen, zie [omroep.md](omroep.md)) en **Beschikbaarheid**. Daarin zet u een product even uit (tijdelijk niet beschikbaar) of weer aan. Dat geldt direct voor alle kraamschermen; het product kan dan niet meer worden toegevoegd aan een kraambestelling.
 
+### Extra aantalknoppen
+
+Bij elk product staan op `/kraam` knoppen om snel een aantal toe te voegen (+6, +12, ...). Die komen uit de staffels en de zakgrootte. Veelvoorkomende aantallen van uzelf voegt u toe in `/admin` bij Instellingen, onder **Extra aantalknoppen aan de kraam** (bijvoorbeeld `3, 10, 24`; getallen van 2 tot 99, maximaal 4). Ze komen bij alle producten erbij en staan op volgorde van klein naar groot.
+
 ### Snelle bestellingen (S-nummers)
 
 Een kleine bestelling aan de kraam (standaard maximaal 5 stuks in totaal) krijgt geen K-nummer maar een **S-nummer** (S1, S2, ...), zodat wie maar een paar bollen wil niet achter een grote bestelling hoeft te wachten. De S-bestellingen staan op `/kraam` en op het klantscherm **bovenaan**. K en S tellen elk apart, elke dag opnieuw vanaf 1. Bij het zoeken (zie Bonnen terugkijken) vindt `S2` alleen de S-serie, `K12` alleen de K-serie en `2` allebei. Aanzetten, uitzetten en het aantal stuks stelt u in `/admin` in, bij Instellingen onder **Snelle bestellingen aan de kraam**.
