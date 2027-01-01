@@ -125,6 +125,8 @@ def teken_sticker(job, logo=None, sj=None):
 def maak_afdrukken(job, merk, voet, indeling, kopieen=1, logo_url=""):
     """Lijst met afbeeldingen voor een bestelling: de bon voor de klant, de sticker voor op de bestelling, of beide."""
     ims = []
+    if job.get("kind") == "wacht":  # bon met volgnummer voor een online bestelling die zich meldt: alleen de bon, geen sticker
+        indeling = "bon"
     if indeling in ("bon", "beide"):
         ims += [teken_bon(job, merk, voet)] * max(1, kopieen)
     if indeling in ("sticker", "beide"):

@@ -59,6 +59,7 @@ try { $db->exec("alter table links add column xdates text"); $db->exec("update l
 $db->exec("create table if not exists pickup_scans(order_id integer, bag integer, total integer, ts integer, primary key(order_id, bag))"); // gescande overzakken per bestelling
 $db->exec("create table if not exists walkin_print(wid integer primary key, req integer default 1, done_req integer default 0, printer text default '')"); // wachtrij voor de bonnenprinter: req = aantal keer dat een bon is gevraagd, done_req = hoeveel daarvan de printer heeft afgehandeld
 try { $db->exec("alter table walkin_print add column printer text default ''"); } catch (Exception $e) {} // oudere installaties: printer = naam van de bonprinter die deze bon moet printen ('' = de eerste die ophaalt)
+$db->exec("create table if not exists wacht_print(oid integer primary key, req integer default 1, done_req integer default 0, printer text default '', ts integer default 0)"); // bon met volgnummer voor een online bestelling die zich meldt terwijl hij nog niet klaarstaat (zelfde bonprinter als de K-bonnen); oid = bestelnummer
 $db->exec("create table if not exists bon_printers(name text primary key, seen integer default 0, err text default '')"); // bonprinters met een naam (BON_NAME), voor de keuze op /kraam
 $db->exec("create table if not exists walkin_stat(wid integer, created integer, day text, items text, total integer, primary key(wid, created))"); // statistiek van de kraamverkoop: zonder K-nummer, blijft bestaan na een reset van de K-nummers
 foreach (['ready_at', 'done_at'] as $c) if (!in_array($c, array_column($db->query('pragma table_info(walkin_stat)')->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) $db->exec("alter table walkin_stat add column $c integer"); // tijden voor de uurstatistiek
@@ -630,7 +631,7 @@ function receiptVars($r, $v, $qrHtml, $paidNow) {
         'betaald_melding' => $paidNow ? tpl('mail/betaling-ontvangen') : '', 'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])),
         'bedrijf' => $co, 'datum' => date('d-m-Y H:i', $v['created']), 'regels' => $regels, 'kortingen' => $kort, 'totaal' => eur($v['total']),
         'btw_percentage' => $v['vatRate'], 'excl' => eur($v['excl']), 'btw' => eur($v['vat']), 'betaling' => $betaling, 'qr' => $qrHtml, 'link' => $link,
-        'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'factuur' => !empty($r['biz']) ? tpl('mail/bon-factuur', ['link' => h(BASE_URL . '/api/invoice/' . $r['token'])]) : ''];
+        'afhaalnr' => afhaalnrVooraf() ? '<br><b>Uw afhaalnummer: A' . (int)$v['id'] . '</b>' : '', 'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'factuur' => !empty($r['biz']) ? tpl('mail/bon-factuur', ['link' => h(BASE_URL . '/api/invoice/' . $r['token'])]) : ''];
 }
 function receipt($id, $force = false, $paidNow = false) { // verstuurt de bevestiging precies één keer (of opnieuw met $force); $paidNow = betalingsbevestiging
     $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
@@ -945,6 +946,14 @@ function kraamKeyOk() { // geldige sleutel in de link of het bijbehorende cookie
     return isset($_COOKIE['ob_kraam']) && hash_equals(kraamCookie(), (string)$_COOKIE['ob_kraam']);
 }
 function authKraam() { global $ME; if (!whoAmI() && kraamKeyOk()) { $ME = ['kraamscherm', 'pickup', 0]; return; } authPickup(); }
+function afhaalnrVooraf() { return (getS()['afhaalnrVooraf'] ?? true) !== false; } // beheer: het afhaalnummer (A65) staat al op de bon in de mail en op de bestelpagina; uit = de klant krijgt het pas aan de kraam
+function wachtbonQueue($r) { // zet een bon met het volgnummer in de wachtrij van de bonprinter (opnieuw printen kan ook): true = in de wachtrij
+    if (!printOn() || !in_array($r['status'], ['paid', 'unpaid'], true) || !empty($r['done'])) return false;
+    $pn = printerNaam(getS()['wachtbonPrinter'] ?? ''); $o = (int)$r['id'];
+    if (q("select 1 from wacht_print where oid=?", [$o])->fetchColumn()) q("update wacht_print set req=req+1, ts=?, printer=? where oid=?", [time(), $pn, $o]);
+    else q("insert into wacht_print(oid,req,done_req,printer,ts) values(?,1,0,?,?)", [$o, $pn, time()]);
+    return true;
+}
 function pickupState($r) { // bestelling + voortgang van de gescande overzakken (zonder telefoon/e-mail)
     $rows = q("select bag,total from pickup_scans where order_id=? order by bag", [$r['id']])->fetchAll(PDO::FETCH_ASSOC);
     $tot = array_values(array_unique(array_map(function ($x) { return (int)$x['total']; }, $rows)));
@@ -1360,7 +1369,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
-    unset($s['kijkVooruit'], $s['wachtAltijd'], $s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
+    unset($s['kijkVooruit'], $s['wachtAltijd'], $s['wachtbon'], $s['wachtbonPrinter'], $s['afhaalnrVooraf'], $s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
     out($s + ['footer' => footerInfo(), 'brand' => brandInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['doorsturen' => STOP_URL === '' ? '' : tpl('site/seizoen-doorsturen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>'])]) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
@@ -1581,7 +1590,7 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     }
     if ($r['status'] === 'paid' || $r['status'] === 'unpaid')
         out(['state' => $r['status'], 'order' => view($r), 'company' => company(), 'deadline' => payDeadlineDate($r), 'payAtPickup' => payAtPick($r),
-            'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0, 'canEdit' => customerState($r)[0], 'canCancel' => customerState($r)[1], 'editUntil' => customerState($r)[2],
+            'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0, 'afhaalnr' => afhaalnrVooraf() ? 1 : 0, 'canEdit' => customerState($r)[0], 'canCancel' => customerState($r)[1], 'editUntil' => customerState($r)[2],
             'docs' => custDocs($r), 'done' => !empty($r['done']), 'doneAt' => (int)($r['done_at'] ?? 0), 'paidAt' => (int)($r['paid_at'] ?? 0)]);
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
@@ -1614,6 +1623,7 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
     header('Cache-Control: no-store');
     $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? ($_GET['key'] ?? ''));
     if (!printOn() || !hash_equals(PRINT_KEY, $given)) { usleep(400000); out(['err' => printOn() ? 'Geen toegang: controleer de sleutel.' : 'Bonnen staan uit. Zet PRINT_KEY (minimaal 16 tekens) in config.php.'], 403); }
+    if ($path === 'bon/done' && (int)($body['id'] ?? 0) < 0) { q("update wacht_print set done_req=? where oid=? and done_req<?", [(int)($body['req'] ?? 1), -(int)$body['id'], (int)($body['req'] ?? 1)]); out(['ok' => true]); }
     if ($path === 'bon/done') { q("update walkin_print set done_req=? where wid=? and done_req<?", [(int)($body['req'] ?? 1), (int)($body['id'] ?? 0), (int)($body['req'] ?? 1)]); out(['ok' => true]); }
     $lp = (int)q("select v from settings where k='printpoll'")->fetchColumn(); // levensteken van de printer, voor de melding op /kraam
     if (time() - $lp >= 10) q("insert or replace into settings(k,v) values('printpoll',?)", [(string)time()]);
@@ -1627,6 +1637,10 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
             if ($cl->rowCount() < 1) continue;
         }
         $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
+    }
+    foreach (q("select o.id,o.items,o.status,p.req,p.ts,p.printer as pr from wacht_print p join orders o on o.id=p.oid where p.req>p.done_req and p.ts>? and o.done=0 and o.packed_at is null and o.status in ('paid','unpaid') and (p.printer=? or p.printer='') order by p.ts limit 5", [time() - 7200, $pn])->fetchAll(PDO::FETCH_ASSOC) as $r) { // volgnummerbon: kind 'wacht' (alleen de bon, geen sticker)
+        if ($r['pr'] === '' && $pn !== '') { $cl = $db->prepare("update wacht_print set printer=? where oid=? and printer=''"); $cl->execute([$pn, (int)$r['id']]); if ($cl->rowCount() < 1) continue; }
+        $jobs[] = ['id' => -(int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'A' . $r['id'], 'kind' => 'wacht', 'paid' => $r['status'] === 'paid' ? 1 : 0, 'created' => (int)$r['ts'], 'items' => array_map(function ($l) { return ['name' => (string)($l['name'] ?? ''), 'qty' => (int)($l['qty'] ?? 0)]; }, json_decode((string)$r['items'], true) ?: [])];
     }
     out(['now' => time(), 'tzoff' => (int)date('Z'), 'brand' => COMPANY_NAME, 'logo' => bonLogoUrl(), 'lh' => bonLayouts()[0], 'jobs' => $jobs] + bonTeksten());
 }
@@ -1835,7 +1849,16 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
         : (preg_match('/^[0-9a-f]{24}$/', $zk) ? q("select * from orders where zakcode=?", [$zk])->fetch(PDO::FETCH_ASSOC) : false);
     if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
     $fresh = function () use ($r) { return q("select * from orders where id=?", [$r['id']])->fetch(PDO::FETCH_ASSOC); };
-    if ($path === 'pickup/order') { if (!$r['done'] && empty($r['arrived'])) q("update orders set arrived=? where id=?", [time(), (int)$r['id']]); out(pickupState($r)); } // de bon is geopend/gescand bij het afhalen: de klant is er (het kijkscherm toont deze bestelling met voorrang)
+    if ($path === 'pickup/order') {
+        $wb = false; // nog niet ingepakt en de klant meldt zich voor het eerst: volgnummerbon (als dat aanstaat in het beheer)
+        if (!$r['done'] && empty($r['arrived'])) { q("update orders set arrived=? where id=?", [time(), (int)$r['id']]); if (!empty(getS()['wachtbon']) && empty($r['packed_at']) && $r['date'] === date('Y-m-d')) $wb = wachtbonQueue($r); }
+        out(pickupState($r) + ['wachtbon' => $wb]);
+    }
+    if ($path === 'pickup/wachtbon') { // handmatig (opnieuw) een bon met het volgnummer printen
+        if (!printOn()) out(['err' => 'Bonnen staan uit (PRINT_KEY ontbreekt in config.php).'], 400);
+        if (!wachtbonQueue($r)) out(['err' => 'Voor deze bestelling kan geen bon geprint worden.'], 400);
+        out(['ok' => true, 'nr' => 'A' . (int)$r['id']]);
+    } // de bon is geopend/gescand bij het afhalen: de klant is er (het kijkscherm toont deze bestelling met voorrang)
     if ($path === 'pickup/scan') { // een overzak-label scannen: nummer en totaal staan in de QR-code
         $bag = (int)($body['bag'] ?? 0); $tt = (int)($body['total'] ?? 0);
         if ($bag < 1 || $tt < 1 || $bag > $tt || $tt > 50) out(['err' => 'Dit label heeft geen geldig zaknummer. Exporteer de CSV opnieuw.'], 400);
@@ -2187,7 +2210,9 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
-        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wijzigKraamUren'] = max(0, min(720, (int)($body['wijzigKraamUren'] ?? 24))); $body['wachtAltijd'] = !empty($body['wachtAltijd']);
+        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wijzigKraamUren'] = max(0, min(720, (int)($body['wijzigKraamUren'] ?? 24))); $body['wachtAltijd'] = !empty($body['wachtAltijd']); $body['wachtbon'] = !empty($body['wachtbon']); $body['afhaalnrVooraf'] = !isset($body['afhaalnrVooraf']) || !empty($body['afhaalnrVooraf']);
+        $body['wachtbonPrinter'] = printerNaam($body['wachtbonPrinter'] ?? '');
+        if ($body['wachtbonPrinter'] !== '' && !q("select 1 from bon_printers where name=?", [$body['wachtbonPrinter']])->fetchColumn()) out(['err' => 'Deze bonprinter is nog niet bekend. Laat de printer eerst aanstaan en kies de naam zoals die op /kraam staat, of laat het veld leeg (automatisch).'], 400);
         foreach (['iconUrl' => 500, 'bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
         if ($body['bonLogo'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['bonLogo'])) out(['err' => 'Ongeldig logo-adres. Gebruik bijvoorbeeld https://uwsite.nl/logo.png.'], 400);
         if ($body['iconUrl'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['iconUrl'])) out(['err' => 'Ongeldig adres van het pictogram. Gebruik bijvoorbeeld https://uwsite.nl/icoon.png.'], 400);

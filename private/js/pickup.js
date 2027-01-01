@@ -74,6 +74,7 @@ async function onCode(text){
 }
 async function load(id){ // id: een token (tekst) of {token} of {zak}
   viaBag=false;cur=await api('order',typeof id==='string'?{token:id}:id);render();
+  if(cur.wachtbon){beep();say('Bestelling nog niet klaar: de bon met volgnummer A'+cur.order.id+' wordt geprint. Geef die aan de klant.','orange')}
 }
 function banner(o){
   let b='';
@@ -112,8 +113,13 @@ function render(){
     <div>Totaal ${eur(o.total)}</div></div>`+
    (ok?`<div class="card">${prog}${chips}${n&&tot&&n<tot?`<div class="muted">Er ontbreken nog ${tot-n} zak(ken).</div>`:''}</div>`:'')+
    (o.status==='unpaid'?`<button class="gold big" data-onclick="paid()">Betaald (contant ontvangen)</button>`:'')+
+   (!o.done&&!o.packed_at&&(o.status==='paid'||o.status==='unpaid')?`<button class="sec big" data-style="margin-bottom:8px;padding:10px" data-onclick="wachtbon()">Bon met volgnummer A${o.id} printen</button>`:'')+
    (ok?`<button class="big" data-style="background:#2a8a3a" data-onclick="done()">Bestelling meegegeven</button>`:'')+
    (n?`<button class="sec big" data-style="margin-top:8px;padding:10px" data-onclick="resetBags()">Gescande zakken wissen</button>`:'');
+}
+async function wachtbon(){
+  if(!cur)return;
+  try{const r=await api('wachtbon',{token:cur.order.token});beep();say('De bon met volgnummer '+esc(r.nr)+' wordt geprint.','green')}catch(e){beep('bad');say(esc(e.message),'red')}
 }
 async function paid(){
   const o0=cur;
@@ -174,4 +180,4 @@ $('camstart').onclick=()=>{camOff(false);startCam()};
 if(!camOff())startCam(); // camera meteen aan, tenzij u hem zelf had uitgezet (de browser vraagt de eerste keer om toestemming)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&qs&&!$('cambox').hidden){qs.start().catch(()=>{});try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}}});
 
-UI.reg({camOff,done,paid,pick,resetBags,stopCam,print:()=>window.print()});
+UI.reg({camOff,done,paid,wachtbon,pick,resetBags,stopCam,print:()=>window.print()});
