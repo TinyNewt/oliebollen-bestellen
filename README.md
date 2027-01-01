@@ -11,7 +11,7 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - Bon per e-mail en online, met QR-code
 - Zakelijke bestellingen met factuur (pdf)
 - De klant kan de bestelling tot de bestel-deadline zelf wijzigen (producten, dag en tijd uit de vaste keuzes) of annuleren, met een reden. Online betaald bedrag gaat automatisch terug via Mollie; wat contant is betaald niet. Geldt ook voor bestellingen die u met de hand of via een eenmalige link hebt gemaakt; wijzigt of annuleert zo'n klant, dan krijgt u een uitgebreide mail
-- Online bestellingen krijgen een afhaalnummer (A65) voor op het klantscherm; de bon houdt het bestelnummer (#65)
+- Online bestellingen krijgen een afhaalnummer (A65) voor op het klantscherm; de bon houdt het bestelnummer (#65). Dit bestelnummer begint bij elk nieuw seizoen (knop "Nieuw seizoen" in het beheer) weer bij 1; oude bestellingen houden hun nummer en zijn in het beheer terug te vinden met het vinkje "zoek ook in vorige seizoenen". Factuurnummers lopen door per kalenderjaar, K- en S-nummers beginnen elke dag opnieuw
 - Eigen naam, logo, pictogram en voettekst via `config.php`, geen aanpassing van de code nodig
 - Eenmalige bestellinks die u zelf aan een klant stuurt (mailen is niet verplicht), met op wens een melding in uw eigen mailbox zodra erop besteld is. Een wizard stelt de vragen stap voor stap, het formulier kan ook. Een link die nog niet gebruikt is, kunt u later bewerken (knop "Bewerk" bij de link). De klant kan een vaste tijd krijgen, zelf een dag en tijdblok kiezen, of een afwijkende dag buiten de ingestelde dagen krijgen, met een vaste tijd of een tijd die de klant zelf opgeeft tussen twee tijden die u instelt (bijvoorbeeld de openingstijden)
 

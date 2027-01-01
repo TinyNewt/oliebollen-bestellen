@@ -196,7 +196,7 @@ function show(j){
     const dn=!!j.done, dnAt=j.doneAt?new Date(j.doneAt*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'}):'';
     A.innerHTML=`<h2 class="ok">✔ ${dn?'Afgehaald - bedankt voor uw bestelling!':paid&&o.total>0?'Betaald - bedankt voor uw bestelling!':'Bestelling ontvangen!'}</h2>${dn?`<div class="card"><b>Deze bestelling is afgehaald${dnAt?' op '+dnAt:''}.</b></div>`:''}
     <div class="card" id="bon"><b>${esc(c.name||'')}</b><br><small>${c.kvk?'KvK '+esc(c.kvk):''}${c.kvk&&c.btw?' · ':''}${c.btw?'BTW-nr '+esc(c.btw):''}</small>
-     <hr class="bl"><b>Bon #${o.id}</b> · ${new Date(o.created*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})}<br>Besteld door: <b>${esc(o.name)}</b><br>
+     <hr class="bl"><b>Bon #${o.nr}</b> · ${new Date(o.created*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})}<br>Besteld door: <b>${esc(o.name)}</b><br>
      Afhalen: <b>${day(o.date)}, ${esc(fs(o.slot))}</b><br>Afhaaladres: <b><a href="${esc((cfg||{}).maps||'https://maps.app.goo.gl/9DzkwbegL5rzXUby5')}" target="_blank" rel="noopener" class="map">${esc((cfg||{}).pickup||'Praxis Nijmegen, Van Rosenburgweg 108')}</a></b>
      ${o.note?`<br>Opmerking: <i>${esc(o.note)}</i>`:''}${o.lines.filter(l=>o.perbag&&o.perbag[l.id]).map(l=>`<br>${esc(l.name)}: ${o.perbag[l.id]} per zakje`).join('')}
      <table class="rc">${rows}
@@ -259,7 +259,7 @@ async function esave(e){
   await UI.alert('Uw bestelling is gewijzigd. U ontvangt een bevestiging per e-mail.',{title:'Gewijzigd'});result(o.token)}
 async function cancelOrder(){
   const o=CUR.order,paidOnline=CUR.state==='paid'||(o.due!=null&&o.due<o.total);
-  if(!await UI.confirm('Weet u zeker dat u bestelling #'+o.id+' wilt annuleren?'+(paidOnline?' Het betaalde bedrag storten wij automatisch terug.':'')+(o.biz?' De factuur wordt gecrediteerd.':''),{ok:'Ja, annuleren',title:'Bestelling annuleren'}))return;
+  if(!await UI.confirm('Weet u zeker dat u bestelling #'+o.nr+' wilt annuleren?'+(paidOnline?' Het betaalde bedrag storten wij automatisch terug.':'')+(o.biz?' De factuur wordt gecrediteerd.':''),{ok:'Ja, annuleren',title:'Bestelling annuleren'}))return;
   let reden='';
   for(;;){const r=await UI.prompt('Waarom wilt u de bestelling annuleren? Zo kunnen wij ons aanbod verbeteren.',{title:'Reden van annuleren',ok:'Bestelling annuleren',value:reden});if(r===null)return;reden=String(r).trim();if(reden.length>=2)break;await UI.alert('Vul kort in waarom u annuleert.')}
   const j=await api('api/order/'+encodeURIComponent(o.token)+'/cancel','POST',{reason:reden});

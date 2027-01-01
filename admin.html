@@ -12,6 +12,7 @@
 <h2 class="sec np" id="sec1">Direct nodig</h2>
 <fieldset class="np" id="fz" data-style="border:2px solid #a8161b"><legend><b>Zoek bestelling</b></legend>
 <div data-style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" type="search" placeholder="Naam, telefoonnummer, bestelnummer of scan de QR-code" data-style="flex:1;min-width:220px;font-size:17px" data-oninput="lookup()" autocomplete="off"><button data-onclick="clrCode()">Wissen</button></div>
+<label data-style="font-weight:400;font-size:14px;display:block;margin:4px 0"><input type="checkbox" id="zhist" data-onchange="lookup()"> zoek ook in vorige seizoenen</label>
 <p id="scanerr" class="vol"></p>
 <div id="scanbox" hidden><button class="big" data-onclick="stopScan()">⏹ Stop camera</button><div class="cam"><video id="qv" playsinline muted></video><div class="hint" id="scanhint">Scan de QR-code van een bon of zak</div></div></div>
 <button class="big" id="scanbtn" data-onclick="startScan()">📷 Camera starten (scan bon of label)</button>

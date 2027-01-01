@@ -71,6 +71,8 @@ Het klantscherm meldt zich bij elke verversing. Hoort `/kraam` langer dan ongeve
 
 Online bestellingen hebben op het klantscherm, het kijkscherm, `/pickup` en `/prep` een **A-nummer** (A65). Op de bon, in de mails en op de facturen blijft het bestelnummer met een `#` staan (#65); het afhaalnummer staat daar los van, als aparte regel "Uw afhaalnummer: A65". Hoort de klant bij de vooraf ingestelde afhaaldagen, dan staat er ook "Online besteld? Geen rij nodig" bij. In `/admin` stelt u in:
 
+**Nummering per seizoen:** het bestelnummer (A65 / #65) begint bij "Nieuw seizoen" weer op 1. Het interne id in de database loopt gewoon door (kolom `snr` bevat het seizoensnummer; bestellingen van voor deze functie hebben geen `snr` en tonen hun id). Zoeken op nummer in `/pickup`, `/prep`, de labels-app en het beheer werkt alleen binnen het huidige seizoen; in `/admin` kan met het vinkje bij het zoekveld ook in vorige seizoenen gezocht worden. Factuurnummers (`OB-JJJJ-0001`) lopen per kalenderjaar door en staan los van het bestelnummer.
+
 - **Afhaalnummer van tevoren uitgeven:** of het A-nummer al in de mail en op de bestelpagina staat.
 - **Bon met volgnummer printen:** meldt een klant zich bij `/pickup` (QR-code scannen) terwijl de bestelling nog niet is ingepakt, dan print de bonprinter een bonnetje met het A-nummer (alleen de bon, geen sticker). De klant kijkt op het klantscherm en komt terug bij Klaar. U kiest op welke printer (leeg = automatisch). Op `/pickup` staat een knop om de bon opnieuw te printen.
 - **Afhaalnummers altijd tonen** (klantscherm): zie hieronder.

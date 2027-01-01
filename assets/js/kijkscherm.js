@@ -101,7 +101,7 @@
   function cardHtml(o) {
     var li = '', i, it;
     for (i = 0; i < o.items.length; i++) { it = o.items[i]; li += '<li><b>' + it.qty + '</b> &times; ' + esc(it.name) + (it.bag ? ' <span class="bg">(' + it.bag + ' per zakje)</span>' : '') + '</li>'; }
-    return '<div class="c' + (o.arr ? ' hi' : '') + '">' + (o.arr ? '<div class="ar">Klant is er' + (o.slot ? ' &middot; ' + esc(slotTxt(o.slot)) : '') + '</div>' : '') + '<div class="hd"><span class="no">A' + o.id + '</span><span class="nm">' + esc(o.name) + '</span></div><ul>' + li + '</ul>' + (o.note ? '<div class="nt">' + esc(o.note) + '</div>' : '') + '</div>';
+    return '<div class="c' + (o.arr ? ' hi' : '') + '">' + (o.arr ? '<div class="ar">Klant is er' + (o.slot ? ' &middot; ' + esc(slotTxt(o.slot)) : '') + '</div>' : '') + '<div class="hd"><span class="no">A' + o.nr + '</span><span class="nm">' + esc(o.name) + '</span></div><ul>' + li + '</ul>' + (o.note ? '<div class="nt">' + esc(o.note) + '</div>' : '') + '</div>';
   }
 
   // Breedte van de kolommen (liggend scherm): de kraamkolom groeit mee met het aantal bestellingen aan de kraam, de online kaarten met het aantal online kaarten.

@@ -212,7 +212,7 @@ function render(){
     const h=`<tr class="${o.status==='cancelled'?'canc ':''}${o.source==='manual'?'c ':''}${o.done||off?'dim ':''}${o.done?'done ':''}${o.token===HL?'hl':''}">
    <td class="k"><input name="klaar" type="checkbox" ${o.done?'checked':''} ${off||(!o.done&&o.status!=='paid')?'disabled':''} ${o.status==='unpaid'&&!o.done?'title="Eerst als betaald markeren"':''} data-onchange="dn(${o.id},this.checked)" data-style="width:1.5em;height:22px"></td>
    <td data-label="Dag / tijd">${dayY(o.date)}<br>${esc(fs(o.slot))}</td>
-   <td data-label="Naam" class="nm">${esc(o.name)}${o.biz?`<br><small>🏢 ${esc(o.biz.company)}</small>`:''}<br><small>#${o.id}${o.source==='manual'?' &middot; handmatig':''}${o.source==='voorrang'?' &middot; voorrang':''}${o.source==='link'?' &middot; eenmalige link':''}</small>${o.email?'<br><small>'+esc(o.email)+'</small>':''}${gaveAt(o)?'<br><small>'+gaveAt(o)+'</small>':''}${o.packed_at&&!o.done?'<br><small>Ingepakt '+fmtT(o.packed_at)+'</small>':''}${wishes(o)?'<br><small><b>Opmerking:</b> '+esc(wishes(o))+'</small>':''}</td>
+   <td data-label="Naam" class="nm">${esc(o.name)}${o.biz?`<br><small>🏢 ${esc(o.biz.company)}</small>`:''}<br><small>#${o.nr}${o.source==='manual'?' &middot; handmatig':''}${o.source==='voorrang'?' &middot; voorrang':''}${o.source==='link'?' &middot; eenmalige link':''}</small>${o.email?'<br><small>'+esc(o.email)+'</small>':''}${gaveAt(o)?'<br><small>'+gaveAt(o)+'</small>':''}${o.packed_at&&!o.done?'<br><small>Ingepakt '+fmtT(o.packed_at)+'</small>':''}${wishes(o)?'<br><small><b>Opmerking:</b> '+esc(wishes(o))+'</small>':''}</td>
    <td data-label="Telefoon">${o.phone?`<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:'<small data-style="color:#999">-</small>'}</td>
    <td data-label="Bestelling">${o.items.map(i=>i.qty+'&times; '+esc(i.name)).join('<br>')}</td>
    <td data-label="Totaal">${eur(o.total)}${o.discount?`<br><small>staffelkorting ${eur(o.discount)}</small>`:''}${o.adjust?`<br><small>korting ${eur(o.adjust)}</small>`:''}</td>
@@ -269,7 +269,7 @@ async function onScan(text){
   try{
     $('code').value=text;useHL=false;
     const r=(await lookup())||[];
-    if(r.length){beep();$('scanhint').textContent=r.length===1?'Gevonden: #'+r[0].id+' '+r[0].name:r.length+' bestellingen gevonden'}
+    if(r.length){beep();$('scanhint').textContent=r.length===1?'Gevonden: #'+r[0].nr+' '+r[0].name:r.length+' bestellingen gevonden'}
     else{beep('bad');$('scanhint').textContent='Geen bestelling gevonden'}
   }catch(e){beep('bad');$('scanhint').textContent='Er ging iets mis'}
   finally{scanBusy=false}
@@ -317,13 +317,21 @@ const actBtns=o=>`<button data-onclick="startEdit(${o.id})">Wijzig</button>${inv
 function orderCard(o){
   const st=(o.status==='unpaid'?'<span class="vol">Nog te betalen</span>'+(o.paypick?' <small class="pdt">bij het afhalen</small>':''):o.status==='paid'?'Betaald'+pdt(o,false):{paid:'Betaald',pending:'Wacht op betaling',cancelled:'Geannuleerd'}[o.status]||o.status)+rfdTxt(o);
   const cx=o.status==='cancelled';
-  return `<div class="${cx?'ocard canc':'ocard'}" data-style="border:2px solid ${cx?'#999':'#a8161b'};border-radius:8px;padding:10px;margin-top:8px${cx?';background:#f1f1f1':''}">${cx?'<div class="cbadge">GEANNULEERD</div>':''}<span class="sx"><b>#${o.id} ${esc(o.name)}</b>${o.biz?` &middot; 🏢 ${esc(o.biz.company)}`:''}</span> ${o.phone?` &middot; <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:''}<br>
+  return `<div class="${cx?'ocard canc':'ocard'}" data-style="border:2px solid ${cx?'#999':'#a8161b'};border-radius:8px;padding:10px;margin-top:8px${cx?';background:#f1f1f1':''}">${cx?'<div class="cbadge">GEANNULEERD</div>':''}<span class="sx"><b>#${o.nr} ${esc(o.name)}</b>${o.biz?` &middot; 🏢 ${esc(o.biz.company)}`:''}</span> ${o.phone?` &middot; <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:''}<br>
    <span class="sx">${dayY(o.date)} ${esc(fs(o.slot))}<br>${o.items.map(i=>i.qty+'&times; '+esc(i.name)).join('<br>')}</span><br>${wishes(o)?'<b>Opmerking:</b> '+esc(wishes(o))+'<br>':''}<span class="sx"><b>${eur(o.total)}</b></span> &middot; <b>${st}</b>${o.done?' &middot; <b>afgehaald</b>'+(o.done_at?' <small>('+fmtT(o.done_at)+')</small>':''):''}<br>
    ${!o.done&&o.status==='paid'?`<button class="pri" data-onclick="dn(${o.id},true)">Markeer als klaar</button> `:''}${o.done?`<button data-onclick="dn(${o.id},false)">↩ Afhalen ongedaan maken</button> `:''}${actBtns(o)}</div>`;
 }
+let ALLT=0;
+async function zhistLoad(){ // zoeken in vorige seizoenen: die bestellingen worden pas opgehaald als het vinkje bij het zoekveld aan staat
+  const have=new Set(orders.map(o=>o.id));
+  if(Date.now()-ALLT<20000&&orders.some(o=>!inSeason(o)))return;
+  const all=await api('api/admin/orders?hist=1').catch(()=>[]);ALLT=Date.now();
+  if(Array.isArray(all))orders.push(...all.filter(o=>!have.has(o.id)))}
 async function lookup(){
   const raw=$('code').value.trim()||(useHL?HL:''), el=$('scan');
   if(!raw){el.innerHTML='';return}
+  const zh=$('zhist').checked;if(zh)await zhistLoad();
+  if($('code').value.trim()!==raw&&(useHL?HL:'')!==raw)return; // er is intussen verder getypt
   const zk=raw.match(/\/zak\/?\?(?:[^#]*&)?code=([0-9a-f]{24})/i); // QR-code van een overzak-label: de zakcode hoort bij één bestelling
   const tok=zk||raw.match(/[0-9a-f]{24}/i); let res;
   if(tok){const t=(zk?zk[1]:tok[0]).toLowerCase(),fld=zk?'zakcode':'token',qp=zk?'zak':'token';res=orders.filter(o=>o[fld]===t);
@@ -331,11 +339,11 @@ async function lookup(){
       if(Array.isArray(one)&&one.length){orders.push(...one);res=one;if($('code').value.trim()!==raw&&(useHL?HL:'')!==raw)return}}}
   else{
     const words=norm(raw).replace(/^[#aA](?=\d)/,'').split(/\s+/).filter(Boolean), dg=ndig(raw), num=/^[#aA]?\d+$/.test(raw)?raw.replace(/^[#aA]/,''):null;
-    res=orders.filter(o=>o.status!=='expired'&&((num&&String(o.id)===num)||(dg.length>=3&&ndig(o.phone).includes(dg))||
+    res=orders.filter(o=>(zh||vis(o))&&o.status!=='expired'&&((num&&String(o.nr)===num)||(dg.length>=3&&ndig(o.phone).includes(dg))||
       words.every(w=>norm(o.name+' '+(o.email||'')+' '+(o.biz?o.biz.company+' '+(o.biz.attn||''):'')).includes(w))));
   }
   res.sort(byWhen);
-  el.innerHTML=!res.length?'<p class="vol">Geen bestelling gevonden</p>':res.slice(0,8).map(orderCard).join('')+(res.length>8?`<p>… en ${res.length-8} meer, maak de zoekopdracht specifieker.</p>`:'');
+  el.innerHTML=!res.length?'<p class="vol">Geen bestelling gevonden</p>':res.slice(0,8).map(o=>(inSeason(o)?'':'<p class="vol" data-style="margin:8px 0 0"><b>Vorig seizoen</b> ('+esc(day(o.date)+' '+String(o.date).slice(0,4))+')</p>')+orderCard(o)).join('')+(res.length>8?`<p>… en ${res.length-8} meer, maak de zoekopdracht specifieker.</p>`:'');
   return res;
 }
 // CSV voor labels/pakbon: één regel per bestelling, de producten in één veld gescheiden door een nieuwe regel
@@ -390,7 +398,7 @@ async function exportCsv(){
   const q=v=>{v=String(v==null?'':v);return /[";,\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const head=['Bestelnummer','Naam','Telefoon','Dag','Tijdblok','Pakbon','Betaling','Totaal','QR','Overzak','Opmerking'];
   // één regel per overzak; 'Overzak' = nummer/totaal (leeg als de bestelling in één overzak past)
-  const lines=rows.flatMap(o=>{const ov=packOrder(o);return ov.map((it,k)=>[o.id,o.biz&&o.biz.company?o.biz.company:o.name,o.phone,day(o.date),fs(o.slot).replace(/\s*uur\s*$/i,''),it.map(i=>i.qty+' x '+i.name).join('\n'),
+  const lines=rows.flatMap(o=>{const ov=packOrder(o);return ov.map((it,k)=>[o.nr,o.biz&&o.biz.company?o.biz.company:o.name,o.phone,day(o.date),fs(o.slot).replace(/\s*uur\s*$/i,''),it.map(i=>i.qty+' x '+i.name).join('\n'),
     o.status==='paid'?'Betaald':'Nog te betalen',eur(o.status==='paid'?o.total:(o.due!=null?o.due:o.total)),cfg.base+'/zak?code='+o.zakcode+'&nr='+(k+1)+'&van='+ov.length,ov.length>1?(k+1)+'/'+ov.length:'',wishes(o)])});
   const csv='\ufeff'+[head,...lines].map(r=>r.map(q).join(sep)).join('\r\n')+'\r\n';
   const a=document.createElement('a');
@@ -670,7 +678,7 @@ function lkCard(l){ // een link als compact kaartje (past ook op een telefoon)
   const b=(c,t)=>`<span data-style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:bold;color:#fff;background:${c}">${t}</span>`;
   const badge=l.order?b('#555','Gebruikt'):l.closed?b('#a8161b','Verlopen'):b('#176b2c','Open');
   const meta=[l.caps?'limieten gelden':'',l.closing?'sluitingstijd geldt':'',{default:'contant: algemene instelling',pickup:'contant: pas bij afhalen',off:'alleen online betalen'}[l.cashmode]||'',l.dval>0?'korting '+(l.dtype==='pct'?l.dval+'%':eur(l.dval)):'',l.sent?'gemaild naar '+esc(l.email)+' ('+fmtT(l.sent)+')':''].filter(Boolean);
-  const info=l.order?`Bestelling #${l.order.id} ${esc(l.order.name)} (${{paid:'betaald',unpaid:'nog te betalen',pending:'wacht op betaling'}[l.order.status]||esc(l.order.status)})`:(l.closed?'De sluitingstijd is voorbij, klanten kunnen niet meer bestellen. Controleer de datum en het jaar.':'');
+  const info=l.order?`Bestelling #${l.order.nr} ${esc(l.order.name)} (${{paid:'betaald',unpaid:'nog te betalen',pending:'wacht op betaling'}[l.order.status]||esc(l.order.status)})`:(l.closed?'De sluitingstijd is voorbij, klanten kunnen niet meer bestellen. Controleer de datum en het jaar.':'');
   const btn=(f,t)=>`<button data-onclick="${f}('${l.token}')" data-style="padding:6px 10px">${t}</button>`;
   return `<div data-style="border-top:1px solid #ddd;padding:8px 0"><div data-style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${badge}<b data-style="overflow-wrap:anywhere">${l.label?esc(l.label):lkDesc(l)}</b></div>`
     +(l.label?`<div><small>${lkDesc(l)}</small></div>`:'')
@@ -1009,7 +1017,7 @@ async function copyLink(t){
 async function delLink(t){
   const l=LK[t]||{},wie=(l.label?l.label+', ':'')+lkDesc(l).replace(/<[^>]*>/g,'');
   const ok=l.order
-    ?await UI.confirm('Link uit het overzicht verwijderen?\n\n'+wie+'\n\nDe bestelling #'+l.order.id+' blijft gewoon bestaan, alleen de link verdwijnt uit deze lijst.',{ok:'Ja, verwijderen',title:'Link verwijderen?'})
+    ?await UI.confirm('Link uit het overzicht verwijderen?\n\n'+wie+'\n\nDe bestelling #'+l.order.nr+' blijft gewoon bestaan, alleen de link verdwijnt uit deze lijst.',{ok:'Ja, verwijderen',title:'Link verwijderen?'})
     :await UI.confirm('Link intrekken?\n\n'+wie+'\n\nDe klant kan er dan niet meer mee bestellen, ook niet als hij de link al heeft'+(l.sent?' (hij is al gemaild naar '+l.email+')':'')+'. Dit kunt u niet ongedaan maken: u moet dan een nieuwe link maken.',{ok:'Ja, intrekken',title:'Link intrekken?'});
   if(!ok)return;
   await api('api/admin/link/'+t,'DELETE');loadLinks();

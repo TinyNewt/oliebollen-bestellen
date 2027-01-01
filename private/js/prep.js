@@ -62,7 +62,7 @@ function overview(day){
    <div class="legend">${used.map(p=>`<span><i data-style="background:${col(p)}"></i>${esc(p)}</span>`).join('')}</div>
    ${stacked(rows,used,col)}
    ${totalsBars(used,tot,col)}
-   ${notes.length?`<div class="bz" data-style="margin-top:10px"><b>Bijzonderheden</b><ul data-style="margin:4px 0;padding-left:18px">${notes.map(o=>`<li>A${o.id} ${esc(o.name)} (${esc(shortSlot(o.slot))}): ${esc([o.note,...o.items.filter(i=>o.perbag&&o.perbag[i.id]).map(i=>i.name+' '+o.perbag[i.id]+' per zakje')].filter(Boolean).join(' | '))}</li>`).join('')}</ul></div>`:''}
+   ${notes.length?`<div class="bz" data-style="margin-top:10px"><b>Bijzonderheden</b><ul data-style="margin:4px 0;padding-left:18px">${notes.map(o=>`<li>A${o.nr} ${esc(o.name)} (${esc(shortSlot(o.slot))}): ${esc([o.note,...o.items.filter(i=>o.perbag&&o.perbag[i.id]).map(i=>i.name+' '+o.perbag[i.id]+' per zakje')].filter(Boolean).join(' | '))}</li>`).join('')}</ul></div>`:''}
   </div>`;
 }
 function nice(m){if(m<=5)return 5;const p=Math.pow(10,Math.floor(Math.log10(m))),f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
@@ -102,7 +102,7 @@ function renderList(){
       const so=os.filter(x=>x.date===o.date&&x.slot===o.slot),sp=so.filter(x=>x.packed_at).length;
       h+=`<h3 class="slot"><span>${days.length>1?esc(dayName(o.date))+' ':''}${esc(fs(o.slot))}</span><span class="muted">${sp}/${so.length} ingepakt</span></h3><div class="sum">${sumOf(so)}</div>`;last=key}
     const pb=o.items.filter(i=>o.perbag&&o.perbag[i.id]).map(i=>`${esc(i.name)}: ${o.perbag[i.id]} per zakje`).join(', ');
-    h+=`<div class="o ${o.packed_at?'p':''}"><div><b>A${o.id} ${esc(o.name)}</b>${o.status==='unpaid'?' <span class="muted">(nog te betalen bij het afhalen)</span>':''}<br>${o.items.map(i=>i.qty+' × '+esc(i.name)).join(', ')}
+    h+=`<div class="o ${o.packed_at?'p':''}"><div><b>A${o.nr} ${esc(o.name)}</b>${o.status==='unpaid'?' <span class="muted">(nog te betalen bij het afhalen)</span>':''}<br>${o.items.map(i=>i.qty+' × '+esc(i.name)).join(', ')}
      ${o.sugar?`<div class="sgl">Poedersuiker: <b>${o.sugar}</b> ${o.sugar===1?'zakje':'zakjes'}</div>`:''}
      ${pb?`<div class="muted">${pb}</div>`:''}${o.note?`<div class="note">${esc(o.note)}</div>`:''}${o.packed_at?`<div class="muted">Ingepakt om ${hm(o.packed_at)}</div>`:''}</div>
      <button class="${o.packed_at?'sec':''}" data-style="white-space:nowrap" data-onclick="toggle(${o.id})">${o.packed_at?'Ongedaan':'Ingepakt'}</button></div>`;
@@ -118,7 +118,7 @@ function beep(bad){
 function apply(r){const o=D.orders.find(x=>x.id===r.id);if(o)o.packed_at=r.packed_at;renderList()}
 async function toggle(id){
   const o=D.orders.find(x=>x.id===id);if(!o)return;
-  try{const r=await api('pack',{id,packed:!o.packed_at});apply(r);if(r.packed_at)say('Ingepakt: A'+r.id+' '+esc(r.name),'green');else say('Ongedaan gemaakt: A'+r.id+' '+esc(r.name),'orange')}
+  try{const r=await api('pack',{id,packed:!o.packed_at});apply(r);if(r.packed_at)say('Ingepakt: A'+r.nr+' '+esc(r.name),'green');else say('Ongedaan gemaakt: A'+r.nr+' '+esc(r.name),'orange')}
   catch(e){say(esc(e.message),'red')}
 }
 // Bon: ...?o=<token>   Overzak-label: .../zak?code=<zakcode>&nr=<nummer>&van=<totaal>   (oud label: ...?o=<token>&b=1&z=<nr>&n=<totaal>)
@@ -133,8 +133,8 @@ async function onCode(text){
     const c=parseTok(text);if(!c){beep(1);say('Onbekende QR-code','red');return}
     if(!c.label){beep(1);say('Dit is de bon van de klant. Scan de QR-code op een zak of verpakking van de bestelling.','red');return} // alleen zaklabels tellen bij het inpakken
     const r=await api('pack',c.zak?{zak:c.zak}:{token:c.tok});apply(r);
-    if(r.already){beep(1);say('A'+r.id+' '+esc(r.name)+' was al ingepakt (om '+hm(r.packed_at)+')','orange')}
-    else{beep();say('Ingepakt: A'+r.id+' '+esc(r.name)+(c.z&&c.n?' (zak '+c.z+' van '+c.n+')':''),'green')}
+    if(r.already){beep(1);say('A'+r.nr+' '+esc(r.name)+' was al ingepakt (om '+hm(r.packed_at)+')','orange')}
+    else{beep();say('Ingepakt: A'+r.nr+' '+esc(r.name)+(c.z&&c.n?' (zak '+c.z+' van '+c.n+')':''),'green')}
   }catch(e){beep(1);say(esc(e.message),'red')}
   finally{busy=false}
 }
