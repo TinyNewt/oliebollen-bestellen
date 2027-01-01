@@ -1588,7 +1588,12 @@ function custEdit($token, $b) {
     $items = []; foreach ((is_array($b['items'] ?? null) ? $b['items'] : []) as $id => $n) if ((int)$n > 0) $items[(string)$id] = (int)$n;
     $in = ['name' => $r['name'], 'phone' => $r['phone'], 'email' => $r['email'], 'date' => (string)($b['date'] ?? ''), 'slot' => normSlot($b['slot'] ?? ''), 'items' => $items,
         'biz' => json_decode((string)($r['biz'] ?? ''), true) ?: null, 'adjust' => (int)$r['adjust'], 'ext' => 'page', 'note' => (string)($b['note'] ?? $r['note'] ?? ''), 'perbag' => is_array($b['perbag'] ?? null) ? $b['perbag'] : (json_decode((string)($r['perbag'] ?? ''), true) ?: [])];
-    if ($in['date'] === (string)$r['date'] && $in['slot'] === normSlot($r['slot'])) $in['_keep'] = 1; // dag en tijd van de bestelling zelf mogen blijven, ook als ze niet bij de vaste dagen en blokken horen (handmatig of via een link gekozen)
+    $zelfde = $in['date'] === (string)$r['date'] && $in['slot'] === normSlot($r['slot']);
+    if (!$zelfde) { // een andere dag of tijd kiezen: niet in het verleden (vandaag alleen blokken die nog niet begonnen zijn)
+        $stm = preg_match('/(\d{1,2})[.:](\d{2})/', (string)$in['slot'], $mm) ? (int)$mm[1] * 60 + (int)$mm[2] : 0;
+        if ((string)$in['date'] < date('Y-m-d') || ((string)$in['date'] === date('Y-m-d') && $stm <= (int)date('G') * 60 + (int)date('i'))) out(['err' => 'Kies een afhaaldag en tijdblok dat nog niet voorbij is.'], 400);
+    }
+    if ($zelfde) $in['_keep'] = 1; // dag en tijd van de bestelling zelf mogen blijven, ook als ze niet bij de vaste dagen en blokken horen (handmatig of via een link gekozen)
     $o = parseOrder($in, false); // controle van producten, datum, tijdblok en of bestellen nog kan
     if (isset($o['err'])) out(['err' => $o['err']], 400);
     $s = getS(); $same = $o['date'] === $r['date'] && $o['slot'] === $r['slot'];

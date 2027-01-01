@@ -230,10 +230,15 @@ function editOpen(){
    <div class="tot" id="etot"></div></div>
    <div class="card"><b>Afhalen</b><div class="two" data-style="margin-top:6px"><select id="ed_d"></select><select id="ed_t"></select></div></div>
    <p class="err" id="emsg"></p><button class="go" id="ego" type="button" data-onclick="esave()">Wijziging opslaan</button> <button class="btn" type="button" data-onclick="editClose()">Sluiten</button></form>`;
-  const sd=$('ed_d');sd.innerHTML=cfg.dates.concat(cfg.dates.includes(o.date)?[]:[o.date]).sort().map(d=>`<option value="${d}" ${d===o.date?'selected':''}>${esc(day(d))}</option>`).join('');
+  const sd=$('ed_d');sd.innerHTML=cfg.dates.filter(d=>d>=etoday()||d===o.date).concat(cfg.dates.includes(o.date)?[]:[o.date]).sort().map(d=>`<option value="${d}" ${d===o.date?'selected':''}>${esc(day(d))}</option>`).join('');
   sd.onchange=()=>{EO.d=sd.value;eslots()};$('ed_t').onchange=()=>{EO.t=$('ed_t').value};eslots();$('ef').onsubmit=esave;equote();}
-function eslots(){const d=$('ed_d').value,o=CUR.order,s=$('ed_t');
-  s.innerHTML=(cfg.slots.includes(o.slot)||d!==o.date?cfg.slots:cfg.slots.concat([o.slot])).map(t=>{const own=d===o.date&&t===o.slot,full=!own&&cfg.used[d]&&cfg.limits[d]&&cfg.used[d][t]>=cfg.limits[d][t];
+function etoday(){const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
+function estart(t){const m=/(\d{1,2})[.:](\d{2})/.exec(t);return m?+m[1]*60+ +m[2]:0}
+function eslots(){const d=$('ed_d').value,o=CUR.order,s=$('ed_t'),n=new Date(),nu=n.getHours()*60+n.getMinutes();
+  const vast=cfg.dates.includes(d); // op een dag buiten de vaste dagen (bestelling met de hand of via een link gemaakt) kan alleen het eigen tijdstip blijven
+  let sl=vast?cfg.slots.slice():[];if(d===o.date&&!sl.includes(o.slot))sl.push(o.slot);
+  if(d===etoday())sl=sl.filter(t=>(d===o.date&&t===o.slot)||estart(t)>nu); // vandaag: geen tijdblokken die al begonnen zijn
+  s.innerHTML=sl.map(t=>{const own=d===o.date&&t===o.slot,full=!own&&cfg.used[d]&&cfg.limits[d]&&cfg.used[d][t]>=cfg.limits[d][t];
     return `<option value="${esc(t)}" ${full?'disabled':''} ${t===EO.t&&!full?'selected':''}>${esc(fs(t))}${full?' (volgeboekt)':''}</option>`}).join('');
   if(!s.value){s.selectedIndex=-1}EO.t=s.value}
 function estep(id,n){eset(id,(EQ[id]||0)+n);$('eq_'+id).value=EQ[id]}
