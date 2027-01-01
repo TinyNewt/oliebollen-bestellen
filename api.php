@@ -708,7 +708,7 @@ function parseOrder($b, $manual) {
         }
         if ($ct !== '') { $slot = normTime($ct); if ($slot === null) return ['err' => 'Ongeldige tijd. Gebruik bijvoorbeeld 12:00.']; $custom = true; }
     }
-    if (!$custom && (!in_array($date, $s['dates'], true) || !in_array($slot, $s['slots'], true))) return ['err' => 'Kies een afhaaldag en tijdblok.'];
+    if (!$custom && empty($b['_keep']) && (!in_array($date, $s['dates'], true) || !in_array($slot, $s['slots'], true))) return ['err' => 'Kies een afhaaldag en tijdblok.'];
     if (!$date || !$slot) return ['err' => 'Vul datum en tijd in.'];
     if (!$manual && (!$linked || !empty($b['_closing'])) && date('Y-m-d H:i') > closingAt($date, $slot)) return ['err' => 'Bestellen is gesloten.'];
     // Zakelijke bestelling: bedrijfsgegevens voor de factuur
@@ -1548,14 +1548,33 @@ if ($path === 'webhook' && $m === 'POST') {
 // --- Klant wijzigt of annuleert zelf (tot de bestel-deadline) ---
 function customerState($r) { // [mag wijzigen, mag annuleren, tot wanneer]
     $until = closingAt((string)$r['date'], (string)$r['slot']);
-    $open = in_array($r['status'], ['paid', 'unpaid'], true) && empty($r['done']) && ($r['source'] ?? '') === 'online' && date('Y-m-d H:i') <= $until;
-    $cancel = $open && ($r['status'] === 'unpaid' || count(molPays($r)) > 0); // betaald aan de kraam (contant) kan niet online worden terugbetaald
+    $open = in_array($r['status'], ['paid', 'unpaid'], true) && empty($r['done']) && in_array($r['source'] ?? '', ['online', 'link', 'manual'], true) && date('Y-m-d H:i') <= $until; // gewone, eenmalige-link- en handmatige bestellingen; niet 'voorrang' (bestelling buiten de limieten om)
+    $cancel = $open && (count(molPays($r)) > 0 || ($r['status'] === 'unpaid' && (int)($r['paid_amt'] ?? 0) === 0)); // alleen als er niets is betaald of online is betaald: wat aan de kraam (contant) is betaald kan niet online worden terugbetaald
     return [$open && !(getS()['seasonStopped'] ?? false), $cancel, $until];
 }
 function customerLimit($kind) { // zelfde soort rem als bij het opzoeken: niet te vaak per uur, per adres
     $ip = $_SERVER['REMOTE_ADDR'] ?? ''; q("delete from lookups where ts<?", [time() - 3600]);
     if ((int)q("select count(*) from lookups where k=?", [$kind . ':' . $ip])->fetchColumn() >= 30) out(['err' => 'Te veel pogingen. Probeer het later nog eens.'], 429);
     q("insert into lookups values(?,?)", [$kind . ':' . $ip, time()]);
+}
+function buitenVast($r) { // bestelling buiten de vooraf ingestelde afhaaldagen en -blokken of niet via het gewone formulier gemaakt: de eigenaar wil daar meer over weten
+    $s = getS(); $src = (string)($r['source'] ?? '');
+    $vast = in_array((string)$r['date'], $s['dates'], true) && in_array(normSlot($r['slot']), $s['slots'], true);
+    if ($src === 'link') return 'besteld met een eenmalige link';
+    if ($src === 'manual') return $vast ? 'met de hand ingevoerd in het beheer' : 'met de hand ingevoerd in het beheer, op een eigen dag of tijd';
+    return $vast ? '' : 'afhaaldag of tijdblok buiten de vaste keuzes';
+}
+function ownerChange($id, $wat, $extra = '') { // meldt wijzigen of annuleren door de klant; uitgebreid als de bestelling buiten de vaste blokken valt, anders kort
+    $r = q("select * from orders where id=?", [(int)$id])->fetch(PDO::FETCH_ASSOC); if (!$r) return;
+    $herk = buitenVast($r); $nr = (int)$r['id'];
+    if ($herk === '') { ownerSimple('Bestelling #' . $nr . ' ' . $wat . ' door klant', '<p>' . h($r['name']) . ' heeft bestelling #' . $nr . ' zelf ' . $wat . ' (afhalen ' . h($r['date']) . ', ' . h($r['slot']) . '; totaal ' . eur((int)$r['total']) . ').' . h($extra) . '</p>'); return; }
+    $to = notifyMail(); if ($to === '') return;
+    $label = (string)q("select label from links where token=?", [(string)($r['link'] ?? '')])->fetchColumn();
+    $v = ownerNoteVars($r, $label);
+    if ($r['status'] === 'cancelled') $v['betaling'] = 'Geannuleerd' . ($extra !== '' ? '. ' . h($extra) : '');
+    $v['wat'] = $wat; $v['herkomst'] = h($herk); $v['extra'] = '';
+    [$subject, $html] = tplMail('mail/melding-klantwijziging', $v);
+    if ($html !== '') sendMail($to, $subject, $html);
 }
 function ownerSimple($subject, $html) { $to = notifyMail(); if ($to !== '') sendMail($to, $subject, $html . mailEnd()); }
 function custEdit($token, $b) {
@@ -1569,6 +1588,7 @@ function custEdit($token, $b) {
     $items = []; foreach ((is_array($b['items'] ?? null) ? $b['items'] : []) as $id => $n) if ((int)$n > 0) $items[(string)$id] = (int)$n;
     $in = ['name' => $r['name'], 'phone' => $r['phone'], 'email' => $r['email'], 'date' => (string)($b['date'] ?? ''), 'slot' => normSlot($b['slot'] ?? ''), 'items' => $items,
         'biz' => json_decode((string)($r['biz'] ?? ''), true) ?: null, 'adjust' => (int)$r['adjust'], 'ext' => 'page', 'note' => (string)($b['note'] ?? $r['note'] ?? ''), 'perbag' => is_array($b['perbag'] ?? null) ? $b['perbag'] : (json_decode((string)($r['perbag'] ?? ''), true) ?: [])];
+    if ($in['date'] === (string)$r['date'] && $in['slot'] === normSlot($r['slot'])) $in['_keep'] = 1; // dag en tijd van de bestelling zelf mogen blijven, ook als ze niet bij de vaste dagen en blokken horen (handmatig of via een link gekozen)
     $o = parseOrder($in, false); // controle van producten, datum, tijdblok en of bestellen nog kan
     if (isset($o['err'])) out(['err' => $o['err']], 400);
     $s = getS(); $same = $o['date'] === $r['date'] && $o['slot'] === $r['slot'];
@@ -1601,7 +1621,7 @@ function custEdit($token, $b) {
     }
     if (empty($u['mailed'])) receipt((int)$r['id'], true); // geen wijzigingsmail verstuurd: dan de bijgewerkte bevestiging met bon
     auditAs('klant', 'klant', 'Klant wijzigt bestelling', '#' . (int)$r['id'] . ' ' . $r['name']);
-    ownerSimple('Bestelling #' . (int)$r['id'] . ' gewijzigd door klant', '<p>' . h($r['name']) . ' heeft bestelling #' . (int)$r['id'] . ' zelf gewijzigd (afhalen ' . h($o['date']) . ', ' . h($o['slot']) . '; nieuw totaal ' . eur($new) . ').</p>');
+    ownerChange((int)$r['id'], 'gewijzigd');
     out(['ok' => true]);
 }
 function custCancel($token) {
@@ -1626,7 +1646,7 @@ function custCancel($token) {
             . ($cn ? '<p><a href="' . h($ib . '?no=' . urlencode($cn)) . '">Creditfactuur ' . h($cn) . '</a></p>' : '') . '<p>Heeft u vragen? Neem gerust contact met ons op.</p>' . mailEnd());
     }
     auditAs('klant', 'klant', 'Klant annuleert bestelling', '#' . (int)$r['id'] . ' ' . $r['name'] . ($refund > 0 ? ' terugbetaald ' . eur($refund) : ''));
-    ownerSimple('Bestelling #' . (int)$r['id'] . ' geannuleerd door klant', '<p>' . h($r['name']) . ' heeft bestelling #' . (int)$r['id'] . ' zelf geannuleerd' . ($refund > 0 ? ' (terugbetaald: ' . eur($refund) . ')' : '') . '.</p>');
+    ownerChange((int)$r['id'], 'geannuleerd', $refund > 0 ? 'Terugbetaald: ' . eur($refund) . '.' : '');
     out(['ok' => true, 'refunded' => $refund]);
 }
 if (preg_match('#^order/([0-9a-f]{24})/cancel$#', $path, $x) && $m === 'POST') custCancel($x[1]);
