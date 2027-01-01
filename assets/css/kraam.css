@@ -255,4 +255,25 @@ header button.pzo{width:auto;min-width:0;height:auto;min-height:0;line-height:1.
 .pzm button.pzt{width:auto;min-width:150px;min-height:44px;font-size:16px;font-weight:700;padding:8px 12px;border-radius:10px;background:#2a8a3a;color:#fff}
 .pzm button.pzt.uit{background:#e67e00}
 .pzm .pzr.uit .pzn{color:#999}
-a.nav.nvo{margin-right:8px}
+
+.omm .omsp{font-size:14px;color:#6b5a48;margin:-4px 0 12px}
+.omm button.omz{display:block;width:100%;min-height:70px;font-size:24px;font-weight:800;border-radius:14px;margin:0 0 16px;background:#9aa7b4;color:#fff}
+.omm button.omz.aan{background:#2a8a3a}
+.omm .omrg{margin:0 0 14px;overflow:hidden}
+.omm .omrg label{float:left;font-weight:700;font-size:17px}
+.omm .omrg b{float:right;font-size:17px;color:#1f5f8b}
+.omm .omrg input{display:block;clear:both;width:100%;height:40px;margin:6px 0 0}
+.omm .omh{font-weight:800;font-size:17px;color:#1f5f8b;margin:18px 0 8px;padding-top:12px;border-top:1px solid #dde6ef}
+.omm .omzr{display:-webkit-box;display:-webkit-flex;display:flex}
+.omm .omzr input{-webkit-box-flex:1;-webkit-flex:1;flex:1;min-width:0;font:inherit;font-size:17px;padding:10px;border:2px solid #c3d5e6;border-radius:10px;margin-right:8px}
+.omm button.omzb{width:auto;min-width:0;min-height:0;font-size:16px;font-weight:700;padding:10px 14px;border-radius:10px;background:#1f5f8b;color:#fff;white-space:nowrap}
+.omm button.omzb:disabled{opacity:.5}
+.omm .omer{padding:10px 0;border-top:1px solid #dde6ef}
+.omm .omer:first-child{border-top:0;padding-top:0}
+.omm .omet{margin:0 0 8px;font-size:16px}
+.omm .omec{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center}
+.omm button.omea{width:auto;min-width:74px;min-height:0;font-size:16px;font-weight:700;padding:10px 14px;border-radius:10px;background:#9aa7b4;color:#fff}
+.omm button.omea.aan{background:#2a8a3a}
+.omm .omem{margin:0 6px 0 auto;font-size:14px;color:#6b5a48}
+.omm .omem2{margin-right:12px;font-size:14px;color:#6b5a48}
+.omm input.omemin{width:64px;font:inherit;font-size:17px;padding:8px 6px;border:2px solid #c3d5e6;border-radius:10px;text-align:center;margin:0 6px}

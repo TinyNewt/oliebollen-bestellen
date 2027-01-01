@@ -1044,10 +1044,9 @@ if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: st
 }
 if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpagina's: alleen met het juiste wachtwoord
     $n = substr($path, 6);
-    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); elseif ($n === 'kraam.js' || $n === 'omroep.js') authKraam(); else out(['err' => 'Niet gevonden'], 404);
+    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); elseif ($n === 'kraam.js') authKraam(); else out(['err' => 'Niet gevonden'], 404);
     header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
 }
-if ($path === 'omroep-page') { if (!whoAmI() && kraamKeyOk()) $ME = ['kraamscherm', 'pickup', 0]; else pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('omroep.html'); exit; } // bediening van de omroep: zelfde toegang als /kraam
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
 if ($path === 'kraam-page') { if (!whoAmI() && kraamKeyOk()) $ME = ['kraamscherm', 'pickup', 0]; else pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
 if ($path === 'klantscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('klantscherm.html'); exit; } // geen inlog: de pagina bevat geen gegevens
@@ -1092,7 +1091,7 @@ function omroepEigen($l, $cur) { // lijst eigen omroepen controleren (max 10): i
     }
     return $uit;
 }
-function omroepZegPush($t) { // een zin die zo snel mogelijk wordt omgeroepen (vrij invoerveld en de knop Nu op /omroep); de actieve speler haalt hem bij de volgende poll op
+function omroepZegPush($t) { // een zin die zo snel mogelijk wordt omgeroepen (vrij invoerveld en de knop Nu in het venster Omroep op /kraam); de actieve speler haalt hem bij de volgende poll op
     $l = json_decode((string)q("select v from settings where k='omroep_zeg'")->fetchColumn(), true); $l = is_array($l) ? $l : [];
     $l = array_values(array_filter($l, function ($x) { return time() - (int)$x['ts'] < 120; })); $l[] = ['id' => bin2hex(random_bytes(6)), 'ts' => time(), 'zeg' => $t];
     q("insert or replace into settings(k,v) values('omroep_zeg',?)", [json_encode(array_slice($l, -10))]);
@@ -1150,7 +1149,7 @@ if ($path === 'omroep/intro' && $m === 'GET') { // de speler haalt het inleidend
     while (ob_get_level()) ob_end_clean();
     header('Content-Type: application/octet-stream'); header('Content-Length: ' . filesize($f)); readfile($f); exit;
 }
-if ($path === 'omroep/panel' && ($m === 'GET' || $m === 'POST')) { // bedieningspagina /omroep: alleen muziek aan/uit, volume muziek, volume stem en muziek tijdens een omroep; elke wijziging geldt direct
+if ($path === 'omroep/panel' && ($m === 'GET' || $m === 'POST')) { // bedieningsvenster Omroep in /kraam: alleen muziek aan/uit, volume muziek, volume stem en muziek tijdens een omroep; elke wijziging geldt direct
     authKraam(); header('Cache-Control: no-store'); $cfg = omroepCfg();
     if ($m === 'POST') {
         $b = array_intersect_key((array)$body, ['muziek' => 1, 'vMuziek' => 1, 'vStem' => 1, 'dempen' => 1]);
@@ -1283,7 +1282,6 @@ const PAGES = [
     ['path' => 'prep', 'name' => '/prep', 'desc' => 'voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'pickup', 'name' => '/pickup', 'desc' => 'afhalen: bon en overzakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'kraam', 'name' => '/kraam', 'desc' => 'bestellingen aan de kraam invoeren, op klaar zetten, meegeven en de bon nog een keer printen', 'roles' => ['admin', 'staff', 'pickup']],
-    ['path' => 'omroep', 'name' => '/omroep', 'desc' => 'omroep bedienen: muziek aan/uit, volumes, eigen omroepen en zelf iets laten omroepen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'kijkscherm', 'name' => '/kijkscherm', 'desc' => 'kijkscherm voor het personeel: online bestellingen en kraambestellingen per tijdblok', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'admin', 'name' => '/admin', 'desc' => 'beheer: bestellingen bekijken en beheren', 'roles' => ['admin', 'staff', 'readonly']],
     ['path' => '', 'name' => 'Bestelformulier', 'desc' => 'hier bestellen klanten', 'roles' => ['admin', 'staff', 'pickup', 'readonly']],

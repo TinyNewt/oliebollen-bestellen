@@ -25,7 +25,7 @@
     b.innerHTML = '<div class="dlgbox ' + (cls || '') + '" role="dialog">' + html + '</div>'; document.body.appendChild(b);
     clearTimeout(okT); if (keepMs) okT = setTimeout(closeModal, keepMs);
   }
-  function closeModal() { var b = $('modal'); clearTimeout(okT); modalYes = null; if (b) b.parentNode.removeChild(b); }
+  function closeModal() { var b = $('modal'); clearTimeout(okT); modalYes = null; oOpen = false; clearInterval(oPoll); if (b) b.parentNode.removeChild(b); }
   function myes() { var f = modalYes; closeModal(); if (f) f(); }
   function ask(title, text, okText, yes) {
     modalYes = yes; modal('<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><button type="button" class="mb pri" data-onclick="myes()">' + esc(okText) + '</button><button type="button" class="mb dlgx" data-onclick="closeModal()">Annuleren</button>');
@@ -153,6 +153,103 @@
     if (!D) return;
     modal('<h3>Beschikbaarheid</h3><p class="muted">Zet een product even uit als het tijdelijk niet te bestellen is. Dit geldt voor alle kraamschermen. Tik nog een keer om het weer te zetten.</p><div id="pzBox"></div><button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>', 'pzm');
     drawPauze();
+  }
+
+  // Venster "Omroep": muziek aan/uit, volumes, een zin omroepen en de eigen omroepen. Elke wijziging gaat direct naar de server (geen opslaan-knop).
+  var OC = { muziek: false, vMuziek: 0, vStem: 0, dempen: 0, eigen: [] }, oPend = {}, oTimer = 0, oBusy = false, oTouched = 0, oPoll = 0, oOpen = false, oSig = '', oSl = [['omVm', 'vMuziek', 'omVmv'], ['omVs', 'vStem', 'omVsv'], ['omDm', 'dempen', 'omDmv']];
+  function oApi(body, cb) {
+    var x = new XMLHttpRequest(), done = false;
+    function end(err, j) { if (done) return; done = true; cb(err, j); }
+    x.open(body ? 'POST' : 'GET', 'api/omroep/panel', true);
+    if (body) x.setRequestHeader('Content-Type', 'application/json');
+    try { x.timeout = 10000; } catch (e) {}
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var j = {}; try { j = JSON.parse(x.responseText) || {}; } catch (e) {}
+      if (x.status === 401) { location.reload(); return; }
+      if (x.status >= 200 && x.status < 300) end(null, j); else end(x.status ? (j.err || 'Er ging iets mis (' + x.status + ')') : 'Geen verbinding met de server', null);
+    };
+    x.ontimeout = function () { end('Geen verbinding met de server', null); };
+    try { x.send(body ? JSON.stringify(body) : null); } catch (e) { end('Geen verbinding met de server', null); }
+  }
+  function oNodig() { for (var k in oPend) if (oPend.hasOwnProperty(k)) return true; return false; }
+  function oFind(id) { var L = OC.eigen || [], i; for (i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
+  function oDraw() {
+    if (!oOpen || !$('omMz')) return;
+    var m = $('omMz'), i, el;
+    m.className = 'omz' + (OC.muziek ? ' aan' : ''); m.textContent = OC.muziek ? 'Muziek aan' : 'Muziek uit';
+    for (i = 0; i < oSl.length; i++) { el = $(oSl[i][0]); if (document.activeElement !== el && oPend[oSl[i][1]] === undefined) el.value = OC[oSl[i][1]]; $(oSl[i][2]).textContent = el.value + '%'; }
+    var L = OC.eigen || [], sig = '', h = '', e, b, ip;
+    for (i = 0; i < L.length; i++) sig += L[i].id + '|' + L[i].tekst + ';';
+    $('omEc').hidden = !L.length;
+    if (sig !== oSig) {
+      oSig = sig;
+      for (i = 0; i < L.length; i++) h += '<div class="omer"><p class="omet">' + esc(L[i].tekst) + '</p><div class="omec"><button type="button" class="omea" data-onclick="omEAan(' + i + ')">Uit</button><span class="omem">elke</span><input class="omemin" type="number" min="1" max="720" step="1" data-i="' + i + '"><span class="omem2">min</span><button type="button" class="omzb" data-onclick="omENu(' + i + ')">Nu</button></div></div>';
+      $('omEl').innerHTML = h;
+      var ins = $('omEl').getElementsByTagName('input');
+      for (i = 0; i < ins.length; i++) ins[i].oninput = ins[i].onchange = omEMin;
+    }
+    for (i = 0; i < L.length; i++) {
+      e = L[i]; el = $('omEl').children[i]; if (!el) continue;
+      b = el.getElementsByTagName('button')[0]; ip = el.getElementsByTagName('input')[0];
+      b.className = 'omea' + (e.aan ? ' aan' : ''); b.textContent = e.aan ? 'Aan' : 'Uit';
+      if (document.activeElement !== ip && !(oPend.eigen && oPend.eigen[e.id] && oPend.eigen[e.id].min !== undefined)) ip.value = e.min;
+    }
+  }
+  function oSpeler(s, print) {
+    var e = $('omSp'); if (!e) return;
+    if (!print) e.textContent = 'De omroep staat uit in de instellingen';
+    else if (!s || !s.naam || s.sec === null || s.sec > 15) e.textContent = 'Geen speler verbonden';
+    else e.textContent = 'Speler: ' + s.naam;
+  }
+  function oAntw(err, j) {
+    oBusy = false;
+    if (err) { say(err); return; }
+    if (errShown) say('');
+    oSpeler(j.speler, j.print);
+    if (oNodig()) { oFlush(); return; } // tijdens het verzenden is er alweer iets gewijzigd: de lokale stand blijft staan
+    OC = j.cfg; oDraw();
+  }
+  function oFlush() {
+    if (oBusy || !oNodig()) return;
+    var b = oPend, w = {}, k, id; oPend = {}; oBusy = true;
+    for (k in b) if (b.hasOwnProperty(k)) w[k] = b[k];
+    if (b.eigen) { w.eigen = []; for (id in b.eigen) if (b.eigen.hasOwnProperty(id)) { b.eigen[id].id = id; w.eigen.push(b.eigen[id]); } }
+    oApi(w, function (err, j) {
+      if (err) {
+        for (k in b) if (b.hasOwnProperty(k) && k !== 'eigen' && oPend[k] === undefined) oPend[k] = b[k];
+        if (b.eigen) { if (!oPend.eigen) oPend.eigen = {}; for (id in b.eigen) if (b.eigen.hasOwnProperty(id) && !oPend.eigen[id]) oPend.eigen[id] = b.eigen[id]; }
+        oBusy = false; say(err); oTimer = setTimeout(oFlush, 3000); return;
+      }
+      oAntw(null, j);
+    });
+  }
+  function oSet(k, v) { oPend[k] = v; OC[k] = v; oTouched = new Date().getTime(); clearTimeout(oTimer); oTimer = setTimeout(oFlush, 120); }
+  function oZetE(id, k, v) { if (!oPend.eigen) oPend.eigen = {}; if (!oPend.eigen[id]) oPend.eigen[id] = {}; oPend.eigen[id][k] = v; oTouched = new Date().getTime(); clearTimeout(oTimer); oTimer = setTimeout(oFlush, 120); }
+  function oHaal() { if (!oOpen || oBusy || oNodig() || new Date().getTime() - oTouched < 4000) return; oBusy = true; oApi(null, oAntw); }
+  function omMuziek() { oSet('muziek', !OC.muziek); oDraw(); }
+  function omEAan(i) { var x = (OC.eigen || [])[i]; if (!x) return; x.aan = !x.aan; oZetE(x.id, 'aan', x.aan); oDraw(); }
+  function omEMin() { var x = (OC.eigen || [])[parseInt(this.getAttribute('data-i'), 10)], v = parseInt(this.value, 10); if (x && v >= 1 && v <= 720) { x.min = v; oZetE(x.id, 'min', v); } }
+  function omENu(i) { var x = (OC.eigen || [])[i]; if (x) oApi({ nu: x.id }, function (err) { if (err) say(err); else say('Wordt omgeroepen', true); }); }
+  function omZeg() {
+    var t = $('omZt').value.replace(/^\s+|\s+$/g, ''); if (!t) return;
+    $('omZb').disabled = true;
+    oApi({ zeg: t }, function (err) { var b = $('omZb'), z = $('omZt'); if (b) b.disabled = false; if (err) { say(err); return; } if (z) { z.value = ''; z.focus(); } say('Wordt omgeroepen', true); });
+  }
+  function showOmroep() {
+    var h = '<h3>Omroep</h3><div class="omsp" id="omSp"></div><button type="button" class="omz" id="omMz" data-onclick="omMuziek()">Muziek</button>', i;
+    var nm = ['Volume muziek', 'Volume stem', 'Muziek tijdens omroep'];
+    for (i = 0; i < oSl.length; i++) h += '<div class="omrg"><label for="' + oSl[i][0] + '">' + nm[i] + '</label><b id="' + oSl[i][2] + '"></b><input id="' + oSl[i][0] + '" type="range" min="0" max="100" step="1"></div>';
+    h += '<div class="omh">Nu omroepen</div><div class="omzr"><input id="omZt" type="text" maxlength="200" placeholder="Typ hier wat er omgeroepen moet worden" autocomplete="off"><button type="button" class="omzb" id="omZb" data-onclick="omZeg()">Omroepen</button></div>' +
+      '<div id="omEc" hidden><div class="omh">Eigen omroepen</div><div id="omEl"></div></div><button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>';
+    modal(h, 'omm');
+    oOpen = true; oSig = ''; oPend = {}; oBusy = false; oTouched = 0;
+    for (i = 0; i < oSl.length; i++) (function (s) {
+      var el = $(s[0]), f = function () { $(s[2]).textContent = el.value + '%'; oSet(s[1], parseInt(el.value, 10) || 0); };
+      el.oninput = el.onchange = f;
+    })(oSl[i]);
+    $('omZt').onkeydown = function (ev) { ev = ev || window.event; if (ev.keyCode === 13) { if (ev.preventDefault) ev.preventDefault(); omZeg(); } };
+    oBusy = true; oApi(null, oAntw); clearInterval(oPoll); oPoll = setInterval(oHaal, 4000);
   }
   function clearCart() { cart = {}; upd(); }
   function save() {
@@ -344,7 +441,7 @@
   function rm(id, nr) { ask(nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { pauze: pauze, showPauze: showPauze, askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, bonView: bonView, bonBack: bonBack, bonPrint: bonPrint, bonRestore: bonRestore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
+  var F = { pauze: pauze, showPauze: showPauze, showOmroep: showOmroep, omMuziek: omMuziek, omZeg: omZeg, omEAan: omEAan, omENu: omENu, askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, bonView: bonView, bonBack: bonBack, bonPrint: bonPrint, bonRestore: bonRestore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;

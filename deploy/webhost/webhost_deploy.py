@@ -80,6 +80,10 @@ VEROUDERD = (
     "kiosk.html",
     "assets/js/kiosk.js",
     "assets/css/kiosk.css",
+    # de omroep-bediening is een venster in /kraam geworden (eerst een eigen pagina)
+    "omroep.html",
+    "assets/css/omroep.css",
+    "private/js/omroep.js",
     "docs/klantscherm-opwarmen.png",
     "docs/klantscherm-weetjes.png",
 )
