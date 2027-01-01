@@ -238,7 +238,7 @@ function eslots(){const d=$('ed_d').value,o=CUR.order,s=$('ed_t');
 function estep(id,n){eset(id,(EQ[id]||0)+n);$('eq_'+id).value=EQ[id]}
 function eset(id,v){EQ[id]=Math.max(0,Math.min(999,parseInt(v,10)||0));equote()}
 let eqt;
-function equote(){clearTimeout(eqt);eqt=setTimeout(async()=>{const q=await api('api/quote','POST',{items:EQ}),cur=CUR.order.total;if(!$('etot'))return;
+function equote(){clearTimeout(eqt);eqt=setTimeout(async()=>{const q=await api('api/quote','POST',{items:EQ,token:CUR.order.token}),cur=CUR.order.total;if(!$('etot'))return;
   let t=(q.discount?`<small>Staffelkorting: −${eur(q.discount)}</small><br>`:'')+'Nieuw totaal: <b>'+eur(q.total)+'</b>';
   if(q.total!==cur){const paid=CUR.state==='paid'||(CUR.order.due!=null&&CUR.order.due<cur),d=q.total-cur;
     t+=`<br><small>Nu: ${eur(cur)}. `+(d>0?(paid?'Het verschil van '+eur(d)+' betaalt u daarna online'+((cfg.wijzigKraamUren||0)>0&&(new Date(String(CUR.editUntil).replace(' ','T'))-new Date())/36e5<=cfg.wijzigKraamUren?' of bij het afhalen.':' of bij de kraam (vóór de deadline).'):'U betaalt het nieuwe totaal zoals u eerder koos.'):(paid?'Het verschil van '+eur(-d)+' storten wij automatisch terug.':'U betaalt minder.'))+'</small>'}

@@ -762,6 +762,7 @@ function updateOrder($id, $b, $auto = false) { // $auto: door de klant zelf gest
     $o = parseOrder($b, true);
     if (isset($o['err'])) return $o;
     $cur = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
+    $o = bizSuppAdjust($cur, $o);
     $old = $cur['status']; $req = (string)($b['status'] ?? ''); $new = (int)$o['total'];
     // Is er al geld ontvangen en wijkt het nieuwe totaal daarvan af? Dan moet de beheerder kiezen hoe het verschil wordt verrekend.
     $got = $old === 'paid' ? (($cur['paid_amt'] ?? null) !== null ? (int)$cur['paid_amt'] : (int)$cur['total']) : (($old === 'unpaid' && ($cur['paid_amt'] ?? null) !== null) ? (int)$cur['paid_amt'] : null);
@@ -1192,19 +1193,35 @@ function invCredited($id) {
     return $set;
 }
 // Is de wijziging een zuivere toevoeging (alleen extra producten; klantgegevens, prijzen en kortingen ongewijzigd)? Dan de momentopname van de aanvullende factuur, anders null
+// Zakelijke bestelling met al een factuur en alleen extra producten erbij: de staffelkorting wordt berekend over de extra producten (de aanvullende factuur), niet opnieuw over alles.
+// Geeft $o terug met het totaal en de staffelkorting van de bestelling zoals dat dan op factuur + aanvulling staat.
+function bizSuppAdjust($cur, $o) {
+    if (empty($cur['biz']) || empty($cur['invno']) || ($cur['status'] ?? '') === 'cancelled') return $o;
+    $biz = is_string($o['biz']) ? json_decode($o['biz'], true) : $o['biz'];
+    if (json_encode($biz ?: null) !== json_encode(json_decode((string)$cur['biz'], true) ?: null) || (int)$o['adjust'] !== (int)($cur['adjust'] ?? 0)) return $o;
+    $agg = function ($lines) { $a = []; foreach ($lines ?: [] as $l) { $k = ($l['id'] ?? '') . '|' . (int)$l['price'] . '|' . (string)$l['name']; $a[$k] = ($a[$k] ?? 0) + (int)$l['qty']; } return $a; };
+    $old = $agg(json_decode((string)$cur['items'], true)); $new = $agg($o['lines']); $dq = [];
+    foreach ($old as $k => $n) if (($new[$k] ?? 0) < $n) return $o;
+    foreach ($o['lines'] as $l) { $k = ($l['id'] ?? '') . '|' . (int)$l['price'] . '|' . (string)$l['name']; $x = $new[$k] - ($old[$k] ?? 0); if ($x > 0 && empty($dq[$k])) { $dq[$k] = 1; $id = $l['id'] ?? ''; $q2[$id] = ($q2[$id] ?? 0) + $x; } }
+    if (empty($q2)) return $o;
+    $p = price(getS(), $q2);
+    $o['total'] = (int)$cur['total'] + (int)$p['total']; $o['discount'] = (int)$cur['discount'] + (int)$p['discount'];
+    return $o;
+}
 function supplementOf($cur, $o) {
     if (empty($cur['biz']) || empty($cur['invno'])) return null;
     $biz = is_string($o['biz']) ? json_decode($o['biz'], true) : $o['biz'];
     if (json_encode($biz ?: null) !== json_encode(json_decode((string)$cur['biz'], true) ?: null)) return null;
-    if ((int)$o['discount'] !== (int)$cur['discount'] || (int)$o['adjust'] !== (int)($cur['adjust'] ?? 0)) return null; // korting gewijzigd (bijv. hogere staffel): creditfactuur en nieuwe factuur
+    if ((int)$o['adjust'] !== (int)($cur['adjust'] ?? 0)) return null; // korting gewijzigd: creditfactuur en nieuwe factuur
     $agg = function ($lines) { $a = []; foreach ($lines ?: [] as $l) { $k = ($l['id'] ?? '') . '|' . (int)$l['price'] . '|' . (string)$l['name']; if (!isset($a[$k])) $a[$k] = ['l' => $l, 'q' => 0]; $a[$k]['q'] += (int)$l['qty']; } return $a; };
     $old = $agg(json_decode((string)$cur['items'], true)); $new = $agg($o['lines']);
     foreach ($old as $k => $x) if (!isset($new[$k]) || $new[$k]['q'] < $x['q']) return null;
-    $delta = []; $t = 0;
-    foreach ($new as $k => $x) { $dq = $x['q'] - (isset($old[$k]) ? $old[$k]['q'] : 0); if ($dq > 0) { $l = $x['l']; $l['qty'] = $dq; $delta[] = $l; $t += $dq * (int)$l['price']; } }
-    if (!$delta || (int)$o['total'] - (int)$cur['total'] !== $t) return null;
+    $delta = []; $dq = [];
+    foreach ($new as $k => $x) { $n = $x['q'] - (isset($old[$k]) ? $old[$k]['q'] : 0); if ($n > 0) { $l = $x['l']; $l['qty'] = $n; $delta[] = $l; $dq[$l['id'] ?? ''] = ($dq[$l['id'] ?? ''] ?? 0) + $n; } }
+    $p = price(getS(), $dq); $t = (int)$p['total']; // staffelkorting alleen over de extra producten
+    if (!$delta || (int)$o['total'] - (int)$cur['total'] !== $t || (int)$o['discount'] - (int)$cur['discount'] !== (int)$p['discount']) return null;
     $rate = ($cur['vat'] === null || $cur['vat'] === '') ? (int)VAT_RATE : (int)$cur['vat']; $v = vatOf($t, $rate);
-    return ['lines' => $delta, 'discount' => 0, 'adjust' => 0, 'total' => $t, 'vatRate' => $rate, 'vat' => $v, 'excl' => $t - $v, 'biz' => $biz, 'date' => $o['date'], 'slot' => $o['slot'], 'orderId' => (int)$cur['id'], 'sup' => true, 'ref' => (string)$cur['invno']];
+    return ['lines' => $delta, 'discount' => (int)$p['discount'], 'adjust' => 0, 'total' => $t, 'vatRate' => $rate, 'vat' => $v, 'excl' => $t - $v, 'biz' => $biz, 'date' => $o['date'], 'slot' => $o['slot'], 'orderId' => (int)$cur['id'], 'sup' => true, 'ref' => (string)$cur['invno']];
 }
 // Extra producten op een aanvullende factuur met eigen nummer; de bestaande factuur wordt vastgelegd en blijft geldig (geen creditfactuur). Geeft het nieuwe nummer.
 function invoiceSupplement($cur, $snap) {
@@ -1327,6 +1344,10 @@ if ($path === 'config') {
 }
 if ($path === 'quote' && $m === 'POST') {
     $r = price(getS(), $body['items'] ?? []); $adj = 0;
+    if (!empty($body['token']) && ($qo = q("select * from orders where token=?", [(string)$body['token']])->fetch(PDO::FETCH_ASSOC))) { // bestaande zakelijke bestelling met factuur: staffel alleen over de extra producten
+        $fo = bizSuppAdjust($qo, ['lines' => $r['lines'], 'biz' => $qo['biz'], 'adjust' => (int)($qo['adjust'] ?? 0), 'total' => max(0, $r['total'] - (int)($qo['adjust'] ?? 0)), 'discount' => $r['discount']]);
+        out(['total' => $fo['total'] + (int)($qo['adjust'] ?? 0), 'discount' => $fo['discount'], 'adjust' => 0]);
+    }
     if (!empty($body['link']) && ($lk = linkRow($body['link'])) && !linkOrder($lk['token'])) $adj = linkDiscAmt($lk['dtype'] ?? '', $lk['dval'] ?? 0, $r['total']);
     out(['total' => max(0, $r['total'] - $adj), 'discount' => $r['discount'], 'adjust' => $adj]);
 }
@@ -1470,7 +1491,7 @@ function custEdit($token, $b) {
     if ($same) foreach ($old as $id => $n) { $g = $gm[$id] ?? $id; $now[$g] = max(0, ($now[$g] ?? 0) - $n); } // de eigen bestelling telt niet dubbel
     foreach ($mine as $g => $n) if (isset($gl[$g]) && ($now[$g] ?? 0) + $n > $gl[$g]) out(['err' => 'Dit tijdblok is niet beschikbaar voor deze bestelling. Kies een ander tijdblok.'], 400);
     if ($delta && ($se = stockError($s, $delta, false)) !== null) out(['err' => $se], 400);
-    $new = (int)$o['total']; $st = $r['status'];
+    $o = bizSuppAdjust($r, $o); $new = (int)$o['total']; $st = $r['status'];
     $got = $st === 'paid' ? (($r['paid_amt'] ?? null) !== null ? (int)$r['paid_amt'] : (int)$r['total']) : (($st === 'unpaid' && ($r['paid_amt'] ?? null) !== null) ? (int)$r['paid_amt'] : null);
     $settle = '';
     if ($got !== null && $new !== (int)$r['total']) {

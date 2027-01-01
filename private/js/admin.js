@@ -65,7 +65,7 @@ const fs=s=>{s=String(s).replace(/(\d{1,2})\.(\d{2})/g,'$1:$2');return /^\d{1,2}
 const adjCents=()=>Math.round((parseFloat(($('madj').value||'0').replace(',','.'))||0)*100);
 const mstFree=()=>{const st=$('mst');delete st.dataset.prev;st.disabled=false};
 async function mtot(){
-  const q=await api('api/quote','POST',{items:itemsFrom()});
+  const eo=editId?orders.find(x=>x.id===editId):null, q=await api('api/quote','POST',{items:itemsFrom(),token:eo?eo.token:undefined});
   if(document.activeElement===$('madj'))$('madjp').value=''; // bedrag in euro ingevuld: het percentage vervalt
   const pc=Math.max(0,Math.min(100,parseFloat(($('madjp').value||'0').replace(',','.'))||0));
   if(pc)$('madj').value=(Math.round(q.total*pc/100)/100).toFixed(2).replace('.',','); // percentage: wordt omgerekend naar euro's en volgt het totaal
