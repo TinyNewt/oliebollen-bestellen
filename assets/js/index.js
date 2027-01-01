@@ -58,7 +58,7 @@ async function init(){
   :LINK?`<div class="card" id="when"><b>Afhalen</b><br>${day(LINK.date)}, <b>${esc(fs(LINK.slot))}</b>${LINK.label?'<br><small>Link voor: '+esc(LINK.label)+'</small>':''}${LINK.disc?'<br><b>Korting via deze link: '+esc(LINK.disc)+'</b>':''}<input type="hidden" id="d" value="${esc(LINK.date)}"><input type="hidden" id="t" value="${esc(LINK.slot)}"></div>`
   :`<div class="card" id="when"><b>Wanneer komt u ophalen?</b><div class="two" data-style="margin-top:6px"><select id="d" required></select><select id="t" required></select></div></div>`}
   <div class="card"><input id="nm" placeholder="Naam" required autocomplete="name"><input id="ph" type="tel" placeholder="Telefoonnummer" required autocomplete="tel">
-   <input id="em" type="email" placeholder="E-mailadres (hierheen sturen wij uw bon)" required autocomplete="email">
+   <input id="em" type="email" placeholder="E-mailadres (hierheen sturen wij uw bon)" required autocomplete="email"><div class="nt" id="emn" hidden>Met dit e-mailadres is al eerder besteld. U kunt gewoon opnieuw bestellen. Een bestaande bestelling wijzigen of annuleren kan tot de bestel-deadline via de link in uw bevestigingsmail. <a href="#" data-onclick="mailLinks();return false">Mail mij die link opnieuw</a>.</div>
    <label data-style="display:block;margin-top:10px;font-weight:600"><input type="checkbox" id="bz" data-onchange="toggleBz(this)" data-style="width:auto;margin-right:6px">Zakelijke bestelling (factuur op naam van uw bedrijf)</label>
    <div id="bzf" hidden><small data-style="color:#6b5a45">U ontvangt dan, naast de bon, een factuur met uw bedrijfsgegevens.</small>
     <input id="bzc" placeholder="Bedrijfsnaam" autocomplete="organization"><input id="bza" placeholder="T.a.v. (optioneel)">
@@ -79,6 +79,7 @@ async function init(){
   document.querySelectorAll('input[name=pay]').forEach(r=>r.onchange=payUi);payUi();
   if(LINK){$('nm').value=LINK.label||'';$('em').value=LINK.email||''} // naam en e-mail alvast invullen (aan te passen)
   $('d').onchange=()=>{$('msg').textContent='';slots();if(PAYNOTE)PAYNOTE($('d').value)}; $('t').onchange=()=>{$('t').classList.remove('need');$('msg').textContent='';showFree()};if($('ft'))$('ft').oninput=()=>{$('ft').classList.remove('need');$('msg').textContent=''}; $('f').onsubmit=send;['input','change','click'].forEach(ev=>$('f').addEventListener(ev,()=>{Check.start()},{once:true,passive:true})); if(EXT&&(NOTE||PB))showExt(); days(); slots(); quote(); avail();
+  {let last='';$('em').addEventListener('blur',async()=>{const v=$('em').value.trim().toLowerCase();if(v===last||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))return;last=v;const j=await api('api/emailcheck','POST',{email:v}).catch(()=>({}));if($('em').value.trim().toLowerCase()===v)$('emn').hidden=!j.exists})}
   setInterval(async()=>{if($('d')&&!document.hidden){cfg=await api('api/config');refreshAvail()}},60000); // houdt volle blokken actueel
 }
 async function lost(){
@@ -185,8 +186,9 @@ async function result(o){
   }
   show({state:'failed'});
 }
+let CUR=null,EQ={},EO=null;
 function show(j){
-  const A=$('app');
+  const A=$('app');CUR=j;
   if(j.state==='paid'||j.state==='unpaid'){
     const o=j.order, c=j.company||{}, paid=j.state==='paid';
     const dl=j.deadline||'', pp=!!j.payAtPickup, when=!pp&&dl&&new Date().toLocaleDateString('sv-SE')<=dl.slice(0,10)?' uiterlijk <b>'+day(dl.slice(0,10))+'</b>':'';
@@ -205,6 +207,7 @@ function show(j){
      ${paid?(o.total===0?'Er is niets te betalen.':'Betaald ✔'+(j.paidAt?' <small class="pd">op '+new Date(j.paidAt*1000).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'})+'</small>':'')+(o.credit>0?'<br>U krijgt nog <b>'+eur(o.credit)+'</b> van ons terug bij het afhalen.':'')):`<b>Nog te betalen: ${eur(o.due!=null?o.due:o.total)}</b>${o.due!=null&&o.due<o.total?' <small>(het resterende bedrag)</small>':''}<br>Betaal${when} contant of met pin ${pp?'bij het afhalen':'bij de kraam'}${j.canPay?' of direct online':''}.${pp?'':`<div class="dl"><b>Let op:</b> de bestelling moet${when} betaald zijn.</div>`}${j.canPay?`<p class="np"><button class="go" data-onclick="payNow('${o.token}')">Nu online betalen</button></p>`:''}`}</div>
     ${dn?'':`<div class="card" data-style="text-align:center"><div id="qr"></div><small>Laat deze QR-code zien bij het afhalen.</small></div>`}
     <p class="np"><button class="btn" data-onclick="print()">Bon afdrukken</button>${o.biz?` <a class="btn" href="api/invoice/${o.token}" target="_blank">Factuur bekijken / PDF</a>`:''}</p>
+    ${!dn&&(j.canEdit||j.canCancel)?`<div class="card np" id="edc"><b>Bestelling wijzigen of annuleren</b><br><small>Dat kan tot ${esc(day(String(j.editUntil).slice(0,10)))}, ${esc(String(j.editUntil).slice(11,16))} uur.${o.biz?' Bij een zakelijke bestelling wijzigt ook de factuur: u krijgt dan per e-mail een aanvullende of nieuwe factuur.':''}</small><br>${j.canEdit?`<button class="btn" data-onclick="editOpen()">Bestelling wijzigen</button>`:''}${j.canCancel?` <button class="btn" data-style="background:#fff;color:#a8161b" data-onclick="cancelOrder()">Bestelling annuleren</button>`:''}<div id="edf"></div></div>`:''}
     ${o.email&&!dn?`<p class="np">Uw bevestiging en bon is per e-mail gestuurd naar <b>${esc(o.email)}</b> (kijk ook in uw spammap). Laat bij het afhalen de QR-code zien.</p>`:''}`;
     if(!dn){const qr=qrcode(0,'M');qr.addData((cfg.base?cfg.base.replace(/\/$/,'')+'/':new URL('./',location.href).href)+'?o='+o.token); // het ingestelde BASE_URL, niet het adres in de adresbalkqr.make();
     $('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});}
@@ -217,10 +220,47 @@ function show(j){
     A.innerHTML='<h2 class="err">Deze bestelling is geannuleerd.</h2><a class="btn" href="./">Nieuwe bestelling</a>';
   }else A.innerHTML='<h2 class="err">Bestelling niet gevonden</h2><a class="btn" href="./">Naar het bestelformulier</a>';
 }
+async function mailLinks(){const j=await api('api/lookup','POST',{email:$('em').value});$('emn').innerHTML=j.err?esc(j.err):'Als dit e-mailadres bekend is, ontvangt u binnen enkele minuten een e-mail met uw bestelling(en). Kijk ook in uw spammap.'}
+// Klant wijzigt of annuleert zelf (tot de bestel-deadline); de server controleert alles opnieuw
+function editOpen(){
+  const o=CUR.order,F=$('edf');EQ={};o.lines.forEach(l=>EQ[l.id]=(EQ[l.id]||0)+l.qty);EO={d:o.date,t:o.slot};
+  const so=new Set(cfg.soldout||[]);
+  F.innerHTML=`<hr class="bl"><form id="ef"><div class="card">${cfg.products.map(p=>`<div class="p"><div>${esc(p.name)}<small>${eur(p.price)} per stuk</small></div><div class="st"><button type="button" data-onclick="estep('${p.id}',-1)">−</button><input class="qn" id="eq_${p.id}" type="number" inputmode="numeric" min="0" max="999" value="${EQ[p.id]||0}" aria-label="Aantal ${esc(p.name)}" data-onfocus="this.select()" data-oninput="eset('${p.id}',this.value)"><button type="button" data-onclick="estep('${p.id}',1)">+</button></div></div>`).join('')}
+   <div class="tot" id="etot"></div></div>
+   <div class="card"><b>Afhalen</b><div class="two" data-style="margin-top:6px"><select id="ed_d"></select><select id="ed_t"></select></div></div>
+   <p class="err" id="emsg"></p><button class="go" id="ego" type="button" data-onclick="esave()">Wijziging opslaan</button> <button class="btn" type="button" data-onclick="editClose()">Sluiten</button></form>`;
+  const sd=$('ed_d');sd.innerHTML=cfg.dates.concat(cfg.dates.includes(o.date)?[]:[o.date]).sort().map(d=>`<option value="${d}" ${d===o.date?'selected':''}>${esc(day(d))}</option>`).join('');
+  sd.onchange=()=>{EO.d=sd.value;eslots()};$('ed_t').onchange=()=>{EO.t=$('ed_t').value};eslots();$('ef').onsubmit=esave;equote();}
+function eslots(){const d=$('ed_d').value,o=CUR.order,s=$('ed_t');
+  s.innerHTML=(cfg.slots.includes(o.slot)||d!==o.date?cfg.slots:cfg.slots.concat([o.slot])).map(t=>{const own=d===o.date&&t===o.slot,full=!own&&cfg.used[d]&&cfg.limits[d]&&cfg.used[d][t]>=cfg.limits[d][t];
+    return `<option value="${esc(t)}" ${full?'disabled':''} ${t===EO.t&&!full?'selected':''}>${esc(fs(t))}${full?' (volgeboekt)':''}</option>`}).join('');
+  if(!s.value){s.selectedIndex=-1}EO.t=s.value}
+function estep(id,n){eset(id,(EQ[id]||0)+n);$('eq_'+id).value=EQ[id]}
+function eset(id,v){EQ[id]=Math.max(0,Math.min(999,parseInt(v,10)||0));equote()}
+let eqt;
+function equote(){clearTimeout(eqt);eqt=setTimeout(async()=>{const q=await api('api/quote','POST',{items:EQ}),cur=CUR.order.total;if(!$('etot'))return;
+  let t=(q.discount?`<small>Staffelkorting: −${eur(q.discount)}</small><br>`:'')+'Nieuw totaal: <b>'+eur(q.total)+'</b>';
+  if(q.total!==cur){const paid=CUR.state==='paid'||(CUR.order.due!=null&&CUR.order.due<cur),d=q.total-cur;
+    t+=`<br><small>Nu: ${eur(cur)}. `+(d>0?(paid?'Het verschil van '+eur(d)+' betaalt u daarna online'+((cfg.wijzigKraamUren||0)>0&&(new Date(String(CUR.editUntil).replace(' ','T'))-new Date())/36e5<=cfg.wijzigKraamUren?' of bij het afhalen.':' of bij de kraam (vóór de deadline).'):'U betaalt het nieuwe totaal zoals u eerder koos.'):(paid?'Het verschil van '+eur(-d)+' storten wij automatisch terug.':'U betaalt minder.'))+'</small>'}
+  $('etot').innerHTML=t},120)}
+function editClose(){$('edf').innerHTML=''}
+async function esave(e){
+  if(e)e.preventDefault();if($('ego').disabled)return;const o=CUR.order,items={};Object.keys(EQ).forEach(k=>{if(EQ[k]>0)items[k]=EQ[k]});
+  if(!Object.keys(items).length){$('emsg').textContent='Kies minstens één product. Wilt u niet meer bestellen? Annuleer dan de bestelling.';return}
+  if(!$('ed_t').value){$('emsg').textContent='Kies een tijdblok.';return}
+  $('ego').disabled=true;const j=await api('api/order/'+encodeURIComponent(o.token),'PUT',{date:$('ed_d').value,slot:$('ed_t').value,items});
+  if(j.err){$('emsg').textContent=j.err;$('ego').disabled=false;cfg=await api('api/config');return}
+  await UI.alert('Uw bestelling is gewijzigd. U ontvangt een bevestiging per e-mail.',{title:'Gewijzigd'});result(o.token)}
+async function cancelOrder(){
+  const o=CUR.order,paidOnline=CUR.state==='paid'||(o.due!=null&&o.due<o.total);
+  if(!await UI.confirm('Weet u zeker dat u bestelling #'+o.id+' wilt annuleren?'+(paidOnline?' Het betaalde bedrag storten wij automatisch terug.':'')+(o.biz?' De factuur wordt gecrediteerd.':''),{ok:'Ja, annuleren',title:'Bestelling annuleren'}))return;
+  const j=await api('api/order/'+encodeURIComponent(o.token)+'/cancel','POST');
+  if(j.err)return UI.alert(j.err);
+  await UI.alert('Uw bestelling is geannuleerd.'+(j.refunded>0?' Wij storten '+eur(j.refunded)+' terug; dat staat meestal binnen enkele werkdagen op uw rekening.':''),{title:'Geannuleerd'});result(o.token)}
 init();
 
 
 // Hulpfuncties voor knoppen (voorheen inline)
 const toggleLost=()=>{clearInterval(window.RD);$('lost').hidden=!$('lost').hidden}, toggleBz=el=>{$('bzf').hidden=!el.checked};
 const setpb=(id,v)=>{pb[id]=parseInt(v,10)||0}, fixq=(id,el)=>{el.value=qty[id]||0};
-UI.reg({fixq,lost,payNow,setpb,setq,showExt,step,toggleBz,toggleLost,print:()=>window.print()});
+UI.reg({cancelOrder,editClose,editOpen,esave,estep,eset,fixq,lost,mailLinks,payNow,setpb,setq,showExt,step,toggleBz,toggleLost,print:()=>window.print()});

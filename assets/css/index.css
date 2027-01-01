@@ -38,6 +38,8 @@ body:not(.ext) .xt,body.ext .xl{display:none!important}
 .pm .pt b,.pm .pt small{display:block}
 .pm .pt small{margin-top:2px;color:#6b5a45;line-height:1.35}
 .dl{background:#fdecea;border:2px solid var(--red);border-radius:8px;padding:8px 10px;margin-top:8px;color:#7d1015}
+.nt{background:#fff7dc;border:2px solid var(--gold);border-radius:8px;padding:8px 10px;margin-top:8px;color:#5a4a2a;font-size:14px}
+#edc .btn{margin-top:8px}
 .pb{display:flex;align-items:center;gap:6px;font-size:14px;color:#7a6850;margin-top:4px}.pb input{width:64px;margin:0;padding:5px;text-align:center}
 
 .pd{font-size:.8em;color:#6b5a48;font-weight:400}

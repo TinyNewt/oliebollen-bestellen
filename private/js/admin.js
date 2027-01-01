@@ -32,7 +32,7 @@ function init(){
   syncLists();
   buildProducts();buildCaps();whenSum();
   loadLinks();lkPreview();
-  $('cap').value=cfg.cap;$('ob').value=cfg.overbag||3;$('kjv').value=cfg.kijkVooruit==null?45:cfg.kijkVooruit;$('wal').checked=!!cfg.wachtAltijd;$('sgp').value=cfg.sugarPer==null?6:cfg.sugarPer;$('sgg').value=cfg.sugarGroup==null?'bollen':cfg.sugarGroup;$('bnl').value=cfg.bonLogo||'';$('bni').value=cfg.iconUrl||'';$('bnt').value=cfg.bonTip||'';$('bng').value=cfg.bonGroet||'';$('bnf').value=cfg.bonFoot||'';$('sgh').textContent='Groepen nu: '+([...new Set(cfg.products.map(p=>p.group).filter(Boolean))].join(', ')||'geen')+'.';$('anote').checked=cfg.allowNote!==false;$('apb').checked=cfg.allowPerbag!==false;$('acash').checked=cfg.allowCash!==false;$('anodl').checked=!!cfg.noPayDeadline;$('aovr').checked=cfg.allowOverride!==false;$('afb').checked=!!cfg.forceBase;$('afbu').textContent=cfg.base||'';$('dl').value=nlD(cfg.deadline.slice(0,10))+cfg.deadline.slice(10);$('dates').value=cfg.dates.map(nlD).join('\n');$('slots').value=cfg.slots.map(s=>fs(s).replace(/\s*uur\s*$/i,'')).join('\n');valSlots(false);valDates(false);
+  $('cap').value=cfg.cap;$('ob').value=cfg.overbag||3;$('kjv').value=cfg.kijkVooruit==null?45:cfg.kijkVooruit;$('wku').value=cfg.wijzigKraamUren==null?24:cfg.wijzigKraamUren;$('wal').checked=!!cfg.wachtAltijd;$('sgp').value=cfg.sugarPer==null?6:cfg.sugarPer;$('sgg').value=cfg.sugarGroup==null?'bollen':cfg.sugarGroup;$('bnl').value=cfg.bonLogo||'';$('bni').value=cfg.iconUrl||'';$('bnt').value=cfg.bonTip||'';$('bng').value=cfg.bonGroet||'';$('bnf').value=cfg.bonFoot||'';$('sgh').textContent='Groepen nu: '+([...new Set(cfg.products.map(p=>p.group).filter(Boolean))].join(', ')||'geen')+'.';$('anote').checked=cfg.allowNote!==false;$('apb').checked=cfg.allowPerbag!==false;$('acash').checked=cfg.allowCash!==false;$('anodl').checked=!!cfg.noPayDeadline;$('aovr').checked=cfg.allowOverride!==false;$('afb').checked=!!cfg.forceBase;$('afbu').textContent=cfg.base||'';$('dl').value=nlD(cfg.deadline.slice(0,10))+cfg.deadline.slice(10);$('dates').value=cfg.dates.map(nlD).join('\n');$('slots').value=cfg.slots.map(s=>fs(s).replace(/\s*uur\s*$/i,'')).join('\n');valSlots(false);valDates(false);
   cfg.products.forEach(p=>addP(p));
 }
 const fin=o=>o.done||o.status==='cancelled'; // afgehandeld: afgehaald of geannuleerd
@@ -65,7 +65,11 @@ const fs=s=>{s=String(s).replace(/(\d{1,2})\.(\d{2})/g,'$1:$2');return /^\d{1,2}
 const adjCents=()=>Math.round((parseFloat(($('madj').value||'0').replace(',','.'))||0)*100);
 const mstFree=()=>{const st=$('mst');delete st.dataset.prev;st.disabled=false};
 async function mtot(){
-  const q=await api('api/quote','POST',{items:itemsFrom()}), want=adjCents(), adj=Math.max(0,Math.min(want,q.total));
+  const q=await api('api/quote','POST',{items:itemsFrom()});
+  if(document.activeElement===$('madj'))$('madjp').value=''; // bedrag in euro ingevuld: het percentage vervalt
+  const pc=Math.max(0,Math.min(100,parseFloat(($('madjp').value||'0').replace(',','.'))||0));
+  if(pc)$('madj').value=(Math.round(q.total*pc/100)/100).toFixed(2).replace('.',','); // percentage: wordt omgerekend naar euro's en volgt het totaal
+  const want=adjCents(), adj=Math.max(0,Math.min(want,q.total));
   if(want!==adj&&document.activeElement!==$('madj'))$('madj').value=adj?(adj/100).toFixed(2).replace('.',','):''; // korting nooit hoger dan het bedrag en nooit negatief
   const zero=q.total-adj<1&&q.total>0, st=$('mst');
   if(zero){if(!st.dataset.prev)st.dataset.prev=st.value;st.value='paid';st.disabled=true}else if(st.dataset.prev!==undefined){st.value=st.dataset.prev;delete st.dataset.prev;st.disabled=false}
@@ -152,7 +156,7 @@ function jumpTo(id){ // snelmenu bovenaan: klapt het blok open en scrolt ernaart
 }
 function resetForm(){
   editId=null;
-  ['mn','mp','me','mcd','mct','madj','mnote','bzc','bza','bzs','bzp','bzt','bzk','bzb','bzr'].forEach(i=>$(i).value='');mstFree();$('mbz').checked=false;$('mbzf').hidden=true;$('mf').checked=false;$('mst').value='';$('mkeep').disabled=$('mkeep').hidden=true;
+  ['mn','mp','me','mcd','mct','madj','madjp','mnote','bzc','bza','bzs','bzp','bzt','bzk','bzb','bzr'].forEach(i=>$(i).value='');mstFree();$('mbz').checked=false;$('mbzf').hidden=true;$('mf').checked=false;$('mst').value='';$('mkeep').disabled=$('mkeep').hidden=true;
   document.querySelectorAll('#mi input').forEach(i=>i.value='');
   $('ms').value='';$('md').value='';whenSum();
   $('ftitle').textContent='Nieuwe bestelling invoeren';$('fsub').hidden=false;$('editbar').hidden=true;$('mcancel').hidden=true;$('msave').textContent='Opslaan';
@@ -170,7 +174,7 @@ async function startEdit(id){
   whenSum();
   o.items.forEach(i=>{const e=document.querySelector(`[data-pcs="${i.id}"]`);if(e)e.value=i.qty;const b=document.querySelector(`[data-pb="${i.id}"]`);if(b&&o.perbag&&o.perbag[i.id])b.value=o.perbag[i.id]});
   $('mnote').value=o.note||'';
-  $('madj').value=o.adjust?(o.adjust/100).toFixed(2).replace('.',','):'';
+  $('madj').value=o.adjust?(o.adjust/100).toFixed(2).replace('.',','):'';$('madjp').value='';
   const keep=!(o.status==='paid'||o.status==='unpaid'); // 'Ongewijzigd' alleen tonen bij wijzigen van een bestelling met een andere status
   mstFree();$('mkeep').disabled=$('mkeep').hidden=!keep;if(keep)$('mkeep').selected=true;else $('mst').value=o.status==='unpaid'&&o.paypick?'pickup':o.status;
   $('ftitle').textContent='Bestelling #'+id+' wijzigen';$('fsub').hidden=true;$('dtff').open=true;
@@ -602,7 +606,7 @@ async function save(){
   if(!dts.length||!sls.length){$('grpdag').open=true;await UI.alert('Vul minstens één afhaaldag en één tijdblok in.');return}
   const caps={};
   document.querySelectorAll('#capt input').forEach(i=>{if(i.value.trim()!==''&&+i.value!==+$('cap').value)(caps[i.dataset.d]=caps[i.dataset.d]||{})[i.dataset.t]=Math.max(0,parseInt(i.value,10)||0)});
-  await api('api/admin/settings','PUT',{cap:+$('cap').value,overbag:Math.max(1,parseInt($('ob').value,10)||3),kijkVooruit:Math.max(0,Math.min(600,parseInt($('kjv').value,10)||0)),wachtAltijd:$('wal').checked,sugarPer:Math.max(0,parseInt($('sgp').value,10)||0),sugarGroup:$('sgg').value.trim(),bonLogo:$('bnl').value.trim(),iconUrl:$('bni').value.trim(),bonTip:$('bnt').value,bonGroet:$('bng').value,bonFoot:$('bnf').value,allowNote:$('anote').checked,allowPerbag:$('apb').checked,allowCash:$('acash').checked,noPayDeadline:$('anodl').checked,allowOverride:$('aovr').checked,forceBase:$('afb').checked,caps,deadline:dlv,dates:dts,slots:sls,products});
+  await api('api/admin/settings','PUT',{cap:+$('cap').value,overbag:Math.max(1,parseInt($('ob').value,10)||3),kijkVooruit:Math.max(0,Math.min(600,parseInt($('kjv').value,10)||0)),wijzigKraamUren:Math.max(0,Math.min(720,parseInt($('wku').value,10)||0)),wachtAltijd:$('wal').checked,sugarPer:Math.max(0,parseInt($('sgp').value,10)||0),sugarGroup:$('sgg').value.trim(),bonLogo:$('bnl').value.trim(),iconUrl:$('bni').value.trim(),bonTip:$('bnt').value,bonGroet:$('bng').value,bonFoot:$('bnf').value,allowNote:$('anote').checked,allowPerbag:$('apb').checked,allowCash:$('acash').checked,noPayDeadline:$('anodl').checked,allowOverride:$('aovr').checked,forceBase:$('afb').checked,caps,deadline:dlv,dates:dts,slots:sls,products});
   const nj=await api('api/admin/settings/notify','PUT',{email:nm});if(nj&&nj.err){await UI.alert(nj.err);return}
   closeSettings();$('setmsg').textContent='Instellingen opgeslagen ✔ (ververs de pagina als u dagen of tijdblokken heeft gewijzigd)';load();
 }

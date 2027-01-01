@@ -757,7 +757,7 @@ function create($b, $manual, $method, $status, $source) {
     return ['id' => $id, 'token' => $token, 'total' => $o['total']];
 }
 // Bestelling corrigeren (admin): herberekent met de huidige prijzen; capaciteit wordt niet gecontroleerd
-function updateOrder($id, $b) {
+function updateOrder($id, $b, $auto = false) { // $auto: door de klant zelf gestart (de server bepaalt dan zelf hoe het verschil wordt verrekend)
     global $ME;
     $o = parseOrder($b, true);
     if (isset($o['err'])) return $o;
@@ -773,13 +773,13 @@ function updateOrder($id, $b) {
         if ($reinv) $sup = supplementOf($cur, $o); // alleen extra producten erbij: aanvullende factuur, de bestaande factuur blijft geldig
         if ($reinv && empty($b['reinvoice'])) return ['need' => 'invoice', 'invno' => $cur['invno'], 'sup' => $sup ? 1 : 0];
     }
-    $set = null; $diff = 0; $how = '';
+    $set = null; $diff = 0; $how = ''; $mailed = false;
     if ($got !== null && $new !== (int)$cur['total'] && ($req === '' || $req === $old)) { // totaal gewijzigd en status niet bewust aangepast; bij een gelijk totaal blijft een openstaand verschil gewoon staan
         $diff = $new - $got;
         if ($diff === 0) $set = ['paid', null];
         else {
             $how = (string)($b['settle'] ?? '');
-            $isAdmin = ($ME[1] ?? '') === 'admin'; $mi = null;
+            $isAdmin = $auto || ($ME[1] ?? '') === 'admin'; $mi = null;
             if ($diff < 0 && $isAdmin) { $mi = mollieInfo($cur); if (isset($mi['err']) || $mi['max'] < -$diff) $mi = null; }
             if ($how === '') return ['need' => 'settle', 'paid' => $got, 'total' => $new, 'diff' => $diff, 'mollie' => (bool)$mi];
             if ($diff > 0 && $how === 'cash') $set = ['paid', null];
@@ -800,16 +800,16 @@ function updateOrder($id, $b) {
         if ($set[0] === 'unpaid') q("update orders set paypick=1 where id=?", [$id]);
         elseif (isset($b['paypick'])) q("update orders set paypick=? where id=?", [(int)!!$b['paypick'], $id]);
         $inv = $reinv ? reinvoice($cur, $o, $sup) : null;
-        if (!empty($b['mailchange']) && ($diff !== 0 || $reinv)) changeMail($id, $how, $diff, $got, $inv);
-        return ['ok' => true];
+        if (!empty($b['mailchange']) && ($diff !== 0 || $reinv)) { changeMail($id, $how, $diff, $got, $inv); $mailed = true; }
+        return ['ok' => true, 'mailed' => $mailed];
     }
     if (isset($b['paypick'])) q("update orders set paypick=? where id=?", [(int)!!$b['paypick'], $id]);
     if (in_array($b['status'] ?? '', ['paid', 'unpaid'])) { q("update orders set status=?, paid_amt=case when status=? then paid_amt else null end where id=? and status!='cancelled'", [$b['status'], $b['status'], $id]); q("update orders set paid_at=? where id=? and status='paid' and paid_at is null", [time(), $id]); }
     if (($b['status'] ?? '') === 'paid' && $old === 'unpaid') receipt($id, true, true); // betalingsbevestiging per mail
     $inv = $reinv ? reinvoice($cur, $o, $sup) : null;
     invEnsure($id); // bestelling is zakelijk geworden of hersteld: nog geen nummer? dan nu
-    if ($reinv && !empty($b['mailchange'])) changeMail($id, '', 0, 0, $inv);
-    return ['ok' => true];
+    if ($reinv && !empty($b['mailchange'])) { changeMail($id, '', 0, 0, $inv); $mailed = true; }
+    return ['ok' => true, 'mailed' => $mailed];
 }
 // Oude factuur crediteren en (bij een zakelijke bestelling) direct een nieuwe factuur laten maken; geeft [creditnummer, nieuw nummer]
 function reinvoice($cur, $o, $sup = null) {
@@ -1436,6 +1436,98 @@ if ($path === 'webhook' && $m === 'POST') {
     if ($row) syncPay($row);
     http_response_code(200); exit;
 }
+// --- Klant wijzigt of annuleert zelf (tot de bestel-deadline) ---
+function customerState($r) { // [mag wijzigen, mag annuleren, tot wanneer]
+    $until = closingAt((string)$r['date'], (string)$r['slot']);
+    $open = in_array($r['status'], ['paid', 'unpaid'], true) && empty($r['done']) && ($r['source'] ?? '') === 'online' && date('Y-m-d H:i') <= $until;
+    $cancel = $open && ($r['status'] === 'unpaid' || count(molPays($r)) > 0); // betaald aan de kraam (contant) kan niet online worden terugbetaald
+    return [$open && !(getS()['seasonStopped'] ?? false), $cancel, $until];
+}
+function customerLimit($kind) { // zelfde soort rem als bij het opzoeken: niet te vaak per uur, per adres
+    $ip = $_SERVER['REMOTE_ADDR'] ?? ''; q("delete from lookups where ts<?", [time() - 3600]);
+    if ((int)q("select count(*) from lookups where k=?", [$kind . ':' . $ip])->fetchColumn() >= 30) out(['err' => 'Te veel pogingen. Probeer het later nog eens.'], 429);
+    q("insert into lookups values(?,?)", [$kind . ':' . $ip, time()]);
+}
+function ownerSimple($subject, $html) { $to = notifyMail(); if ($to !== '') sendMail($to, $subject, $html . mailEnd()); }
+function custEdit($token, $b) {
+    global $ME;
+    $r = q("select * from orders where token=?", [$token])->fetch(PDO::FETCH_ASSOC);
+    if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
+    [$ed, , $until] = customerState($r);
+    if (!$ed) out(['err' => 'Wijzigen is niet meer mogelijk. Neem contact met ons op.'], 400);
+    customerLimit('w');
+    $ME = ['klant', 'klant', 0];
+    $items = []; foreach ((is_array($b['items'] ?? null) ? $b['items'] : []) as $id => $n) if ((int)$n > 0) $items[(string)$id] = (int)$n;
+    $in = ['name' => $r['name'], 'phone' => $r['phone'], 'email' => $r['email'], 'date' => (string)($b['date'] ?? ''), 'slot' => normSlot($b['slot'] ?? ''), 'items' => $items,
+        'biz' => json_decode((string)($r['biz'] ?? ''), true) ?: null, 'adjust' => (int)$r['adjust'], 'ext' => 'page', 'note' => (string)($b['note'] ?? $r['note'] ?? ''), 'perbag' => is_array($b['perbag'] ?? null) ? $b['perbag'] : (json_decode((string)($r['perbag'] ?? ''), true) ?: [])];
+    $o = parseOrder($in, false); // controle van producten, datum, tijdblok en of bestellen nog kan
+    if (isset($o['err'])) out(['err' => $o['err']], 400);
+    $s = getS(); $same = $o['date'] === $r['date'] && $o['slot'] === $r['slot'];
+    $old = []; foreach (json_decode((string)$r['items'], true) ?: [] as $l) $old[$l['id']] = ($old[$l['id']] ?? 0) + (int)$l['qty'];
+    if (used($o['date'], $o['slot']) - ($same ? 1 : 0) >= capOf($s, $o['date'], $o['slot'])) out(['err' => 'Dit tijdblok is vol, kies een ander blok.'], 400);
+    $gl = groupLimits($s); $now = usedPieces($o['date'], $o['slot']); $gm = groupMap($s); $mine = []; $delta = [];
+    foreach ($o['lines'] as $l) { $g = $gm[$l['id']] ?? $l['id']; $mine[$g] = ($mine[$g] ?? 0) + (int)$l['qty']; $dq = (int)$l['qty'] - ($old[$l['id']] ?? 0); if ($dq > 0) { $l['qty'] = $dq; $delta[] = $l; } }
+    if ($same) foreach ($old as $id => $n) { $g = $gm[$id] ?? $id; $now[$g] = max(0, ($now[$g] ?? 0) - $n); } // de eigen bestelling telt niet dubbel
+    foreach ($mine as $g => $n) if (isset($gl[$g]) && ($now[$g] ?? 0) + $n > $gl[$g]) out(['err' => 'Dit tijdblok is niet beschikbaar voor deze bestelling. Kies een ander tijdblok.'], 400);
+    if ($delta && ($se = stockError($s, $delta, false)) !== null) out(['err' => $se], 400);
+    $new = (int)$o['total']; $st = $r['status'];
+    $got = $st === 'paid' ? (($r['paid_amt'] ?? null) !== null ? (int)$r['paid_amt'] : (int)$r['total']) : (($st === 'unpaid' && ($r['paid_amt'] ?? null) !== null) ? (int)$r['paid_amt'] : null);
+    $settle = '';
+    if ($got !== null && $new !== (int)$r['total']) {
+        $diff = $new - $got;
+        if ($diff > 0) $settle = 'open'; // het verschil betaalt de klant nog (online of bij het afhalen)
+        elseif ($diff < 0) { // minder: automatisch terug via Mollie
+            $mi = mollieInfo($r);
+            if (isset($mi['err']) || $mi['max'] < -$diff) out(['err' => 'Het bedrag van deze bestelling kan online niet lager worden gemaakt, omdat er niet online voor is betaald. Neem contact met ons op.'], 400);
+            $settle = 'mollie';
+        } else $settle = 'cash';
+    }
+    $pay = $in; $pay['settle'] = $settle; $pay['reinvoice'] = true; $pay['mailchange'] = true;
+    $u = updateOrder((int)$r['id'], $pay, true);
+    if (isset($u['err'])) out($u, 400);
+    if (isset($u['need'])) out(['err' => 'Wijzigen is nu niet gelukt. Probeer het later nog eens.'], 409);
+    if ($settle === 'open') { // verschil nog te betalen: bij een wijziging kort voor de deadline mag dat ook bij de kraam, eerder moet het online (of vóór de deadline bij de kraam)
+        $uren = (int)($s['wijzigKraamUren'] ?? 24); $left = (strtotime((string)$until) - time()) / 3600;
+        q("update orders set paypick=? where id=?", [($uren > 0 && $left <= $uren) || !empty($r['paypick']) ? 1 : 0, $r['id']]);
+    }
+    if (empty($u['mailed'])) receipt((int)$r['id'], true); // geen wijzigingsmail verstuurd: dan de bijgewerkte bevestiging met bon
+    auditAs('klant', 'klant', 'Klant wijzigt bestelling', '#' . (int)$r['id'] . ' ' . $r['name']);
+    ownerSimple('Bestelling #' . (int)$r['id'] . ' gewijzigd door klant', '<p>' . h($r['name']) . ' heeft bestelling #' . (int)$r['id'] . ' zelf gewijzigd (afhalen ' . h($o['date']) . ', ' . h($o['slot']) . '; nieuw totaal ' . eur($new) . ').</p>');
+    out(['ok' => true]);
+}
+function custCancel($token) {
+    global $ME;
+    $r = q("select * from orders where token=?", [$token])->fetch(PDO::FETCH_ASSOC);
+    if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
+    [, $ca] = customerState($r);
+    if (!$ca) out(['err' => 'Annuleren is niet meer mogelijk. Neem contact met ons op.'], 400);
+    customerLimit('w');
+    $ME = ['klant', 'klant', 0]; $refund = 0;
+    if (molPays($r)) {
+        $mi = mollieInfo($r);
+        if (isset($mi['err'])) out(['err' => 'Annuleren lukt nu niet (geen verbinding met de betaaldienst). Probeer het zo nog eens.'], 502);
+        if ($mi['max'] > 0) { $rf = mollieRefundDo($r, $mi['max'], 'geannuleerd door klant'); if (isset($rf['err'])) out(['err' => 'Terugbetalen lukt nu niet, de bestelling is niet geannuleerd. Probeer het later nog eens of neem contact met ons op.'], 502); $refund = $mi['max']; }
+    }
+    q("update orders set status='cancelled', paid_amt=null, cancel_reason=? where id=?", ['Geannuleerd door klant', $r['id']]);
+    $cn = voidInvoiceOf((int)$r['id']);
+    if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) {
+        $ib = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'];
+        sendMail($r['email'], 'Bestelling #' . (int)$r['id'] . ' geannuleerd', '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling #' . (int)$r['id'] . ' is geannuleerd.</p>'
+            . ($refund > 0 ? '<p>Wij hebben <b>' . eur($refund) . '</b> teruggestort. Het staat meestal binnen enkele werkdagen weer op de rekening waarmee u heeft betaald; dit hangt af van uw bank.</p>' : '')
+            . ($cn ? '<p><a href="' . h($ib . '?no=' . urlencode($cn)) . '">Creditfactuur ' . h($cn) . '</a></p>' : '') . '<p>Heeft u vragen? Neem gerust contact met ons op.</p>' . mailEnd());
+    }
+    auditAs('klant', 'klant', 'Klant annuleert bestelling', '#' . (int)$r['id'] . ' ' . $r['name'] . ($refund > 0 ? ' terugbetaald ' . eur($refund) : ''));
+    ownerSimple('Bestelling #' . (int)$r['id'] . ' geannuleerd door klant', '<p>' . h($r['name']) . ' heeft bestelling #' . (int)$r['id'] . ' zelf geannuleerd' . ($refund > 0 ? ' (terugbetaald: ' . eur($refund) . ')' : '') . '.</p>');
+    out(['ok' => true, 'refunded' => $refund]);
+}
+if (preg_match('#^order/([0-9a-f]{24})/cancel$#', $path, $x) && $m === 'POST') custCancel($x[1]);
+if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x) && $m === 'PUT') custEdit($x[1], $body);
+if ($path === 'emailcheck' && $m === 'POST') { // is met dit e-mailadres al besteld? Alleen een ja/nee; afgeremd per IP-adres
+    $email = strtolower(trim((string)($body['email'] ?? '')));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) out(['exists' => false]);
+    customerLimit('m');
+    out(['exists' => (int)q("select count(*) from orders where lower(email)=? and status in ('paid','unpaid') and created>=?", [$email, (int)(getS()['seasonStart'] ?? 0)])->fetchColumn() > 0]);
+}
 // Bestelling opvragen kan alleen met de geheime code (24 willekeurige tekens) uit de link/QR
 if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     $r = q("select * from orders where token=?", [$x[1]])->fetch(PDO::FETCH_ASSOC);
@@ -1447,7 +1539,7 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     }
     if ($r['status'] === 'paid' || $r['status'] === 'unpaid')
         out(['state' => $r['status'], 'order' => view($r), 'company' => company(), 'deadline' => payDeadlineDate($r), 'payAtPickup' => payAtPick($r),
-            'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0,
+            'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0, 'canEdit' => customerState($r)[0], 'canCancel' => customerState($r)[1], 'editUntil' => customerState($r)[2],
             'done' => !empty($r['done']), 'doneAt' => (int)($r['done_at'] ?? 0), 'paidAt' => (int)($r['paid_at'] ?? 0)]);
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
@@ -2034,7 +2126,7 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
-        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wachtAltijd'] = !empty($body['wachtAltijd']);
+        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wijzigKraamUren'] = max(0, min(720, (int)($body['wijzigKraamUren'] ?? 24))); $body['wachtAltijd'] = !empty($body['wachtAltijd']);
         foreach (['iconUrl' => 500, 'bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
         if ($body['bonLogo'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['bonLogo'])) out(['err' => 'Ongeldig logo-adres. Gebruik bijvoorbeeld https://uwsite.nl/logo.png.'], 400);
         if ($body['iconUrl'] !== '' && !preg_match('#^(https?://\S+|[\w./-][^\s:]*)$#i', $body['iconUrl'])) out(['err' => 'Ongeldig adres van het pictogram. Gebruik bijvoorbeeld https://uwsite.nl/icoon.png.'], 400);
