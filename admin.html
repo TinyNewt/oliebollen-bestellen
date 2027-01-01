@@ -176,6 +176,27 @@
  <div><b id="wkn">…</b> kraambestellingen vandaag (<b id="wkact">…</b> nog open of klaar). Het volgende nummer wordt nu <b id="wknext">…</b>.</div>
  <div data-style="margin-top:8px"><button type="button" id="wk1" data-onclick="wkReset('today')" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Kraambestellingen van vandaag wissen</button> <button type="button" id="wk2" data-onclick="wkReset('all')" data-style="padding:8px 12px">Alle kraambestellingen wissen (ook eerdere dagen)</button> <span id="wkm"></span></div>
 </details>
+<details class="adm sg" id="oms"><summary data-style="cursor:pointer"><b>Omroep: muziek en nummers omroepen</b> <small class="sgd">aparte app voor Windows of Raspberry Pi</small></summary>
+ <p><small>Een aparte app (Windows of Raspberry Pi, zie <code>docs/omroep.md</code>) speelt muziek en roept een nummer om zodra het bij Klaar op het klantscherm komt. Er draait altijd maar een app tegelijk. Alles hieronder stelt u hier in; de app volgt vanzelf (binnen enkele seconden).</small></p>
+ <p id="omst" class="nt"></p>
+ <p><label><input type="checkbox" id="om-muziek"> <b>Muziek afspelen</b></label> &nbsp; <label><input type="checkbox" id="om-omroep"> <b>Nummers omroepen</b></label></p>
+ <div class="kcf">
+  <label for="om-vm">Volume muziek</label><span><input id="om-vm" type="range" min="0" max="100"> <b id="om-vmv"></b></span>
+  <label for="om-vs">Volume stem</label><span><input id="om-vs" type="range" min="0" max="100"> <b id="om-vsv"></b></span>
+  <label for="om-dm">Muziek tijdens omroep</label><span><input id="om-dm" type="range" min="0" max="100"> <b id="om-dmv"></b></span>
+  <small>De muziek gaat tijdens een omroep zachter naar dit percentage van het muziekvolume en daarna weer terug. 0 = stil.</small>
+  <label for="om-herhaal">Aantal keer omroepen</label><span><input id="om-herhaal" type="number" min="1" max="10"></span>
+  <small>1 = eenmalig. Een nummer wordt niet meer omgeroepen zodra het van het scherm is.</small>
+  <label for="om-interval">Tijd tussen herhalingen</label><span><input id="om-interval" type="number" min="10" max="600"> sec</span>
+  <label for="om-stem">Stem</label><span><select id="om-stem"></select></span>
+  <label for="om-tekst">Tekst</label><span><input id="om-tekst" type="text" maxlength="200" data-style="width:100%"></span>
+  <small><code>{nummer}</code> wordt het nummer, bijvoorbeeld "K 12".</small>
+  <label for="om-bron">Muziek komt van</label><span><select id="om-bron"><option value="map">Map op de pc of Pi met muziekbestanden</option><option value="stream">Internetradio of stream-link</option></select></span>
+  <label for="om-stream">Stream-adres</label><span><input id="om-stream" type="text" maxlength="500" placeholder="https://..." data-style="width:100%"></span>
+  <small>De map met muziek kiest u in de app zelf. Zorg dat u de rechten hebt om de muziek openbaar af te spelen.</small>
+ </div>
+ <p><button type="button" data-onclick="omSave()" data-style="padding:6px 10px">Omroep opslaan</button> <button type="button" data-onclick="omTest()" data-style="padding:6px 10px">Testomroep (nummer K 12)</button> <span id="omm" class="muted"></span></p>
+</details>
 <details class="adm sg" id="ksl"><summary data-style="cursor:pointer"><b>Klantscherm: slides en timing</b> <small class="sgd">slides, timing en live voorbeeld</small></summary>
 <div data-style="margin-top:8px"><small data-style="color:#555">Het klantscherm toont de nummers en wisselt dat af met slides over het hele scherm (koffie, weetjes en dergelijke). Hier stelt u in hoe vaak en hoe lang, en welke slides meedoen. De teksten zelf staan in de map templates/klantscherm; nieuwe bestanden daar doen vanzelf mee.</small></div>
 <h3 class="kh">Als er nummers op het scherm staan</h3>

@@ -1106,7 +1106,26 @@ const CAL=(()=>{
   scan(document.body);
   return {scan,upd};
 })();
-UI.reg({wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+// omroep: muziek en nummers omroepen (aparte app, docs/omroep.md)
+let OMT=null;
+function omVal(){[['vm','vMuziek'],['vs','vStem'],['dm','dempen']].forEach(([i,k])=>{$('om-'+i+'v').textContent=$('om-'+i).value+'%'})}
+async function omLoad(fill){
+  const r=await api('api/admin/omroep');if(!r||r.err){$('omm').textContent=(r&&r.err)||'Ophalen mislukt.';return}
+  const s=r.speler,on=s&&s.sec!=null&&s.sec<=15;
+  $('omst').textContent=!r.print?'De omroep staat uit: zet PRINT_KEY (minimaal 16 tekens) in config.php.':on?('Speler actief: '+s.naam+' (laatst gezien '+s.sec+' s geleden)'):(s&&s.naam?'Geen speler verbonden (laatste was '+s.naam+').':'Nog geen speler verbonden. Start de app op de pc of Pi.');
+  if(!fill)return;const c=r.cfg;
+  $('om-stem').innerHTML=Object.keys(r.stemmen).map(k=>`<option value="${esc(k)}">${esc(r.stemmen[k])}</option>`).join('');
+  $('om-muziek').checked=!!c.muziek;$('om-omroep').checked=!!c.omroep;$('om-vm').value=c.vMuziek;$('om-vs').value=c.vStem;$('om-dm').value=c.dempen;
+  $('om-herhaal').value=c.herhaal;$('om-interval').value=c.interval;$('om-stem').value=c.stem;$('om-tekst').value=c.tekst;$('om-bron').value=c.bron;$('om-stream').value=c.stream;omVal();
+}
+async function omSave(){
+  const j=await api('api/admin/omroep','PUT',{muziek:$('om-muziek').checked,omroep:$('om-omroep').checked,vMuziek:+$('om-vm').value,vStem:+$('om-vs').value,dempen:+$('om-dm').value,herhaal:+$('om-herhaal').value||1,interval:+$('om-interval').value||60,stem:$('om-stem').value,tekst:$('om-tekst').value,bron:$('om-bron').value,stream:$('om-stream').value.trim()});
+  $('omm').textContent=j&&j.ok?'Opgeslagen. De app volgt binnen enkele seconden.':((j&&j.err)||'Opslaan mislukt.');
+}
+async function omTest(){const j=await api('api/admin/omroep/test','POST',{});$('omm').textContent=j&&j.ok?'Testomroep gestuurd (met de opgeslagen instellingen). Sla eerst op als u iets gewijzigd hebt.':((j&&j.err)||'Mislukt.')}
+$('oms').addEventListener('toggle',()=>{clearInterval(OMT);if($('oms').open){omLoad(true);OMT=setInterval(()=>omLoad(false),5000)}});
+['om-vm','om-vs','om-dm'].forEach(i=>$(i).addEventListener('input',omVal));
+UI.reg({omSave,omTest,wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

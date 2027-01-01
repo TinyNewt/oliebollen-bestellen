@@ -1001,6 +1001,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/settings/notify' && $m === 'PUT') $a = ['Meldingsadres gewijzigd', trim((string)($b['email'] ?? '')) !== '' ? trim((string)$b['email']) : 'uitgezet'];
     elseif ($path === 'admin/settings/notify/test') $a = ['Testmelding verstuurd', ''];
     elseif ($path === 'admin/klant-instellingen' && $m === 'PUT') $a = ['Klantscherm-instellingen gewijzigd', ''];
+    elseif ($path === 'admin/omroep' && $m === 'PUT') $a = ['Omroep-instellingen gewijzigd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
     elseif ($path === 'admin/walkin/stock') $a = ['Kraamvoorraad gewijzigd', ''];
@@ -1048,15 +1049,7 @@ if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpag
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
 if ($path === 'kraam-page') { if (!whoAmI() && kraamKeyOk()) $ME = ['kraamscherm', 'pickup', 0]; else pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
 if ($path === 'klantscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('klantscherm.html'); exit; } // geen inlog: de pagina bevat geen gegevens
-if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIJKSCHERM_KEY in de link, of een ingelogde medewerker.
-    header('Cache-Control: no-store');
-    $w = whoAmI(); $given = (string)($_GET['key'] ?? ''); $keyOk = false;
-    foreach ([KLANT_KEY, KIJKSCHERM_KEY] as $k) if (strlen($k) >= 16 && hash_equals($k, $given)) $keyOk = true;
-    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => (strlen(KLANT_KEY) < 16 && strlen(KIJKSCHERM_KEY) < 16) ? 'Het klantscherm staat uit. Zet KLANT_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
-    $kc = klantCfg(); // timing en slides uit het beheer
-    $demo = ($w && $w[1] === 'admin' && in_array((string)($_GET['demo'] ?? ''), ['nummers', 'telaat', 'leeg'], true)) ? (string)$_GET['demo'] : ''; // live voorbeeld in het beheer: nepnummers, en eventueel de instellingen zoals ze nu in het formulier staan
-    if (!$demo) { $lk = (int)q("select v from settings where k='klantpoll'")->fetchColumn(); if (time() - $lk >= 10) q("insert or replace into settings(k,v) values('klantpoll',?)", [(string)time()]); } // levensteken van het klantscherm, voor de melding op /kraam (het voorbeeld in het beheer telt niet mee)
-    if ($demo && isset($_GET['kc']) && strlen((string)$_GET['kc']) < 8000 && is_array($dj = json_decode((string)$_GET['kc'], true))) $kc = klantParse($dj);
+function klantLijsten($kc) { // wat er nu op het klantscherm staat: [open (kraam), klaar, te-laat-online]; ook voor de omroep-app
     $today = date('Y-m-d'); $nowMin = (int)date('G') * 60 + (int)date('i'); $open = []; $ready = [];
     foreach (q("select nr,kind,status,created,ready_at from walkin where day=? and status in ('open','ready') order by (kind='S') desc,created,id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // aan de kraam besteld: K-nummer
         if ($r['status'] === 'ready') { if ((int)$kc['klaarmax'] > 0 && time() - (int)$r['ready_at'] > (int)$kc['klaarmax'] * 60) continue; $ready[] = [(int)$r['ready_at'], ['n' => walkNr($r), 't' => 'k']]; } // staat al te lang klaar (niet meegegeven gemeld): van het scherm else $open[] = [0, (int)$r['created'], ['n' => walkNr($r), 't' => 'k']];
@@ -1072,6 +1065,60 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     }
     usort($po, function ($a, $b) { return [$a[0], $a[1]] <=> [$b[0], $b[1]]; });
     usort($ready, function ($a, $b) { return $a[0] <=> $b[0]; });
+    return [$open, $ready, $po, $today];
+}
+// ---- Omroep: muziek en nummers omroepen (aparte app voor Windows en Linux/Pi, docs/omroep.md). Instellingen in het beheer (tabel settings, sleutel 'omroep'); er is altijd maar een speler actief. ----
+function omroepDef() {
+    return ['muziek' => true, 'omroep' => true, 'bron' => 'map', 'stream' => '', 'vMuziek' => 40, 'vStem' => 90, 'dempen' => 25, 'herhaal' => 1, 'interval' => 60,
+        'stem' => 'nl-NL-FennaNeural', 'tekst' => 'Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!'];
+}
+function omroepStemmen() { return ['nl-NL-FennaNeural' => 'Fenna (vrouw, Nederland)', 'nl-NL-ColetteNeural' => 'Colette (vrouw, Nederland)', 'nl-NL-MaartenNeural' => 'Maarten (man, Nederland)', 'nl-BE-DenaNeural' => 'Dena (vrouw, Belgie)', 'nl-BE-ArnaudNeural' => 'Arnaud (man, Belgie)']; }
+function omroepNorm($b, $cur) { // controleert en schoont de instellingen; velden die ontbreken houden hun huidige waarde (de speler kan zo alleen muziek aan/uit zetten)
+    $n = function ($k, $lo, $hi) use ($b, $cur) { return max($lo, min($hi, (int)($b[$k] ?? $cur[$k]))); };
+    $st = (string)($b['stem'] ?? $cur['stem']); $tk = trim(str_replace(["\r", "\n"], ' ', (string)($b['tekst'] ?? $cur['tekst']))); $sr = trim((string)($b['stream'] ?? $cur['stream']));
+    if ($sr !== '' && !preg_match('#^https?://\S{4,480}$#i', $sr)) out(['err' => 'Ongeldig adres van de stream. Gebruik bijvoorbeeld https://stream.voorbeeld.nl/radio.mp3.'], 400);
+    if ($tk === '' || mb_strlen($tk) > 200) out(['err' => 'De omroeptekst moet tussen 1 en 200 tekens lang zijn.'], 400);
+    return ['muziek' => array_key_exists('muziek', $b) ? !empty($b['muziek']) : (bool)$cur['muziek'], 'omroep' => array_key_exists('omroep', $b) ? !empty($b['omroep']) : (bool)$cur['omroep'],
+        'bron' => (($b['bron'] ?? $cur['bron']) === 'stream') ? 'stream' : 'map', 'stream' => $sr, 'vMuziek' => $n('vMuziek', 0, 100), 'vStem' => $n('vStem', 0, 100), 'dempen' => $n('dempen', 0, 100),
+        'herhaal' => $n('herhaal', 1, 10), 'interval' => $n('interval', 10, 600), 'stem' => isset(omroepStemmen()[$st]) ? $st : $cur['stem'], 'tekst' => $tk];
+}
+function omroepCfg() { $v = json_decode((string)q("select v from settings where k='omroep'")->fetchColumn(), true); $d = omroepDef(); return is_array($v) ? array_intersect_key($v, $d) + $d : $d; }
+function omroepSpreek($nr, $cfg) { // 'K12' wordt 'K 12' (de stem leest dan de letter en het getal apart), daarna de tekst uit het beheer
+    $z = preg_replace('/^([A-Za-z])(\d+)$/', '$1 $2', (string)$nr);
+    return str_replace('{nummer}', $z, (string)$cfg['tekst']);
+}
+function omroepActief() { $v = json_decode((string)q("select v from settings where k='omroep_actief'")->fetchColumn(), true); return is_array($v) ? $v : ['id' => '', 'naam' => '', 'seen' => 0]; }
+function omroepKey() { // de spelers gebruiken dezelfde sleutel als de bonprinters (PRINT_KEY)
+    header('Cache-Control: no-store');
+    $given = (string)($_SERVER['HTTP_X_PRINT_KEY'] ?? ($_GET['key'] ?? ''));
+    if (!printOn() || !hash_equals(PRINT_KEY, $given)) { usleep(400000); out(['err' => printOn() ? 'Geen toegang: controleer de sleutel.' : 'De omroep staat uit. Zet PRINT_KEY (minimaal 16 tekens) in config.php.'], 403); }
+}
+if ($path === 'omroep/poll' && $m === 'GET') { // de speler belt elke paar seconden: wie is actief, de instellingen en wat er klaar staat
+    omroepKey();
+    $id = preg_replace('/[^a-z0-9]/i', '', (string)($_GET['id'] ?? '')); $naam = printerNaam($_GET['naam'] ?? '') ?: 'onbekend';
+    if (strlen($id) < 8) out(['err' => 'Ongeldige speler.'], 400);
+    $act = omroepActief(); $vrij = $act['id'] === '' || $act['id'] === $id || time() - (int)$act['seen'] > 15 || !empty($_GET['take']);
+    if ($vrij) { $act = ['id' => $id, 'naam' => $naam, 'seen' => time()]; q("insert or replace into settings(k,v) values('omroep_actief',?)", [json_encode($act)]); }
+    $cfg = omroepCfg(); $uit = ['now' => time(), 'tzoff' => (int)date('Z'), 'actief' => $vrij ? 1 : 0, 'door' => $vrij ? $naam : (string)$act['naam'], 'cfg' => $cfg];
+    if ($vrij) {
+        list($o, $ready) = klantLijsten(klantCfg()); $uit['klaar'] = [];
+        foreach ($ready as $x) $uit['klaar'][] = ['n' => $x[1]['n'], 'ts' => (int)$x[0], 'zeg' => omroepSpreek($x[1]['n'], $cfg)];
+        $t = json_decode((string)q("select v from settings where k='omroep_test'")->fetchColumn(), true);
+        $uit['test'] = (is_array($t) && time() - (int)$t['ts'] < 60) ? ['id' => (string)$t['id'], 'zeg' => omroepSpreek('K12', $cfg)] : null;
+    }
+    out($uit);
+}
+if ($path === 'omroep/set' && $m === 'POST') { omroepKey(); $cur = omroepCfg(); $new = omroepNorm(array_intersect_key((array)$body, ['muziek' => 1, 'omroep' => 1]), $cur); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($new)]); out(['ok' => true, 'cfg' => $new]); } // knoppen in de speler: alleen muziek en omroep aan/uit
+if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIJKSCHERM_KEY in de link, of een ingelogde medewerker.
+    header('Cache-Control: no-store');
+    $w = whoAmI(); $given = (string)($_GET['key'] ?? ''); $keyOk = false;
+    foreach ([KLANT_KEY, KIJKSCHERM_KEY] as $k) if (strlen($k) >= 16 && hash_equals($k, $given)) $keyOk = true;
+    if (!$keyOk && !($w && in_array($w[1], ['admin', 'staff', 'pickup'], true))) { usleep(400000); out(['err' => (strlen(KLANT_KEY) < 16 && strlen(KIJKSCHERM_KEY) < 16) ? 'Het klantscherm staat uit. Zet KLANT_KEY (minimaal 16 tekens) in config.php.' : 'Geen toegang: controleer de sleutel in de link.'], 403); }
+    $kc = klantCfg(); // timing en slides uit het beheer
+    $demo = ($w && $w[1] === 'admin' && in_array((string)($_GET['demo'] ?? ''), ['nummers', 'telaat', 'leeg'], true)) ? (string)$_GET['demo'] : ''; // live voorbeeld in het beheer: nepnummers, en eventueel de instellingen zoals ze nu in het formulier staan
+    if (!$demo) { $lk = (int)q("select v from settings where k='klantpoll'")->fetchColumn(); if (time() - $lk >= 10) q("insert or replace into settings(k,v) values('klantpoll',?)", [(string)time()]); } // levensteken van het klantscherm, voor de melding op /kraam (het voorbeeld in het beheer telt niet mee)
+    if ($demo && isset($_GET['kc']) && strlen((string)$_GET['kc']) < 8000 && is_array($dj = json_decode((string)$_GET['kc'], true))) $kc = klantParse($dj);
+    list($open, $ready, $po, $today) = klantLijsten($kc); $nowMin = (int)date('G') * 60 + (int)date('i');
     if ($demo) { // voorbeeld: alleen nepnummers, de echte bestellingen doen niet mee
         $nu = time(); $open = []; $po = []; $ready = [];
         if ($demo !== 'leeg') {
@@ -1906,8 +1953,11 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
     out(['err' => 'Niet gevonden'], 404);
 }
 if (strpos($path, 'admin/') === 0) {
-    $adminOnly = preg_match('#^admin/(season|settings|link|users|log|walkin|klant-instellingen)#', $path) && !($path === 'admin/links' && $m === 'GET');
+    $adminOnly = preg_match('#^admin/(season|settings|link|users|log|walkin|klant-instellingen|omroep)#', $path) && !($path === 'admin/links' && $m === 'GET');
     if ($adminOnly) authAdmin(); elseif ($m === 'GET') auth(); else auth(['admin', 'staff']); // alleen lezen mag alleen GET
+    if ($path === 'admin/omroep' && $m === 'GET') { $a = omroepActief(); out(['cfg' => omroepCfg(), 'stemmen' => omroepStemmen(), 'speler' => ['naam' => (string)$a['naam'], 'sec' => $a['seen'] ? time() - (int)$a['seen'] : null], 'print' => printOn() ? 1 : 0]); }
+    if ($path === 'admin/omroep' && $m === 'PUT') { $new = omroepNorm((array)$body, omroepCfg()); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($new)]); out(['ok' => true]); }
+    if ($path === 'admin/omroep/test' && $m === 'POST') { q("insert or replace into settings(k,v) values('omroep_test',?)", [json_encode(['id' => bin2hex(random_bytes(6)), 'ts' => time()])]); out(['ok' => true]); }
     if ($path === 'admin/klant-instellingen' && $m === 'GET') {
         $kc = klantCfg(); $sl = [];
         foreach (klantSlides() as $n => $l) {
