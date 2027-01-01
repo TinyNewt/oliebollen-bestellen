@@ -250,8 +250,10 @@
     var lists = JSON.stringify([D.open, D.ready]), changed = lastLists !== null && lastLists !== lists, ovWas = vbShown;
     lastLists = lists;
     if (changed) { holdUntil = t + inst().pauze * 1000; if (vbShown && vbIdx < vbList.length) vbHide(true); }
-    var s = JSON.stringify([D.open, D.ready, nw, rst]);
+    var wt = (D.wacht && D.wacht.on) ? +D.wacht.min || 0 : 0; // geschatte wachttijd, zolang er een wachtrij is
+    var s = JSON.stringify([D.open, D.ready, nw, rst, wt]);
     if (s === sig) return; sig = s;
+    $('wtl').hidden = !wt; if (wt) $('wtl').innerHTML = 'Wachttijd ca. <b>' + wt + '</b> minuten';
     $('bs').hidden = !D.open.length; $('busy').className = 'chips' + (D.open.length ? '' : ' c'); $('rdy').className = 'chips' + (rst ? ' c' : '');
     var before = firstDraw ? null : snap(); firstDraw = false;
     balance();

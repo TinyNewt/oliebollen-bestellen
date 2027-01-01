@@ -42,6 +42,9 @@ svg{display:block}
 .rdy .pt{color:#7dffa8}
 .pm{font-size:2.6vh;font-weight:700;color:#ffd77a}
 .sb{font-size:2.3vh;color:#cfd3f5;margin:.2vh 0 1vh}
+.wtl{-webkit-flex:0 0 auto;flex:0 0 auto;background:#ffd24d;color:#3a2100;border-radius:1.6vh;padding:.8vh 1.2vw;margin:.4vh 0 1vh;text-align:center;font-size:3.6vh;font-weight:800;line-height:1.15;box-shadow:0 0 2.4vh rgba(255,210,77,.5)}
+.wtl b{font-size:1.25em}
+@media (orientation:portrait){.wtl{font-size:3vh}}
 .chips{-webkit-flex:1 1 0;flex:1 1 0;min-height:0;overflow:hidden;position:relative;font-size:60px;line-height:1.1;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:flex-start;align-content:flex-start}
 .chips.c{-webkit-align-content:center;align-content:center}
 .ch{display:block;margin:0 .22em .22em 0;padding:.04em .3em .08em;border-radius:.3em;font-weight:800;background:#f4c04e;color:#3a2200;box-shadow:0 .06em 0 rgba(0,0,0,.35)}

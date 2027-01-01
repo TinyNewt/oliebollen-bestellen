@@ -1083,9 +1083,10 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     // Zuinig met mobiel internet: de meldingen en de tekst rechts (samen zo'n 60 KB) veranderen bijna nooit. Het scherm onthoudt ze en geeft in ?tv= het versienummer door; klopt dat, dan blijven ze weg uit het antwoord. Een ouder scherm zonder tv krijgt alles.
     $vast = ['rechts' => tpl('klantscherm/klantscherm-rechts'), 'meldingen' => $meldingen];
     $tv = substr(md5(json_encode($vast)), 0, 12);
+    $wi2 = $open ? wachtInfo($kc, $open) : null; $wachtOn = $wi2 && ($wi2['on'] || !empty(getS()['wachtAltijd']));
     $tekst = ['onderaan' => array_slice($onder, 0, 30)];
     if ((string)($_GET['tv'] ?? '') !== $tv) $tekst += $vast;
-    outGz(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tv' => $tv, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60), 'extra' => $extra]);
+    outGz(['now' => time(), 'tzoff' => (int)date('Z'), 'today' => $today, 'inst' => $inst, 'tv' => $tv, 'tekst' => $tekst, 'open' => array_slice($out, 0, 60), 'ready' => array_slice(array_map(function ($x) { return $x[1]; }, $ready), 0, 60), 'extra' => $extra, 'wacht' => ['on' => $wachtOn ? 1 : 0, 'min' => $wi2 ? $wi2['min'] : 0]]);
 }
 if ($path === 'manifest' && $m === 'GET') { // app-gegevens, zodat "Toevoegen aan startscherm" een app zonder adresbalk maakt. Geen gegevens: het geeft alleen de link terug die de pagina zelf opgaf.
     $u = (string)($_GET['u'] ?? '');
