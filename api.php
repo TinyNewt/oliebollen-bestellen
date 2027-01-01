@@ -189,7 +189,7 @@ function klantDef() {
     $c = function ($n, $d) { return defined($n) ? constant($n) : $d; };
     $eo = (int)$c('KLANT_TELAAT_ONLINE_BEURTEN', 4); $ek = (int)$c('KLANT_TELAAT_KRAAM_BEURTEN', 5);
     return ['poll' => (int)$c('KLANT_VERVERS', 5), 'beurt' => (int)$c('KLANT_BEURT_SEC', 60), 'duur' => (int)$c('KLANT_MELDING_DUUR', 10), 'overzicht' => (int)$c('KLANT_OVERZICHT_DUUR', 0),
-        'pauze' => (int)$c('KLANT_MELDING_PAUZE', 15), 'wissel' => (int)$c('KLANT_TEKST_WISSEL', 7), 'nieuw' => (int)$c('KLANT_NIEUW_DUUR', 30), 'leeg' => (bool)$c('KLANT_LEEG_MELDINGEN', true), 'leegduur' => (int)$c('KLANT_LEEG_DUUR', 20),
+        'pauze' => (int)$c('KLANT_MELDING_PAUZE', 15), 'wissel' => (int)$c('KLANT_TEKST_WISSEL', 7), 'nieuw' => (int)$c('KLANT_NIEUW_DUUR', 30), 'klaarmax' => 15, 'leeg' => (bool)$c('KLANT_LEEG_MELDINGEN', true), 'leegduur' => (int)$c('KLANT_LEEG_DUUR', 20),
         'online' => ['on' => $eo > 0, 'k' => max(2, min(100, $eo ?: 4)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_ONLINE_VANAF', 1)), 'altijd' => false],
         'kraam' => ['on' => $ek > 0, 'k' => max(2, min(100, $ek ?: 5)), 'min' => max(1, (int)$c('KLANT_TELAAT_KRAAM_MIN', 15)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_KRAAM_VANAF', 1))], 'slides' => []];
 }
@@ -213,7 +213,7 @@ function wachtScherm() { // voor het kijkscherm en het kraamscherm: ['on' => 1 z
 function klantCfg() {
     $d = klantDef(); $v = json_decode((string)q("select v from settings where k='klant'")->fetchColumn(), true);
     if (!is_array($v)) return $d;
-    foreach (['poll', 'beurt', 'duur', 'overzicht', 'pauze', 'wissel', 'nieuw', 'leeg', 'leegduur'] as $k) if (array_key_exists($k, $v)) $d[$k] = $v[$k];
+    foreach (['poll', 'beurt', 'duur', 'overzicht', 'pauze', 'wissel', 'nieuw', 'klaarmax', 'leeg', 'leegduur'] as $k) if (array_key_exists($k, $v)) $d[$k] = $v[$k];
     foreach (['online', 'kraam'] as $k) if (isset($v[$k]) && is_array($v[$k])) $d[$k] = array_intersect_key($v[$k], $d[$k]) + $d[$k];
     if (isset($v['slides']) && is_array($v['slides'])) foreach ($v['slides'] as $n => $x) if (is_array($x)) $d['slides'][$n] = ['on' => !empty($x['on']), 'k' => (int)($x['k'] ?? 0), 'd' => (int)($x['d'] ?? 0)];
     return $d;
@@ -221,7 +221,7 @@ function klantCfg() {
 function klantParse($body) { // controleert en schoont de klantscherm-instellingen (opslaan en live voorbeeld); stopt met een foutmelding als iets niet klopt
     $n = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
     $o = ['poll' => $n($body['poll'] ?? 5, 2, 60), 'beurt' => $n($body['beurt'] ?? 60, 0, 3600), 'duur' => $n($body['duur'] ?? 10, 3, 300), 'overzicht' => (int)($body['overzicht'] ?? 0) > 0 ? $n($body['overzicht'], 3, 3600) : 0,
-        'pauze' => $n($body['pauze'] ?? 15, 0, 300), 'wissel' => $n($body['wissel'] ?? 7, 3, 60), 'nieuw' => $n($body['nieuw'] ?? 30, 0, 300), 'leeg' => !empty($body['leeg']), 'leegduur' => $n($body['leegduur'] ?? 20, 3, 300),
+        'pauze' => $n($body['pauze'] ?? 15, 0, 300), 'wissel' => $n($body['wissel'] ?? 7, 3, 60), 'nieuw' => $n($body['nieuw'] ?? 30, 0, 300), 'klaarmax' => $n($body['klaarmax'] ?? 15, 0, 240), 'leeg' => !empty($body['leeg']), 'leegduur' => $n($body['leegduur'] ?? 20, 3, 300),
         'online' => ['on' => !empty($body['online']['on']), 'k' => $n($body['online']['k'] ?? 4, 2, 100), 'vanaf' => $n($body['online']['vanaf'] ?? 1, 1, 50), 'altijd' => !empty($body['online']['altijd'])],
         'kraam' => ['on' => !empty($body['kraam']['on']), 'k' => $n($body['kraam']['k'] ?? 5, 2, 100), 'min' => $n($body['kraam']['min'] ?? 15, 1, 240), 'vanaf' => $n($body['kraam']['vanaf'] ?? 1, 1, 50)], 'slides' => []];
     if ($o['beurt'] > 0 && $o['overzicht'] === 0 && $o['duur'] >= $o['beurt']) out(['err' => 'Een slide moet korter duren dan een beurt (nu duurt een slide ' . $o['duur'] . ' en een beurt ' . $o['beurt'] . ' seconden).'], 400);
@@ -1059,7 +1059,7 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     if ($demo && isset($_GET['kc']) && strlen((string)$_GET['kc']) < 8000 && is_array($dj = json_decode((string)$_GET['kc'], true))) $kc = klantParse($dj);
     $today = date('Y-m-d'); $nowMin = (int)date('G') * 60 + (int)date('i'); $open = []; $ready = [];
     foreach (q("select nr,kind,status,created,ready_at from walkin where day=? and status in ('open','ready') order by (kind='S') desc,created,id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // aan de kraam besteld: K-nummer
-        if ($r['status'] === 'ready') $ready[] = [(int)$r['ready_at'], ['n' => walkNr($r), 't' => 'k']]; else $open[] = [0, (int)$r['created'], ['n' => walkNr($r), 't' => 'k']];
+        if ($r['status'] === 'ready') { if ((int)$kc['klaarmax'] > 0 && time() - (int)$r['ready_at'] > (int)$kc['klaarmax'] * 60) continue; $ready[] = [(int)$r['ready_at'], ['n' => walkNr($r), 't' => 'k']]; } // staat al te lang klaar (niet meegegeven gemeld): van het scherm else $open[] = [0, (int)$r['created'], ['n' => walkNr($r), 't' => 'k']];
     }
     $po = [];
     foreach (q("select id,slot,status,packed_at,paypick from orders where date=? and done=0 and status in ('paid','unpaid') order by id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // online bestellingen: #-nummer

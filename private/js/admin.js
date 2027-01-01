@@ -927,7 +927,7 @@ document.addEventListener('keydown',e=>{
 
 // voorbeeld van de klantscherm-slides (uitklapmenu boven de links)
 let KSL=null;
-const KCN=['poll','duur','pauze','wissel','nieuw','leegduur'];
+const KCN=['poll','duur','pauze','wissel','nieuw','klaarmax','leegduur'];
 function ksRonde(){const o=parseInt($('kc-overzicht').value,10)||0,d=parseInt($('kc-duur').value,10)||0;$('kc-ronde').textContent=$('kc-slides').checked?(o>0&&d>0?'Een hele ronde duurt '+(o+d)+' seconden: '+o+' alleen de nummers, daarna '+d+' een slide.':''):'Er komen geen slides, alleen de nummers.'}
 async function ksSettings(){ // timing en slides uit het beheer laden
   const r=await api('api/admin/klant-instellingen');
