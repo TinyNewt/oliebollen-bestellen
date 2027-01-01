@@ -209,8 +209,8 @@ function show(j){
     <p class="np"><button class="btn" data-onclick="print()">Bon afdrukken</button>${o.biz?` <a class="btn" href="api/invoice/${o.token}" target="_blank">Factuur bekijken / PDF</a>`:''}</p>
     ${!dn&&(j.canEdit||j.canCancel)?`<div class="card np" id="edc"><b>Bestelling wijzigen of annuleren</b><br><small>Dat kan tot ${esc(day(String(j.editUntil).slice(0,10)))}, ${esc(String(j.editUntil).slice(11,16))} uur.${o.biz?' Bij een zakelijke bestelling wijzigt ook de factuur: u krijgt dan per e-mail een aanvullende of nieuwe factuur.':''}</small><br>${j.canEdit?`<button class="btn" data-onclick="editOpen()">Bestelling wijzigen</button>`:''}${j.canCancel?` <button class="btn" data-style="background:#fff;color:#a8161b" data-onclick="cancelOrder()">Bestelling annuleren</button>`:''}<div id="edf"></div></div>`:''}
     ${o.email&&!dn?`<p class="np">Uw bevestiging en bon is per e-mail gestuurd naar <b>${esc(o.email)}</b> (kijk ook in uw spammap). Laat bij het afhalen de QR-code zien.</p>`:''}`;
-    if(!dn){const qr=qrcode(0,'M');qr.addData((cfg.base?cfg.base.replace(/\/$/,'')+'/':new URL('./',location.href).href)+'?o='+o.token); // het ingestelde BASE_URL, niet het adres in de adresbalkqr.make();
-    $('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});}
+    if(!dn){const qr=qrcode(0,'M');qr.addData((cfg.base?cfg.base.replace(/\/$/,'')+'/':new URL('./',location.href).href)+'?o='+o.token); // het ingestelde BASE_URL, niet het adres in de adresbalk
+    qr.make();$('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});}
   }else if(j.state==='failed'){
     A.innerHTML=`<h2 class="err">✖ Uw bestelling is niet gelukt</h2>
     <p><b>De betaling is niet voltooid, daarom is uw bestelling niet geplaatst.</b> Er is geen geld van uw rekening afgeschreven.</p>
