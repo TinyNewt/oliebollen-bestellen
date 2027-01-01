@@ -1,14 +1,14 @@
-Onderwerp: {{onderwerp}} oliebollen bestelling A{{nr}}
+Onderwerp: {{onderwerp}} oliebollen bestelling #{{nr}}
 
 <div style="font:15px Arial,sans-serif;max-width:560px">
 <h2 style="color:#a8161b">Bedankt voor uw bestelling, {{naam}}!</h2>
 {{betaald_melding}}
 <p>Hieronder vindt u uw bon, op naam van <b>{{naam}}</b>. Laat bij het afhalen de QR-code zien.</p>
 <p><b>Afhalen: {{afhaaldag}}, {{tijdblok}}</b><br>Afhaaladres: <b><a href="{{kaartlink}}" target="_blank" rel="noopener" style="color:inherit">{{afhaaladres}}</a></b></p>
-<p style="background:#fff7dc;border:2px solid #e0b000;padding:8px 10px;margin:0 0 12px"><b>Online besteld? Geen rij nodig.</b> Loop direct naar het afhaalloket en laat uw QR-code zien. U hoeft niet aan te sluiten in de rij voor bestellingen ter plekke.</p>
+<p style="background:#fff7dc;border:2px solid #e0b000;padding:8px 10px;margin:0 0 12px"><b>Online besteld? Geen rij nodig.</b> Loop direct naar het afhaalloket en laat uw QR-code zien. U hoeft niet aan te sluiten in de rij voor bestellingen ter plekke.<br><b>Uw afhaalnummer: A{{nr}}</b></p>
 <div style="border:1px solid #ccc;padding:10px">
 <p style="margin:0 0 8px">{{bedrijf}}</p>
-<p style="margin:0 0 8px"><b>Bon A{{nr}}</b> · {{datum}}<br>Besteld door: <b>{{naam}}</b></p>
+<p style="margin:0 0 8px"><b>Bon #{{nr}}</b> · {{datum}}<br>Besteld door: <b>{{naam}}</b></p>
 <table width="100%" cellspacing="0">
 {{regels}}
 {{kortingen}}

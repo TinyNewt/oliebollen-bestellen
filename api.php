@@ -188,7 +188,7 @@ function klantDef() {
     $eo = (int)$c('KLANT_TELAAT_ONLINE_BEURTEN', 4); $ek = (int)$c('KLANT_TELAAT_KRAAM_BEURTEN', 5);
     return ['poll' => (int)$c('KLANT_VERVERS', 5), 'beurt' => (int)$c('KLANT_BEURT_SEC', 60), 'duur' => (int)$c('KLANT_MELDING_DUUR', 10), 'overzicht' => (int)$c('KLANT_OVERZICHT_DUUR', 0),
         'pauze' => (int)$c('KLANT_MELDING_PAUZE', 15), 'wissel' => (int)$c('KLANT_TEKST_WISSEL', 7), 'nieuw' => (int)$c('KLANT_NIEUW_DUUR', 30), 'leeg' => (bool)$c('KLANT_LEEG_MELDINGEN', true), 'leegduur' => (int)$c('KLANT_LEEG_DUUR', 20),
-        'online' => ['on' => $eo > 0, 'k' => max(2, min(100, $eo ?: 4)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_ONLINE_VANAF', 1))],
+        'online' => ['on' => $eo > 0, 'k' => max(2, min(100, $eo ?: 4)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_ONLINE_VANAF', 1)), 'altijd' => false],
         'kraam' => ['on' => $ek > 0, 'k' => max(2, min(100, $ek ?: 5)), 'min' => max(1, (int)$c('KLANT_TELAAT_KRAAM_MIN', 15)), 'vanaf' => max(1, (int)$c('KLANT_TELAAT_KRAAM_VANAF', 1))], 'slides' => []];
 }
 function klantSlideDef($b) { // beginwaarde van een slide: aan; herhaling uit config.php (KLANT_MELDING_<nr>_BEURTEN) of, voor slide 1, om de 3 beurten
@@ -220,7 +220,7 @@ function klantParse($body) { // controleert en schoont de klantscherm-instelling
     $n = function ($v, $lo, $hi) { return max($lo, min($hi, (int)$v)); };
     $o = ['poll' => $n($body['poll'] ?? 5, 2, 60), 'beurt' => $n($body['beurt'] ?? 60, 0, 3600), 'duur' => $n($body['duur'] ?? 10, 3, 300), 'overzicht' => (int)($body['overzicht'] ?? 0) > 0 ? $n($body['overzicht'], 3, 3600) : 0,
         'pauze' => $n($body['pauze'] ?? 15, 0, 300), 'wissel' => $n($body['wissel'] ?? 7, 3, 60), 'nieuw' => $n($body['nieuw'] ?? 30, 0, 300), 'leeg' => !empty($body['leeg']), 'leegduur' => $n($body['leegduur'] ?? 20, 3, 300),
-        'online' => ['on' => !empty($body['online']['on']), 'k' => $n($body['online']['k'] ?? 4, 2, 100), 'vanaf' => $n($body['online']['vanaf'] ?? 1, 1, 50)],
+        'online' => ['on' => !empty($body['online']['on']), 'k' => $n($body['online']['k'] ?? 4, 2, 100), 'vanaf' => $n($body['online']['vanaf'] ?? 1, 1, 50), 'altijd' => !empty($body['online']['altijd'])],
         'kraam' => ['on' => !empty($body['kraam']['on']), 'k' => $n($body['kraam']['k'] ?? 5, 2, 100), 'min' => $n($body['kraam']['min'] ?? 15, 1, 240), 'vanaf' => $n($body['kraam']['vanaf'] ?? 1, 1, 50)], 'slides' => []];
     if ($o['beurt'] > 0 && $o['overzicht'] === 0 && $o['duur'] >= $o['beurt']) out(['err' => 'Een slide moet korter duren dan een beurt (nu duurt een slide ' . $o['duur'] . ' en een beurt ' . $o['beurt'] . ' seconden).'], 400);
     foreach (klantSlides() as $nm => $l) if (strpos($nm, 'klantscherm-melding-') === 0 && isset($body['slides'][$nm]) && is_array($body['slides'][$nm])) {
@@ -349,7 +349,7 @@ function linkMailParts($lk) { // [onderwerp, html] van de linkmail
 function dupOrders($em) { // eerdere bestellingen van dit e-mailadres (dit seizoen), als regels voor de waarschuwing bij het mailen van een bestel-link
     $rows = q("select id, name, status, total, date, slot from orders where lower(email)=? and created>=? and (status in ('paid','unpaid') or (status='pending' and created>?)) order by id", [mb_strtolower(trim($em)), (int)(getS()['seasonStart'] ?? 0), time() - 1200])->fetchAll(PDO::FETCH_ASSOC);
     $st = ['paid' => 'betaald', 'unpaid' => 'nog te betalen', 'pending' => 'wacht op betaling'];
-    return array_map(function ($r) use ($st) { return 'A' . $r['id'] . ' ' . $r['name'] . ', ' . eur((int)$r['total']) . ', ' . ($st[$r['status']] ?? $r['status']) . ', afhalen ' . nl($r['date']) . ' ' . substr($r['date'], 0, 4) . ', ' . fslot($r['slot']); }, $rows);
+    return array_map(function ($r) use ($st) { return '#' . $r['id'] . ' ' . $r['name'] . ', ' . eur((int)$r['total']) . ', ' . ($st[$r['status']] ?? $r['status']) . ', afhalen ' . nl($r['date']) . ' ' . substr($r['date'], 0, 4) . ', ' . fslot($r['slot']); }, $rows);
 }
 function mailLink($lk, $email) { // eenmalige link per mail, met eigen begeleidende tekst
     [$subject, $html] = linkMailParts($lk);
@@ -848,7 +848,7 @@ function changeMail($id, $how, $diff, $got, $inv = null) {
         'btw_percentage' => $v['vatRate'], 'excl' => eur($v['excl']), 'btw' => eur($v['vat']), 'betaling' => $pay !== '' ? '<p>' . $pay . '</p>' : '', 'knop' => $knop, 'factuur' => $fac,
         'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])), 'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'link' => $link]);
     if ($html === '') return false; // sjabloon ontbreekt
-    return sendMail($r['email'], $subject !== '' ? $subject : 'Uw bestelling A' . (int)$r['id'] . ' is gewijzigd', $html);
+    return sendMail($r['email'], $subject !== '' ? $subject : 'Uw bestelling #' . (int)$r['id'] . ' is gewijzigd', $html);
 }
 // Alle betaalde Mollie-betalingen van een bestelling: de eerste (pay_id) plus eventuele aanvullende betalingen voor een bijbetaling
 function molPays($r) {
@@ -881,7 +881,7 @@ function mollieRefundDo($r, $amt, $why = '') {
     foreach (array_reverse($mi['per']) as [$id, $rem]) {
         if ($left < 1) break; $x = min($rem, $left); if ($x < 1) continue;
         $rf = mollie('payments/' . $id . '/refunds', ['amount' => ['currency' => 'EUR', 'value' => number_format($x / 100, 2, '.', '')],
-            'description' => 'Terugbetaling bestelling A' . $r['id'] . ($why !== '' ? ' - ' . $why : '')]);
+            'description' => 'Terugbetaling bestelling #' . $r['id'] . ($why !== '' ? ' - ' . $why : '')]);
         if (empty($rf['id'])) return ['err' => 'Mollie weigerde de terugbetaling: ' . ((string)($rf['detail'] ?? 'onbekende fout')) . '. ' . ($done > 0 ? 'Let op: ' . eur($done) . ' is al wel teruggestort; controleer het in Mollie.' : 'Er is niets terugbetaald.')];
         q("insert into refunds(order_id,rid,amount,status,ts,user,reason) values(?,?,?,?,?,?,?)", [$r['id'], $rf['id'], $x, (string)($rf['status'] ?? ''), time(), $ME[0] ?? '', $why]);
         q("update orders set refunded=coalesce(refunded,0)+? where id=?", [$x, $r['id']]);
@@ -896,7 +896,7 @@ function startPayment($r) {
     if ($amt < 1) return null;
     $p = mollie('payments', [
         'amount' => ['currency' => 'EUR', 'value' => number_format($amt / 100, 2, '.', '')],
-        'description' => 'Oliebollen bestelling A' . $r['id'] . ($top ? ' (restbedrag)' : ''),
+        'description' => 'Oliebollen bestelling #' . $r['id'] . ($top ? ' (restbedrag)' : ''),
         'redirectUrl' => BASE_URL . '/?o=' . $r['token'], 'webhookUrl' => BASE_URL . '/api/webhook']);
     if (empty($p['_links']['checkout']['href'])) return null;
     q($top ? "update orders set top_id=? where id=?" : "update orders set pay_id=? where id=?", [$p['id'], $r['id']]);
@@ -970,7 +970,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     if (preg_match('#^admin/order/(\d+)#', $path, $x)) $id = (int)$x[1];
     elseif (!empty($b['token']) && preg_match('/^[0-9a-f]{24}$/', (string)$b['token'])) $id = (int)q("select id from orders where token=?", [$b['token']])->fetchColumn();
     elseif (!empty($b['id'])) $id = (int)$b['id'];
-    $n = $id ? 'A' . $id : '';
+    $n = $id ? '#' . $id : '';
     if ($path === 'admin/order' && $m === 'POST') $a = ['Bestelling handmatig ingevoerd', (string)($b['name'] ?? '')];
     elseif (preg_match('#^admin/order/\d+/resend$#', $path)) $a = ['Bevestiging opnieuw gemaild ' . $n, ''];
     elseif (preg_match('#^admin/order/\d+/refund$#', $path)) $a = [(($b['how'] ?? '') === 'cash' ? 'Contant terugbetaald en geannuleerd ' : 'Terugbetaald via Mollie ') . $n, (string)($b['reason'] ?? '')];
@@ -1047,15 +1047,15 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
         $st = preg_match('/(\d{1,2})[.:](\d{2})/', (string)$r['slot'], $x) ? (int)$x[1] * 60 + (int)$x[2] : 0;
         $startTs = strtotime($today . ' ' . sprintf('%02d:%02d', intdiv($st, 60), $st % 60)); // begin van het afhaalblok
         // Online bestellingen horen niet op dit scherm, behalve als ze te laat zijn: blok is begonnen en nog niet ingepakt. Zodra zo'n bestelling alsnog is ingepakt, staat hij bij 'Klaar' tot hij is afgehaald.
-        if ($r['packed_at']) { if ((int)$r['packed_at'] >= $startTs) $ready[] = [(int)$r['packed_at'], ['n' => 'A' . $r['id'], 't' => 'p']]; continue; }
-        if ($st <= $nowMin) $po[] = [$st, (int)$r['id'], ['n' => 'A' . $r['id'], 't' => 'p']];
+        if ($r['packed_at']) { if ((int)$r['packed_at'] >= $startTs || (!empty($kc['online']['altijd']) && $st <= $nowMin + 15)) $ready[] = [(int)$r['packed_at'], ['n' => 'A' . $r['id'], 't' => 'p']]; continue; }
+        if ($st <= $nowMin + (!empty($kc['online']['altijd']) ? 15 : 0)) $po[] = [$st, (int)$r['id'], ['n' => 'A' . $r['id'], 't' => 'p']]; // met 'altijd tonen' ook 15 minuten voor het blok
     }
     usort($po, function ($a, $b) { return [$a[0], $a[1]] <=> [$b[0], $b[1]]; });
     usort($ready, function ($a, $b) { return $a[0] <=> $b[0]; });
     if ($demo) { // voorbeeld: alleen nepnummers, de echte bestellingen doen niet mee
         $nu = time(); $open = []; $po = []; $ready = [];
         if ($demo !== 'leeg') {
-            $ready = [[$nu - 120, ['n' => 'K39', 't' => 'k']], [$nu - 60, ['n' => '#110', 't' => 'p']]];
+            $ready = [[$nu - 120, ['n' => 'K39', 't' => 'k']], [$nu - 60, ['n' => 'A110', 't' => 'p']]];
             $ouder = $demo === 'telaat' ? max(1, (int)$kc['kraam']['min']) * 60 + 300 : 20; // 'telaat': zo lang aan het wachten dat de te-laat-melding meespeelt
             for ($i = 0, $nk = $demo === 'telaat' ? max(2, (int)$kc['kraam']['vanaf']) : 3; $i < $nk; $i++) $open[] = [0, $nu - $ouder - $i, ['n' => 'K' . (41 + $i), 't' => 'k']];
             if ($demo === 'telaat') for ($i = 0, $np = max(2, (int)$kc['online']['vanaf']); $i < $np; $i++) $po[] = [0, 112 + $i, ['n' => 'A' . (112 + $i), 't' => 'p']];
@@ -1082,7 +1082,7 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     $inst = ['poll' => $cl($kc['poll'], 2, 60), 'elke' => $elke, 'duur' => $elke ? $cl($kc['duur'], 3, max(3, $elke - 1)) : 0, 'pauze' => $cl($kc['pauze'], 0, 300), 'wissel' => $cl($kc['wissel'], 3, 60), 'nieuw' => $cl($kc['nieuw'], 0, 300), 'leeg' => $kc['leeg'] ? 1 : 0, 'leegduur' => $cl($kc['leegduur'], 3, 300), 'beurt' => $beurt, 'dx' => array_map(function ($d) use ($cl, $kc) { return $d > 0 ? max(0, $cl($d, 3, 300) - $cl($kc['duur'], 3, 300)) : 0; }, $dx)]; // dx: extra seconden per slide, boven op de gewone duur
     // 'Te laat'-meldingen: alleen zolang het speelt. Online bestellingen te laat (staan als #nummer bij 'Wordt gebakken'), of kraambestellingen die al langer dan KLANT_TELAAT_KRAAM_MIN minuten openstaan (met de verwachte wachttijd).
     $extra = []; $eo = $kc['online']['on'] ? (int)$kc['online']['k'] : 0; $ek = $kc['kraam']['on'] ? (int)$kc['kraam']['k'] : 0; // elke zoveelste beurt van de meldingen (2 tot 100, 0 = nooit), zoals KLANT_MELDING_<nummer>_BEURTEN
-    if ($eo > 0 && count($po) >= max(1, (int)$kc['online']['vanaf']) && ($h = trim(tpl('klantscherm/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
+    if ($eo > 0 && count(array_filter($po, function ($x) use ($nowMin) { return $x[0] <= $nowMin; })) >= max(1, (int)$kc['online']['vanaf']) && ($h = trim(tpl('klantscherm/klantscherm-telaat-online'))) !== '') $extra[] = ['h' => $h, 'k' => max(2, min(100, $eo))];
     if ($ek > 0 && $open) {
         $wi = wachtInfo($kc, $open);
         if ($wi['on']) {
@@ -1444,7 +1444,7 @@ if ($path === 'order' && $m === 'POST') {
     if ($lk && (int)$r['total'] < 1) { q("update orders set status='paid', paid_at=coalesce(paid_at,?) where id=?", [time(), $r['id']]); invEnsure((int)$r['id']); receipt((int)$r['id']); ownerNote((int)$r['id']); out(['ok' => true, 'token' => $r['token']]); } // 100% korting: niets te betalen
     $p = mollie('payments', [
         'amount' => ['currency' => 'EUR', 'value' => number_format($r['total'] / 100, 2, '.', '')],
-        'description' => 'Oliebollen bestelling A' . $r['id'],
+        'description' => 'Oliebollen bestelling #' . $r['id'],
         'redirectUrl' => BASE_URL . '/?o=' . $r['token'], 'webhookUrl' => BASE_URL . '/api/webhook']);
     if (empty($p['_links']['checkout']['href'])) {
         q("update orders set status='expired' where id=?", [$r['id']]);
@@ -1533,8 +1533,8 @@ function custEdit($token, $b) {
         q("update orders set paypick=? where id=?", [($uren > 0 && $left <= $uren) || !empty($r['paypick']) ? 1 : 0, $r['id']]);
     }
     if (empty($u['mailed'])) receipt((int)$r['id'], true); // geen wijzigingsmail verstuurd: dan de bijgewerkte bevestiging met bon
-    auditAs('klant', 'klant', 'Klant wijzigt bestelling', 'A' . (int)$r['id'] . ' ' . $r['name']);
-    ownerSimple('Bestelling A' . (int)$r['id'] . ' gewijzigd door klant', '<p>' . h($r['name']) . ' heeft bestelling A' . (int)$r['id'] . ' zelf gewijzigd (afhalen ' . h($o['date']) . ', ' . h($o['slot']) . '; nieuw totaal ' . eur($new) . ').</p>');
+    auditAs('klant', 'klant', 'Klant wijzigt bestelling', '#' . (int)$r['id'] . ' ' . $r['name']);
+    ownerSimple('Bestelling #' . (int)$r['id'] . ' gewijzigd door klant', '<p>' . h($r['name']) . ' heeft bestelling #' . (int)$r['id'] . ' zelf gewijzigd (afhalen ' . h($o['date']) . ', ' . h($o['slot']) . '; nieuw totaal ' . eur($new) . ').</p>');
     out(['ok' => true]);
 }
 function custCancel($token) {
@@ -1554,12 +1554,12 @@ function custCancel($token) {
     $cn = voidInvoiceOf((int)$r['id']);
     if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) {
         $ib = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'];
-        sendMail($r['email'], 'Bestelling A' . (int)$r['id'] . ' geannuleerd', '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling A' . (int)$r['id'] . ' is geannuleerd.</p>'
+        sendMail($r['email'], 'Bestelling #' . (int)$r['id'] . ' geannuleerd', '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling #' . (int)$r['id'] . ' is geannuleerd.</p>'
             . ($refund > 0 ? '<p>Wij hebben <b>' . eur($refund) . '</b> teruggestort. Het staat meestal binnen enkele werkdagen weer op de rekening waarmee u heeft betaald; dit hangt af van uw bank.</p>' : '')
             . ($cn ? '<p><a href="' . h($ib . '?no=' . urlencode($cn)) . '">Creditfactuur ' . h($cn) . '</a></p>' : '') . '<p>Heeft u vragen? Neem gerust contact met ons op.</p>' . mailEnd());
     }
-    auditAs('klant', 'klant', 'Klant annuleert bestelling', 'A' . (int)$r['id'] . ' ' . $r['name'] . ($refund > 0 ? ' terugbetaald ' . eur($refund) : ''));
-    ownerSimple('Bestelling A' . (int)$r['id'] . ' geannuleerd door klant', '<p>' . h($r['name']) . ' heeft bestelling A' . (int)$r['id'] . ' zelf geannuleerd' . ($refund > 0 ? ' (terugbetaald: ' . eur($refund) . ')' : '') . '.</p>');
+    auditAs('klant', 'klant', 'Klant annuleert bestelling', '#' . (int)$r['id'] . ' ' . $r['name'] . ($refund > 0 ? ' terugbetaald ' . eur($refund) : ''));
+    ownerSimple('Bestelling #' . (int)$r['id'] . ' geannuleerd door klant', '<p>' . h($r['name']) . ' heeft bestelling #' . (int)$r['id'] . ' zelf geannuleerd' . ($refund > 0 ? ' (terugbetaald: ' . eur($refund) . ')' : '') . '.</p>');
     out(['ok' => true, 'refunded' => $refund]);
 }
 if (preg_match('#^order/([0-9a-f]{24})/cancel$#', $path, $x) && $m === 'POST') custCancel($x[1]);
@@ -1868,6 +1868,7 @@ if (strpos($path, 'admin/') === 0) {
             elseif ($n === 'klantscherm-telaat-kraam') $sl[] = ['n' => $n, 'label' => 'Te laat: kraambestelling', 'kind' => 'kraam', 'on' => $kc['kraam']['on'], 'k' => $kc['kraam']['k'], 'x' => $kc['kraam']['min'], 'v' => $kc['kraam']['vanaf']];
             else { $c = klantSlideCfg($kc, $n); $sl[] = ['n' => $n, 'label' => $l, 'kind' => 'melding', 'on' => (bool)$c['on'], 'k' => (int)$c['k'], 'd' => (int)($c['d'] ?? 0)]; }
         }
+        $kc['onlineAltijd'] = !empty($kc['online']['altijd']);
         unset($kc['slides'], $kc['online'], $kc['kraam']);
         out(['cfg' => $kc, 'slides' => $sl]);
     }
@@ -2090,10 +2091,10 @@ if (strpos($path, 'admin/') === 0) {
         if (!filter_var($em, FILTER_VALIDATE_EMAIL)) out(['err' => 'Er is geen geldig e-mailadres bekend voor deze klant.'], 400);
         $lnk = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'] . '?no=' . urlencode($no);
         if ($kind === 'credit') { $ref = (string)q("select ref from invdocs where order_id=? and no=?", [$r['id'], $no])->fetchColumn();
-            $sub = 'Creditfactuur ' . $no . ' bij bestelling A' . (int)$r['id'];
-            $txt = '<p>Voor uw bestelling A' . (int)$r['id'] . ' is een creditfactuur opgemaakt. Hiermee vervalt factuur ' . h($ref) . '.</p><p><a href="' . h($lnk) . '">Creditfactuur ' . h($no) . '</a></p>'; }
-        else { $sub = 'Factuur ' . $no . ' bij bestelling A' . (int)$r['id'];
-            $txt = '<p>Hierbij de factuur voor uw bestelling A' . (int)$r['id'] . '.</p><p><a href="' . h($lnk) . '">Factuur ' . h($no) . '</a></p>'; }
+            $sub = 'Creditfactuur ' . $no . ' bij bestelling #' . (int)$r['id'];
+            $txt = '<p>Voor uw bestelling #' . (int)$r['id'] . ' is een creditfactuur opgemaakt. Hiermee vervalt factuur ' . h($ref) . '.</p><p><a href="' . h($lnk) . '">Creditfactuur ' . h($no) . '</a></p>'; }
+        else { $sub = 'Factuur ' . $no . ' bij bestelling #' . (int)$r['id'];
+            $txt = '<p>Hierbij de factuur voor uw bestelling #' . (int)$r['id'] . '.</p><p><a href="' . h($lnk) . '">Factuur ' . h($no) . '</a></p>'; }
         $ok = sendMail($em, $sub, '<p>Beste ' . h($r['name']) . ',</p>' . $txt . '<p>Heeft u vragen? Neem gerust contact met ons op.</p>' . mailEnd());
         out($ok ? ['ok' => true, 'to' => $em] : ['err' => 'Versturen mislukt.'], $ok ? 200 : 500);
     }
@@ -2107,7 +2108,7 @@ if (strpos($path, 'admin/') === 0) {
             $amt = ($r['paid_amt'] ?? null) !== null ? (int)$r['paid_amt'] : (int)$r['total'];
             q("insert into refunds(order_id,rid,amount,status,ts,user,reason) values(?,?,?,?,?,?,?)", [$r['id'], 'contant', $amt, 'contant teruggegeven', time(), $ME[0] ?? '', trim(mb_substr((string)($body['reason'] ?? ''), 0, 100))]);
             q("update orders set status='cancelled', paid_amt=null, refunded=coalesce(refunded,0)+?, cancel_reason=? where id=?", [$amt, trim(mb_substr((string)($body['reason'] ?? ''), 0, 200)) ?: null, $r['id']]); $cn = voidInvoiceOf((int)$r['id']);
-            if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) sendMail($r['email'], 'Bestelling A' . (int)$r['id'] . ' geannuleerd', '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling A' . (int)$r['id'] . ' is geannuleerd. U heeft <b>' . eur($amt) . '</b> contant terug gekregen.</p><p>Heeft u vragen? Kom gerust langs bij de kraam.</p>' . mailEnd());
+            if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) sendMail($r['email'], 'Bestelling #' . (int)$r['id'] . ' geannuleerd', '<p>Beste ' . h($r['name']) . ',</p><p>Uw bestelling #' . (int)$r['id'] . ' is geannuleerd. U heeft <b>' . eur($amt) . '</b> contant terug gekregen.</p><p>Heeft u vragen? Kom gerust langs bij de kraam.</p>' . mailEnd());
             out(['ok' => true, 'status' => 'contant', 'cancelled' => true, 'credit' => $cn]);
         }
         $mi = mollieInfo($r);
@@ -2120,7 +2121,7 @@ if (strpos($path, 'admin/') === 0) {
             if (isset($rf['err'])) out(['err' => $rf['err']], 400);
             q("update orders set status='cancelled', paid_amt=null, cancel_reason=? where id=?", [trim(mb_substr((string)($body['reason'] ?? ''), 0, 200)) ?: null, $r['id']]); $cn = voidInvoiceOf((int)$r['id']);
             if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) {
-                sendMail($r['email'], 'Terugbetaling bestelling A' . (int)$r['id'], '<p>Beste ' . h($r['name']) . ',</p><p>Wij hebben <b>' . eur($mi['max']) . '</b> teruggestort voor uw bestelling A' . (int)$r['id'] . '. Het bedrag staat meestal binnen enkele werkdagen weer op de rekening waarmee u heeft betaald; dit hangt af van uw bank.</p><p>Uw bestelling is daarbij geannuleerd.</p><p>Heeft u vragen? Kom gerust langs bij de kraam.</p>' . mailEnd());
+                sendMail($r['email'], 'Terugbetaling bestelling #' . (int)$r['id'], '<p>Beste ' . h($r['name']) . ',</p><p>Wij hebben <b>' . eur($mi['max']) . '</b> teruggestort voor uw bestelling #' . (int)$r['id'] . '. Het bedrag staat meestal binnen enkele werkdagen weer op de rekening waarmee u heeft betaald; dit hangt af van uw bank.</p><p>Uw bestelling is daarbij geannuleerd.</p><p>Heeft u vragen? Kom gerust langs bij de kraam.</p>' . mailEnd());
             }
             out(['ok' => true, 'status' => $rf['status'] ?? '', 'refunded' => $mi['refunded'] + $mi['max'], 'left' => 0, 'cancelled' => true, 'credit' => $cn]);
         }

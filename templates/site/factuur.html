@@ -15,7 +15,7 @@ table.r th{text-align:left;border-bottom:2px solid #333;padding:5px 6px;font-siz
 <div class="np"><button onclick="print()">Afdrukken</button></div>
 {{docs}}
 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px"><h1>{{titel}}</h1><div>{{logo}}</div></div>
-<div>Nummer: <b>{{factuurnummer}}</b><br>Datum: <b>{{factuurdatum}}</b><br>Bestelling: A{{bestelnr}} · afhalen {{afhaaldag}}, {{tijdblok}}<br>{{referentie}}</div>
+<div>Nummer: <b>{{factuurnummer}}</b><br>Datum: <b>{{factuurdatum}}</b><br>Bestelling: #{{bestelnr}} · afhalen {{afhaaldag}}, {{tijdblok}}<br>{{referentie}}</div>
 <div class="top"><div><small style="color:#777">Factuur aan</small><br>{{koper}}</div><div><small style="color:#777">Van</small><br>{{verkoper}}</div></div>
 <table class="r"><tr><th style="text-align:right">Aantal</th><th>Omschrijving</th><th style="text-align:right">Prijs per stuk</th><th style="text-align:right">Bedrag</th></tr>
 {{regels}}

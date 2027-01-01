@@ -177,9 +177,9 @@ async function startEdit(id){
   $('madj').value=o.adjust?(o.adjust/100).toFixed(2).replace('.',','):'';$('madjp').value='';
   const keep=!(o.status==='paid'||o.status==='unpaid'); // 'Ongewijzigd' alleen tonen bij wijzigen van een bestelling met een andere status
   mstFree();$('mkeep').disabled=$('mkeep').hidden=!keep;if(keep)$('mkeep').selected=true;else $('mst').value=o.status==='unpaid'&&o.paypick?'pickup':o.status;
-  $('ftitle').textContent='Bestelling A'+id+' wijzigen';$('fsub').hidden=true;$('dtff').open=true;
+  $('ftitle').textContent='Bestelling #'+id+' wijzigen';$('fsub').hidden=true;$('dtff').open=true;
   $('editbar').hidden=false;
-  $('editbar').innerHTML='Je wijzigt <b>A'+id+' '+esc(o.name)+'</b>. De prijs wordt opnieuw berekend met de huidige prijzen en staffels.';
+  $('editbar').innerHTML='Je wijzigt <b>#'+id+' '+esc(o.name)+'</b>. De prijs wordt opnieuw berekend met de huidige prijzen en staffels.';
   $('mcancel').hidden=false;$('msave').textContent='Wijzigingen opslaan';
   pcs();$('ff').scrollIntoView({behavior:'smooth'});
 }
@@ -212,7 +212,7 @@ function render(){
     const h=`<tr class="${o.status==='cancelled'?'canc ':''}${o.source==='manual'?'c ':''}${o.done||off?'dim ':''}${o.done?'done ':''}${o.token===HL?'hl':''}">
    <td class="k"><input name="klaar" type="checkbox" ${o.done?'checked':''} ${off||(!o.done&&o.status!=='paid')?'disabled':''} ${o.status==='unpaid'&&!o.done?'title="Eerst als betaald markeren"':''} data-onchange="dn(${o.id},this.checked)" data-style="width:1.5em;height:22px"></td>
    <td data-label="Dag / tijd">${dayY(o.date)}<br>${esc(fs(o.slot))}</td>
-   <td data-label="Naam" class="nm">${esc(o.name)}${o.biz?`<br><small>🏢 ${esc(o.biz.company)}</small>`:''}<br><small>A${o.id}${o.source==='manual'?' &middot; handmatig':''}${o.source==='voorrang'?' &middot; voorrang':''}${o.source==='link'?' &middot; eenmalige link':''}</small>${o.email?'<br><small>'+esc(o.email)+'</small>':''}${gaveAt(o)?'<br><small>'+gaveAt(o)+'</small>':''}${o.packed_at&&!o.done?'<br><small>Ingepakt '+fmtT(o.packed_at)+'</small>':''}${wishes(o)?'<br><small><b>Opmerking:</b> '+esc(wishes(o))+'</small>':''}</td>
+   <td data-label="Naam" class="nm">${esc(o.name)}${o.biz?`<br><small>🏢 ${esc(o.biz.company)}</small>`:''}<br><small>#${o.id}${o.source==='manual'?' &middot; handmatig':''}${o.source==='voorrang'?' &middot; voorrang':''}${o.source==='link'?' &middot; eenmalige link':''}</small>${o.email?'<br><small>'+esc(o.email)+'</small>':''}${gaveAt(o)?'<br><small>'+gaveAt(o)+'</small>':''}${o.packed_at&&!o.done?'<br><small>Ingepakt '+fmtT(o.packed_at)+'</small>':''}${wishes(o)?'<br><small><b>Opmerking:</b> '+esc(wishes(o))+'</small>':''}</td>
    <td data-label="Telefoon">${o.phone?`<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:'<small data-style="color:#999">-</small>'}</td>
    <td data-label="Bestelling">${o.items.map(i=>i.qty+'&times; '+esc(i.name)).join('<br>')}</td>
    <td data-label="Totaal">${eur(o.total)}${o.discount?`<br><small>staffelkorting ${eur(o.discount)}</small>`:''}${o.adjust?`<br><small>korting ${eur(o.adjust)}</small>`:''}</td>
@@ -269,7 +269,7 @@ async function onScan(text){
   try{
     $('code').value=text;useHL=false;
     const r=(await lookup())||[];
-    if(r.length){beep();$('scanhint').textContent=r.length===1?'Gevonden: A'+r[0].id+' '+r[0].name:r.length+' bestellingen gevonden'}
+    if(r.length){beep();$('scanhint').textContent=r.length===1?'Gevonden: #'+r[0].id+' '+r[0].name:r.length+' bestellingen gevonden'}
     else{beep('bad');$('scanhint').textContent='Geen bestelling gevonden'}
   }catch(e){beep('bad');$('scanhint').textContent='Er ging iets mis'}
   finally{scanBusy=false}
@@ -308,7 +308,7 @@ async function invDocs(id){
     if(cr)bt.push({t:'Creditfactuur '+cr.no+' mailen aan de klant',v:'m:'+cr.no});
     if(o.invno)bt.push({t:'Factuur '+o.invno+' mailen aan de klant',v:'m:'+o.invno})}
   bt.push({t:'Sluiten',v:'ok',cls:'pri'});
-  const c=await UI.dlg({title:'Facturen bij bestelling A'+id,body:h,buttons:bt,noCancel:true});
+  const c=await UI.dlg({title:'Facturen bij bestelling #'+id,body:h,buttons:bt,noCancel:true});
   if(c&&c.v.startsWith('m:'))await mailDoc(id,c.v.slice(2));
 }
 const canRefund=o=>!!o.mol&&(o.status==='paid'||o.status==='cancelled');
@@ -317,7 +317,7 @@ const actBtns=o=>`<button data-onclick="startEdit(${o.id})">Wijzig</button>${inv
 function orderCard(o){
   const st=(o.status==='unpaid'?'<span class="vol">Nog te betalen</span>'+(o.paypick?' <small class="pdt">bij het afhalen</small>':''):o.status==='paid'?'Betaald'+pdt(o,false):{paid:'Betaald',pending:'Wacht op betaling',cancelled:'Geannuleerd'}[o.status]||o.status)+rfdTxt(o);
   const cx=o.status==='cancelled';
-  return `<div class="${cx?'ocard canc':'ocard'}" data-style="border:2px solid ${cx?'#999':'#a8161b'};border-radius:8px;padding:10px;margin-top:8px${cx?';background:#f1f1f1':''}">${cx?'<div class="cbadge">GEANNULEERD</div>':''}<span class="sx"><b>A${o.id} ${esc(o.name)}</b>${o.biz?` &middot; 🏢 ${esc(o.biz.company)}`:''}</span> ${o.phone?` &middot; <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:''}<br>
+  return `<div class="${cx?'ocard canc':'ocard'}" data-style="border:2px solid ${cx?'#999':'#a8161b'};border-radius:8px;padding:10px;margin-top:8px${cx?';background:#f1f1f1':''}">${cx?'<div class="cbadge">GEANNULEERD</div>':''}<span class="sx"><b>#${o.id} ${esc(o.name)}</b>${o.biz?` &middot; 🏢 ${esc(o.biz.company)}`:''}</span> ${o.phone?` &middot; <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:''}<br>
    <span class="sx">${dayY(o.date)} ${esc(fs(o.slot))}<br>${o.items.map(i=>i.qty+'&times; '+esc(i.name)).join('<br>')}</span><br>${wishes(o)?'<b>Opmerking:</b> '+esc(wishes(o))+'<br>':''}<span class="sx"><b>${eur(o.total)}</b></span> &middot; <b>${st}</b>${o.done?' &middot; <b>afgehaald</b>'+(o.done_at?' <small>('+fmtT(o.done_at)+')</small>':''):''}<br>
    ${!o.done&&o.status==='paid'?`<button class="pri" data-onclick="dn(${o.id},true)">Markeer als klaar</button> `:''}${o.done?`<button data-onclick="dn(${o.id},false)">↩ Afhalen ongedaan maken</button> `:''}${actBtns(o)}</div>`;
 }
@@ -415,7 +415,7 @@ const dn=async(id,v)=>{
 const dlg=o=>UI.dlg(o);
 async function settleCr(id){
   const o=orders.find(x=>x.id===id);if(!o)return;
-  const c=await dlg({title:'Tegoed verrekenen',body:'<p>Bestelling A'+id+' ('+esc(o.name)+'): de klant krijgt nog <b>'+eur(o.credit)+'</b> terug.</p>',buttons:[{t:eur(o.credit)+' contant teruggegeven',v:'cash',cls:'pri'},{t:'Terugbetalen via Mollie (alleen beheerder)',v:'mollie'}]});
+  const c=await dlg({title:'Tegoed verrekenen',body:'<p>Bestelling #'+id+' ('+esc(o.name)+'): de klant krijgt nog <b>'+eur(o.credit)+'</b> terug.</p>',buttons:[{t:eur(o.credit)+' contant teruggegeven',v:'cash',cls:'pri'},{t:'Terugbetalen via Mollie (alleen beheerder)',v:'mollie'}]});
   if(!c)return;
   const j=await api('api/admin/order/'+id+'/settle','POST',{how:c.v});
   if(j.err){await UI.alert(j.err);return}
@@ -423,7 +423,7 @@ async function settleCr(id){
 }
 async function refund(id){
   const o=orders.find(x=>x.id===id);if(!o)return;
-  const k=await dlg({title:'Bestelling A'+id+' terugbetalen',body:'<p><b>'+esc(o.name)+'</b>: de bestelling wordt volledig terugbetaald en geannuleerd.</p><p>Hoe krijgt de klant het geld terug?</p>',buttons:[{t:'Via Mollie terugbetalen',v:'mollie',cls:'pri'},{t:'Contant teruggegeven aan de klant',v:'cash'}]});
+  const k=await dlg({title:'Bestelling #'+id+' terugbetalen',body:'<p><b>'+esc(o.name)+'</b>: de bestelling wordt volledig terugbetaald en geannuleerd.</p><p>Hoe krijgt de klant het geld terug?</p>',buttons:[{t:'Via Mollie terugbetalen',v:'mollie',cls:'pri'},{t:'Contant teruggegeven aan de klant',v:'cash'}]});
   if(!k)return;
   if(k.v==='cash'){
     if(o.status!=='paid'){await UI.alert('Alleen een betaalde bestelling kan zo worden geannuleerd.');return}
@@ -446,7 +446,7 @@ async function refund(id){
 const st=async(id,s)=>{
   const o=orders.find(x=>x.id===id), t={cancelled:'annuleren',paid:'als betaald markeren',unpaid:'herstellen'}[s]||s;
   const warn=s==='cancelled'&&o.method==='mollie'&&o.status==='paid'?'<p><b>Let op:</b> de online betaling wordt niet automatisch terugbetaald. Gebruik daarna de knop \'Terugbetalen\' bij de bestelling.</p>':'';
-  const c=await dlg({title:'Bestelling A'+id+' '+t+'?',body:'<p>'+esc(o.name)+', '+eur(o.total)+'</p>'+warn,input:s==='cancelled'?'Reden van annulering (niet verplicht)':'',buttons:[{t:{cancelled:'Ja, annuleren',paid:'Ja, als betaald markeren',unpaid:'Ja, herstellen'}[s]||'Ja, doorgaan',v:'go',cls:'pri'}]});
+  const c=await dlg({title:'Bestelling #'+id+' '+t+'?',body:'<p>'+esc(o.name)+', '+eur(o.total)+'</p>'+warn,input:s==='cancelled'?'Reden van annulering (niet verplicht)':'',buttons:[{t:{cancelled:'Ja, annuleren',paid:'Ja, als betaald markeren',unpaid:'Ja, herstellen'}[s]||'Ja, doorgaan',v:'go',cls:'pri'}]});
   if(!c)return;
   const j=await api('api/admin/order/'+id,'PATCH',s==='cancelled'?{status:s,reason:c.text}:{status:s});await offerCredit(id,j&&j.credit);load()};
 
@@ -458,7 +458,7 @@ async function invLoad(){
 }
 function invRender(){
   const words=norm($('invq').value).split(/\s+/).filter(Boolean),l=$('invlist');
-  const rows=INV.filter(d=>{const t=norm(d.no+' '+d.company+' '+d.name+' A'+d.order);return words.every(w=>t.includes(w))});
+  const rows=INV.filter(d=>{const t=norm(d.no+' '+d.company+' '+d.name+' #'+d.order);return words.every(w=>t.includes(w))});
   if(!rows.length){l.innerHTML='<p class="vol">'+(INV.length?'Geen facturen gevonden.':'Er zijn nog geen facturen.')+'</p>';return}
   const g={};rows.forEach(d=>{const k=(d.company||d.name).trim().toLowerCase();(g[k]=g[k]||{n:d.company||d.name,r:[]}).r.push(d)});
   const cut=rows.length>300;let n=0,h='';
@@ -669,7 +669,7 @@ function lkCard(l){ // een link als compact kaartje (past ook op een telefoon)
   const b=(c,t)=>`<span data-style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:bold;color:#fff;background:${c}">${t}</span>`;
   const badge=l.order?b('#555','Gebruikt'):l.closed?b('#a8161b','Verlopen'):b('#176b2c','Open');
   const meta=[l.caps?'limieten gelden':'',l.closing?'sluitingstijd geldt':'',{default:'contant: algemene instelling',pickup:'contant: pas bij afhalen',off:'alleen online betalen'}[l.cashmode]||'',l.dval>0?'korting '+(l.dtype==='pct'?l.dval+'%':eur(l.dval)):'',l.sent?'gemaild naar '+esc(l.email)+' ('+fmtT(l.sent)+')':''].filter(Boolean);
-  const info=l.order?`Bestelling A${l.order.id} ${esc(l.order.name)} (${{paid:'betaald',unpaid:'nog te betalen',pending:'wacht op betaling'}[l.order.status]||esc(l.order.status)})`:(l.closed?'De sluitingstijd is voorbij, klanten kunnen niet meer bestellen. Controleer de datum en het jaar.':'');
+  const info=l.order?`Bestelling #${l.order.id} ${esc(l.order.name)} (${{paid:'betaald',unpaid:'nog te betalen',pending:'wacht op betaling'}[l.order.status]||esc(l.order.status)})`:(l.closed?'De sluitingstijd is voorbij, klanten kunnen niet meer bestellen. Controleer de datum en het jaar.':'');
   const btn=(f,t)=>`<button data-onclick="${f}('${l.token}')" data-style="padding:6px 10px">${t}</button>`;
   return `<div data-style="border-top:1px solid #ddd;padding:8px 0"><div data-style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${badge}<b data-style="overflow-wrap:anywhere">${l.label?esc(l.label):lkDesc(l)}</b></div>`
     +(l.label?`<div><small>${lkDesc(l)}</small></div>`:'')
@@ -932,7 +932,7 @@ function ksRonde(){const o=parseInt($('kc-overzicht').value,10)||0,d=parseInt($(
 async function ksSettings(){ // timing en slides uit het beheer laden
   const r=await api('api/admin/klant-instellingen');
   if(!r||r.err){$('kcm').textContent=(r&&r.err)||'Instellingen ophalen mislukt.';return}
-  KCN.forEach(k=>{$('kc-'+k).value=r.cfg[k]});$('kc-leeg').checked=!!r.cfg.leeg;$('kc-slides').checked=r.cfg.beurt>0;$('kc-overzicht').value=r.cfg.overzicht>0?r.cfg.overzicht:Math.max(3,(r.cfg.beurt||60)-r.cfg.duur);ksRonde();
+  KCN.forEach(k=>{$('kc-'+k).value=r.cfg[k]});$('kc-leeg').checked=!!r.cfg.leeg;$('kc-altijd').checked=!!r.cfg.onlineAltijd;$('kc-slides').checked=r.cfg.beurt>0;$('kc-overzicht').value=r.cfg.overzicht>0?r.cfg.overzicht:Math.max(3,(r.cfg.beurt||60)-r.cfg.duur);ksRonde();
   $('ksrows').innerHTML=r.slides.map(x=>{
     const te=x.kind!=='melding';
     const extra=x.kind==='online'?'Pas zichtbaar vanaf <input class="ksx" type="number" min="1" max="50" value="'+x.x+'"> te late online bestellingen.'
@@ -949,7 +949,7 @@ function ksBody(){ // de instellingen zoals ze nu in het formulier staan: {b} of
   if(ov<3)return {err:'Vul bij "Nummers zichtbaar" minstens 3 seconden in.'};
   b.overzicht=ov;b.beurt=$('kc-slides').checked?ov+du:0; // een ronde = overzicht + slide; geen slides = beurt 0
   document.querySelectorAll('#ksrows .ksr').forEach(r=>{const on=r.querySelector('.kson').checked,k=r.querySelector('.ksk').value,x=r.querySelector('.ksx'),kind=r.dataset.kind;
-    if(kind==='melding')b.slides[r.dataset.n]={on,k,d:r.querySelector('.ksd').value};else b[kind]=kind==='online'?{on,k,vanaf:x.value}:{on,k,min:x.value,vanaf:r.querySelector('.ksv').value}});
+    if(kind==='melding')b.slides[r.dataset.n]={on,k,d:r.querySelector('.ksd').value};else b[kind]=kind==='online'?{on,k,vanaf:x.value,altijd:$('kc-altijd').checked}:{on,k,min:x.value,vanaf:r.querySelector('.ksv').value}});
   return {b}}
 async function ksSave(){
   const r=ksBody();if(r.err){$('kcm').textContent=r.err;return}const b=r.b;
@@ -1008,7 +1008,7 @@ async function copyLink(t){
 async function delLink(t){
   const l=LK[t]||{},wie=(l.label?l.label+', ':'')+lkDesc(l).replace(/<[^>]*>/g,'');
   const ok=l.order
-    ?await UI.confirm('Link uit het overzicht verwijderen?\n\n'+wie+'\n\nDe bestelling A'+l.order.id+' blijft gewoon bestaan, alleen de link verdwijnt uit deze lijst.',{ok:'Ja, verwijderen',title:'Link verwijderen?'})
+    ?await UI.confirm('Link uit het overzicht verwijderen?\n\n'+wie+'\n\nDe bestelling #'+l.order.id+' blijft gewoon bestaan, alleen de link verdwijnt uit deze lijst.',{ok:'Ja, verwijderen',title:'Link verwijderen?'})
     :await UI.confirm('Link intrekken?\n\n'+wie+'\n\nDe klant kan er dan niet meer mee bestellen, ook niet als hij de link al heeft'+(l.sent?' (hij is al gemaild naar '+l.email+')':'')+'. Dit kunt u niet ongedaan maken: u moet dan een nieuwe link maken.',{ok:'Ja, intrekken',title:'Link intrekken?'});
   if(!ok)return;
   await api('api/admin/link/'+t,'DELETE');loadLinks();
