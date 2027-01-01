@@ -79,6 +79,8 @@ def zelftest():
     pcm = kern.Stem(d, online=lambda *a: (_ for _ in ()).throw(OSError("x")), offline=lambda t, s, pad: open(pad, "wb").write(open(p, "rb").read())).maak("test", "x")
     assert pcm is not None and len(pcm) > 2000
     assert miniaudio.lib_version()
+    if getattr(sys, "frozen", False):  # in de .exe moet het pictogram van de website zitten
+        assert os.path.exists(os.path.join(sys._MEIPASS, "assets", "icoon.png"))
     return 0
 
 
@@ -89,6 +91,12 @@ def start_gui():
     inst = laad_instellingen()
     root = tk.Tk()
     root.title(NAAM)
+    try:  # hetzelfde pictogram als de website en de bonprinter (wordt bij het bouwen van de .exe gemaakt)
+        basis = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        root.icoon = tk.PhotoImage(file=os.path.join(basis, "assets", "icoon.png"))
+        root.iconphoto(True, root.icoon)
+    except Exception:
+        pass
     root.geometry("560x400")
     root.minsize(520, 380)
     sp = {"s": None}

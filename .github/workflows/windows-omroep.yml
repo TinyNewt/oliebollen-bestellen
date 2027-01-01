@@ -28,8 +28,13 @@ jobs:
           cache-dependency-path: windows-omroep/requirements.txt
       - run: pip install -r requirements.txt pyinstaller
       - run: python -m unittest discover -s tests -p "test_*.py"
+      - name: Pictogram van de website ophalen
+        run: |
+          pip install pillow
+          python tools/maak_icoon.py --site https://bestel.arnoldsfunenfoods.nl
       - run: >
           pyinstaller --noconfirm --onefile --windowed --name OliebollenOmroep
+          --icon assets/icoon.ico --add-data "assets;assets"
           --collect-all edge_tts --collect-all miniaudio --collect-data certifi
           --hidden-import _cffi_backend omroep.py
       - name: Controleren of alle onderdelen in de .exe zitten
