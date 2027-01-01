@@ -46,6 +46,6 @@ jobs:
         with:
           tag_name: windows-omroep-nieuwste
           name: Omroep (Windows), nieuwste versie
-          body: Download OliebollenOmroep.exe hieronder (bij Assets) en start hem. Installeren is niet nodig. Eerste keer: klik op Instellingen en vul het adres van de bestelsite en de sleutel (PRINT_KEY) in.
+          body: "Download OliebollenOmroep.exe hieronder (bij Assets) en start hem. Installeren is niet nodig. Eerste keer: klik op Instellingen en vul het adres van de bestelsite en de sleutel (PRINT_KEY) in."
           files: windows-omroep/dist/OliebollenOmroep.exe
           make_latest: false
