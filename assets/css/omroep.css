@@ -31,5 +31,6 @@ button.zb:disabled{opacity:.5}
 .er .em{margin:0 6px 0 auto;font-size:14px;color:#6b5a48}
 .er input.emin{width:64px;font:inherit;font-size:17px;padding:8px 6px;border:2px solid #c3d5e6;border-radius:10px;text-align:center;margin:0 6px}
 .er button.zb{padding:10px 14px}
+.er .em2{margin-right:12px;font-size:14px;color:#6b5a48}
 .toast.good{background:#2a8a3a}
 .toast{position:fixed;left:50%;top:10px;-webkit-transform:translateX(-50%);transform:translateX(-50%);z-index:9500;max-width:92%;min-width:240px;background:#c0141c;color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;text-align:center}
