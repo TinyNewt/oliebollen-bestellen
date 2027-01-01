@@ -597,6 +597,11 @@ class Speler:
         except Exception as e:
             self.log("inleidend geluid ophalen mislukt:", e)
 
+    def _plaats(self, pcm):
+        """Zet een omroep in de rij van de mixer. Komt hij terwijl er nog een omroep klinkt (of de muziek nog zacht staat),
+        dan wacht hij zijn beurt af en klinkt het inleidende geluid niet nog een keer."""
+        self.mixer.spreek(pcm if self.mixer.aan_het_omroepen else self._met_intro(pcm))
+
     def _met_intro(self, pcm):
         if self.intro_pcm is not None and self.cfg.get("introAan", True):
             stilte = np.zeros((int(0.3 * RATE), KANALEN), np.float32)
@@ -612,7 +617,7 @@ class Speler:
             self.bezig = zin
             pcm = self.stem.maak(zin, self.cfg.get("stem", STANDAARD_CFG["stem"]))
             if pcm is not None:
-                self.mixer.spreek(self._met_intro(pcm))
+                self._plaats(pcm)
             self.bezig = ""
 
     def regel(self):

@@ -163,6 +163,27 @@ class IntroTest(unittest.TestCase):
         s.cfg["introAan"] = False
         self.assertEqual(len(s._met_intro(stem)), k.RATE)
 
+    def test_tweede_omroep_wacht_en_krijgt_geen_inleiding(self):
+        s, _ = self.maak()
+        s.intro_bijwerken({"v": "abc123", "ext": "wav"})
+        s.mixer = k.Mixer()
+        zin = np.full((k.RATE, 2), 0.2, np.float32)
+        s._plaats(zin)  # eerste omroep: met inleiding
+        s._plaats(zin)  # tweede terwijl de eerste nog in de rij staat: zonder inleiding
+        s._plaats(zin)
+        lengtes = [len(x) / k.RATE for x in s.mixer._stem_q]
+        self.assertAlmostEqual(lengtes[0], 1.0 + 0.3 + 0.5, delta=0.05)
+        self.assertEqual([round(x, 2) for x in lengtes[1:]], [1.0, 1.0])
+        # loopt de eerste al (muziek nog zacht), dan ook geen inleiding
+        s.mixer = k.Mixer()
+        s.mixer._toestand = "naloop"
+        s._plaats(zin)
+        self.assertAlmostEqual(len(s.mixer._stem_q[0]) / k.RATE, 1.0, delta=0.01)
+        # en als het weer stil is, wel
+        s.mixer = k.Mixer()
+        s._plaats(zin)
+        self.assertGreater(len(s.mixer._stem_q[0]) / k.RATE, 1.5)
+
     def test_kapotte_download_laat_omroep_werken(self):
         s, _ = self.maak()
         s.api.haal = lambda pad: (_ for _ in ()).throw(OSError("geen verbinding"))
