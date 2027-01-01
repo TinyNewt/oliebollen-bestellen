@@ -1631,7 +1631,7 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
     q("insert or replace into settings(k,v) values('printerr',?)", [$perr]);
     if ($pn !== '') q("insert or replace into bon_printers(name,seen,err) values(?,?,?)", [$pn, time(), $perr]); // deze printer is er en hoort in de keuze op /kraam
     $jobs = [];
-    foreach (q("select w.*,p.req,p.printer as pr from walkin_print p join walkin w on w.id=p.wid where p.req>p.done_req and w.day=? and w.status in ('open','ready') and (p.printer=? or p.printer='') order by w.id limit 5", [date('Y-m-d'), $pn])->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    foreach (q("select w.*,p.req,p.printer as pr from walkin_print p join walkin w on w.id=p.wid where p.req>p.done_req and w.day=? and w.status in ('open','ready','done') and (p.printer=? or p.printer='') order by w.id limit 5", [date('Y-m-d'), $pn])->fetchAll(PDO::FETCH_ASSOC) as $r) {
         if ($r['pr'] === '' && $pn !== '') { // 'automatisch': de eerste printer die ophaalt krijgt de bon, zodat hij nooit dubbel komt
             $cl = $db->prepare("update walkin_print set printer=? where wid=? and printer=''"); $cl->execute([$pn, (int)$r['id']]);
             if ($cl->rowCount() < 1) continue;
@@ -1750,7 +1750,6 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
     if ($path === 'kraam/data') {
         $s = getSW();
         $lst = array_map($row, q("select * from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
-        $rec = array_map($row, q("select * from walkin where day=? and status in ('done','removed') order by coalesce(done_at,created) desc,id desc limit 5", [$today])->fetchAll(PDO::FETCH_ASSOC)); // voor 'terugzetten' na een vergissing
         $gd = []; // staffels per groep, voor het totaalbedrag op het scherm (zelfde regels als price())
         foreach ($s['products'] as $p) { $g = $p['group'] ?: $p['id']; foreach (($p['deals'] ?? []) as $d) if (!isset($gd[$g][(int)$d['qty']])) $gd[$g][(int)$d['qty']] = (int)$d['price']; }
         $ks = kraamStock(); $ko = kraamOut();
@@ -1759,7 +1758,12 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
             if ((!$qs || !empty($p['walk'])) && (int)($p['bagcap'] ?? 0) > 1) $qs[] = (int)$p['bagcap']; // kraamproducten: staffel en zak samen
             $qs = array_values(array_unique($qs));
             sort($qs); $g = $p['group'] ?: $p['id']; return ['id' => $p['id'], 'left' => isset($ks[$p['id']]) ? max(0, $ks[$p['id']]) : null, 'out' => in_array((string)$p['id'], $ko, true) ? 1 : 0, 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3), 'price' => (int)$p['price'], 'g' => (string)$g, 'deals' => (object)($gd[$g] ?? [])]; }, $s['products']);
-        out(['wacht' => wachtScherm(), 'now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'printers' => printOn() ? array_map(function ($p) { return ['name' => $p['name'], 'ok' => time() - (int)$p['seen'] < 60 ? 1 : 0, 'err' => (string)$p['err']]; }, q("select * from bon_printers where seen>? order by name", [time() - 3600])->fetchAll(PDO::FETCH_ASSOC)) : [], 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
+        out(['wacht' => wachtScherm(), 'now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'printers' => printOn() ? array_map(function ($p) { return ['name' => $p['name'], 'ok' => time() - (int)$p['seen'] < 60 ? 1 : 0, 'err' => (string)$p['err']]; }, q("select * from bon_printers where seen>? order by name", [time() - 3600])->fetchAll(PDO::FETCH_ASSOC)) : [], 'orders' => $lst, 'products' => $prods]);
+    }
+    if ($path === 'kraam/list') { // bonnen van vandaag terugkijken (ook afgehandelde), eventueel op bonnummer (12 of K12)
+        $nr = (int)preg_replace('/\D/', '', (string)($body['q'] ?? ''));
+        $rows = $nr > 0 ? q("select * from walkin where day=? and nr=? order by id desc", [$today, $nr]) : q("select * from walkin where day=? order by id desc limit 150", [$today]);
+        out(['orders' => array_map($row, $rows->fetchAll(PDO::FETCH_ASSOC)), 'now' => time(), 'tzoff' => (int)date('Z')]);
     }
     if ($path === 'kraam/out') { // tijdelijk niet beschikbaar aan/uit, voor alle kraamschermen
         $id = (string)($body['id'] ?? ''); $ok = false; foreach (getSW()['products'] as $p) if ((string)$p['id'] === $id) $ok = true;

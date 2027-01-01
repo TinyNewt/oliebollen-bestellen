@@ -192,13 +192,44 @@
     modal('<h3>Bonnenprinter</h3><p>' + (!st.ok ? 'De bonnenprinter is niet verbonden. Controleer of de Raspberry Pi aan staat en internet heeft. Bestellingen invoeren kan gewoon, de bonnen komen later.' : 'De printer meldt: ' + esc(st.err)) + '</p><button type="button" class="mb" data-onclick="closeModal()">OK</button>');
   }
   function pickPrinter(i) { var l = printers(); setPrinter(i === '' || !l[i] ? '' : l[i].name); }
-  function recentHtml() {
-    return D.recent.length ? D.recent.map(function (o) {
-      return '<div class="rc"><span><span class="rn">K' + o.nr + '</span>' + itemsTxt(o.items) + ' <span class="muted">' + (o.st === 'removed' ? '(verwijderd)' : '(meegegeven ' + hm(o.done_at) + ')') + '</span></span><button type="button" class="sec" data-onclick="restore(' + o.id + ')">Terugzetten</button></div>';
-    }).join('') : '<div class="empty2">Nog niets afgerond vandaag.</div>';
+  // Bonnen van vandaag terugkijken (ook afgehandelde), zoeken op bonnummer, bon nog eens printen of terugzetten
+  var BL = [], bq = '', bseq = 0, bT = null;
+  function bonSt(o) {
+    if (o.st === 'done') return 'meegegeven ' + hm(o.done_at);
+    if (o.st === 'removed') return 'verwijderd ' + hm(o.done_at);
+    if (o.st === 'ready') return 'klaar sinds ' + hm(o.ready_at);
+    return 'besteld ' + hm(o.created) + ', nog niet klaar';
   }
-  function showRecent() { modal('<h3>Laatst afgerond</h3><p class="muted">Vergissing? Zet de bestelling terug.</p><div id="recentBox">' + recentHtml() + '</div><button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>'); }
-  function restore(id) { closeModal(); act('restore', id); }
+  function bonRows() {
+    return BL.length ? BL.map(function (o) {
+      return '<div class="rc"><span><span class="rn">K' + o.nr + '</span>' + itemsTxt(o.items) + ' <span class="muted">(' + bonSt(o) + ')</span></span><button type="button" class="sec" data-onclick="bonView(' + o.id + ')">Bon</button></div>';
+    }).join('') : '<div class="empty2">' + (bq ? 'Geen bon met dit nummer vandaag.' : 'Nog geen bonnen vandaag.') + '</div>';
+  }
+  function bonLoad(q) {
+    var n = ++bseq; bq = q;
+    api('list', { q: q }, function (err, r) {
+      if (n !== bseq) return; // een nieuwere zoekopdracht is onderweg
+      var b = $('bnBox'); if (!b) return;
+      if (err) { b.innerHTML = '<div class="empty2">' + esc(err) + '</div>'; return; }
+      BL = r.orders || []; b.innerHTML = bonRows();
+    });
+  }
+  function showRecent() {
+    BL = []; bq = '';
+    modal('<h3>Bonnen van vandaag</h3><input type="text" id="bq" class="bqi" inputmode="numeric" autocomplete="off" placeholder="Zoek op bonnummer, bijvoorbeeld 12"><div id="bnBox" class="bnb"><div class="empty2">Laden...</div></div><button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>', 'bnm');
+    bonLoad('');
+  }
+  function bonBack() { var q = bq; showRecent(); var i = $('bq'); if (i && q) { i.value = q; bonLoad(q); } }
+  function bonView(id) {
+    var o = null, i; for (i = 0; i < BL.length; i++) if (BL[i].id === id) o = BL[i];
+    if (!o) return;
+    modal('<h3>Bon K' + o.nr + '</h3><div class="bnv"><div class="muted">Besteld om ' + hm(o.created) + ' \u00b7 ' + bonSt(o) + '</div><ul>' + o.items.map(function (l) { return '<li><b>' + l.qty + '</b> \u00d7 ' + esc(l.name) + '</li>'; }).join('') + '</ul><div>Totaal <b>' + eur(o.total || 0) + '</b> \u00b7 ' + (o.paid ? 'betaald' : 'nog af te rekenen') + '</div></div>' +
+      (D && D.print && o.st !== 'removed' ? '<button type="button" class="mb pri" data-onclick="bonPrint(' + o.id + ')">Bon opnieuw printen</button>' : '') +
+      (o.st === 'done' || o.st === 'removed' ? '<button type="button" class="mb" data-onclick="bonRestore(' + o.id + ')">Terugzetten bij Lopend</button>' : '') +
+      '<button type="button" class="mb dlgx" data-onclick="bonBack()">Terug naar de lijst</button>', 'bnm');
+  }
+  function bonPrint(id) { api('print', { id: id, printer: myPrinter() }, function (err) { if (err) say(err); else { beep(); say('De bon wordt geprint.', true); } }); }
+  function bonRestore(id) { closeModal(); act('restore', id); }
   function fixedMode() { return (window.innerWidth || document.documentElement.clientWidth) >= 740; } // gelijk aan de tabletindeling in kraam.css
   function drawList() {
     var l = D.orders, open = l.filter(function (o) { return o.st === 'open'; }), rd = l.filter(function (o) { return o.st === 'ready'; });
@@ -221,7 +252,6 @@
       pg.push([first, kids.length]); pages = pg.length; if (page >= pages) page = pages - 1;
       box.innerHTML = cards.slice(pg[page][0], pg[page][1]).join(''); drawPager();
     }
-    var rb = $('recentBox'); if (rb) rb.innerHTML = recentHtml();
   }
   function drawPager() {
     $('pg').innerHTML = pages > 1 ? '<button type="button" class="sec" data-onclick="pgGo(-1)" aria-label="vorige">&lsaquo;</button><span>' + (page + 1) + ' / ' + pages + '</span><button type="button" class="sec" data-onclick="pgGo(1)" aria-label="volgende">&rsaquo;</button>' : '';
@@ -248,18 +278,18 @@
     o = D.orders[i];
     if (a === 'ready' && o.st === 'open') { o.st = 'ready'; o.ready_at = t; }
     else if (a === 'back' && o.st === 'ready') { o.st = 'open'; o.ready_at = 0; }
-    else if (a === 'done' || a === 'remove') { D.orders.splice(i, 1); o.st = a === 'done' ? 'done' : 'removed'; o.done_at = t; D.recent.unshift(o); D.recent = D.recent.slice(0, 5); }
+    else if (a === 'done' || a === 'remove') { D.orders.splice(i, 1); o.st = a === 'done' ? 'done' : 'removed'; o.done_at = t; }
     else return false;
     return true;
   }
   function act(a, id) {
     if (!D || (busy && a === 'restore')) return;
-    var snap = JSON.stringify({ o: D.orders, r: D.recent }), fast = optimistic(a, id);
+    var snap = JSON.stringify({ o: D.orders }), fast = optimistic(a, id);
     if (fast) { drawList(); beep(); say(''); } else busy = true;
     pend++;
     api(a, { id: id }, function (err) {
       pend--; busy = false;
-      if (err) { if (fast) { var s = JSON.parse(snap); D.orders = s.o; D.recent = s.r; drawList(); } say(err); }
+      if (err) { if (fast) { var s = JSON.parse(snap); D.orders = s.o; drawList(); } say(err); }
       else if (!fast) { beep(); say(''); }
       if (!pend) load();
     });
@@ -293,7 +323,7 @@
   function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { pauze: pauze, askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
+  var F = { pauze: pauze, askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, bonView: bonView, bonBack: bonBack, bonPrint: bonPrint, bonRestore: bonRestore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;
@@ -316,6 +346,7 @@
     var el = target(ev.target); if (el) { ev.preventDefault(); run(el.getAttribute('data-onclick')); }
   }, false);
 
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t && t.id === 'bq') { clearTimeout(bT); bT = setTimeout(function () { bonLoad(t.value); }, 250); } }, false);
   window.addEventListener('resize', function () { if (D) { fitProds(); drawList(); } }, false);
   window.addEventListener('orientationchange', function () { setTimeout(function () { if (D) { fitProds(); drawList(); } }, 300); }, false);
   load();
