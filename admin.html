@@ -179,7 +179,7 @@
 <details class="adm sg" id="oms"><summary data-style="cursor:pointer"><b>Omroep: muziek en nummers omroepen</b> <small class="sgd">muziek, nummers omroepen, stem, volume en inleidend geluid (app voor Windows of Raspberry Pi)</small></summary>
  <p><small>Een aparte app (Windows of Raspberry Pi, zie <code>docs/omroep.md</code>) speelt muziek en roept een nummer om zodra het bij Klaar op het klantscherm komt. Er draait altijd maar een app tegelijk. Alles hieronder stelt u hier in; de app volgt vanzelf (binnen enkele seconden). Voor snel bedienen aan de kraam (muziek aan/uit en de volumes, zonder opslaan) is er de pagina <code>/omroep</code>.</small></p>
  <p id="omst" class="nt"></p>
- <p><label><input type="checkbox" id="om-muziek"> <b>Muziek afspelen</b></label> &nbsp; <label><input type="checkbox" id="om-omroep"> <b>Nummers omroepen</b></label></p>
+ <p><label><input type="checkbox" id="om-muziek"> <b>Muziek afspelen</b></label> &nbsp; <label><input type="checkbox" id="om-omroep"> <b>Omroepen</b></label> <small>(nummers en eigen omroepen; uit = stil)</small></p>
  <div class="kcf">
   <label for="om-vm">Volume muziek</label><span><input id="om-vm" type="range" min="0" max="100"> <b id="om-vmv"></b></span>
   <label for="om-vs">Volume stem</label><span><input id="om-vs" type="range" min="0" max="100"> <b id="om-vsv"></b></span>
@@ -193,6 +193,8 @@
   <small><code>{nummer}</code> wordt het nummer, bijvoorbeeld "K 12".</small>
   <label for="om-testtekst">Testtekst</label><span><input id="om-testtekst" type="text" maxlength="200" data-style="width:100%"></span>
   <small>Deze tekst hoort u bij een testomroep, hier en in de app (met nummer K 12). Klanten horen de tekst hierboven.</small>
+  <label>Eigen omroepen</label><span><div id="om-eigen"></div><button type="button" data-onclick="omEigenAdd()" data-style="padding:6px 10px">Eigen omroep toevoegen</button></span>
+  <small>Zinnen die steeds na de ingestelde tussentijd (in minuten) worden omgeroepen, zoals een reclame of een herinnering. Vink de zin uit om hem te pauzeren. De eerste keer klinkt hij een tussentijd na het aanzetten. Aan en uit, de tussentijd en een zin direct laten omroepen kan ook op <code>/omroep</code>. Maximaal 10.</small>
   <label for="om-introbestand">Inleidend geluid</label><span><input id="om-introbestand" type="file" accept=".mp3,.wav,.ogg,.flac,audio/*"> <button type="button" data-onclick="omIntroUp()" data-style="padding:6px 10px">Uploaden</button> <button type="button" data-onclick="omIntroDel()" data-style="padding:6px 10px">Verwijderen</button></span>
   <small id="om-introst"></small>
   <label for="om-introaan">Geluid afspelen</label><span><label><input type="checkbox" id="om-introaan"> voor elke omroep, vóór de stem</label></span>

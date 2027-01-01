@@ -1108,6 +1108,11 @@ const CAL=(()=>{
 })();
 // omroep: muziek en nummers omroepen (aparte app, docs/omroep.md)
 let OMT=null;
+let OME=[];
+function omEigenTeken(){$('om-eigen').innerHTML=OME.map((e,i)=>`<div class="omrow" data-style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" class="oe-aan" aria-label="aan"${e.aan?' checked':''}><input type="text" class="oe-tekst" maxlength="200" placeholder="Tekst van de omroep" value="${esc(e.tekst)}" data-style="flex:1;min-width:0"><input type="number" class="oe-min" min="1" max="720" value="${+e.min||15}" aria-label="tussentijd in minuten" data-style="width:64px"> <small>min</small><button type="button" data-onclick="omEigenDel(${i})" aria-label="verwijderen" data-style="padding:4px 9px">&times;</button></div>`).join('')||'<small>Nog geen eigen omroepen.</small>'}
+function omEigenLees(){const r=[...$('om-eigen').querySelectorAll('.omrow')];if(r.length===OME.length)OME=OME.map((e,i)=>({id:e.id,aan:r[i].querySelector('.oe-aan').checked,tekst:r[i].querySelector('.oe-tekst').value,min:+r[i].querySelector('.oe-min').value||15}));return OME}
+function omEigenAdd(){omEigenLees();if(OME.length>=10){$('omm').textContent='Maximaal 10 eigen omroepen.';return}OME.push({id:'',aan:false,tekst:'',min:15});omEigenTeken()}
+function omEigenDel(i){omEigenLees();OME.splice(i,1);omEigenTeken()}
 function omVal(){[['vm','vMuziek'],['vs','vStem'],['dm','dempen']].forEach(([i,k])=>{$('om-'+i+'v').textContent=$('om-'+i).value+'%'})}
 async function omLoad(fill){
   const r=await api('api/admin/omroep');if(!r||r.err){$('omm').textContent=(r&&r.err)||'Ophalen mislukt.';return}
@@ -1117,10 +1122,10 @@ async function omLoad(fill){
   if(!fill)return;const c=r.cfg;
   $('om-stem').innerHTML=Object.keys(r.stemmen).map(k=>`<option value="${esc(k)}">${esc(r.stemmen[k])}</option>`).join('');
   $('om-introaan').checked=c.introAan!==false;$('om-muziek').checked=!!c.muziek;$('om-omroep').checked=!!c.omroep;$('om-vm').value=c.vMuziek;$('om-vs').value=c.vStem;$('om-dm').value=c.dempen;
-  $('om-herhaal').value=c.herhaal;$('om-interval').value=c.interval;$('om-stem').value=c.stem;$('om-tekst').value=c.tekst;$('om-testtekst').value=c.testtekst;$('om-bron').value=c.bron;$('om-stream').value=c.stream;omVal();
+  $('om-herhaal').value=c.herhaal;$('om-interval').value=c.interval;$('om-stem').value=c.stem;$('om-tekst').value=c.tekst;$('om-testtekst').value=c.testtekst;$('om-bron').value=c.bron;$('om-stream').value=c.stream;OME=(c.eigen||[]).map(e=>({...e}));omEigenTeken();omVal();
 }
 async function omSave(){
-  const j=await api('api/admin/omroep','PUT',{introAan:$('om-introaan').checked,muziek:$('om-muziek').checked,omroep:$('om-omroep').checked,vMuziek:+$('om-vm').value,vStem:+$('om-vs').value,dempen:+$('om-dm').value,herhaal:+$('om-herhaal').value||1,interval:+$('om-interval').value||60,stem:$('om-stem').value,tekst:$('om-tekst').value,testtekst:$('om-testtekst').value,bron:$('om-bron').value,stream:$('om-stream').value.trim()});
+  const j=await api('api/admin/omroep','PUT',{introAan:$('om-introaan').checked,muziek:$('om-muziek').checked,omroep:$('om-omroep').checked,vMuziek:+$('om-vm').value,vStem:+$('om-vs').value,dempen:+$('om-dm').value,herhaal:+$('om-herhaal').value||1,interval:+$('om-interval').value||60,stem:$('om-stem').value,tekst:$('om-tekst').value,testtekst:$('om-testtekst').value,bron:$('om-bron').value,stream:$('om-stream').value.trim(),eigen:omEigenLees()});
   $('omm').textContent=j&&j.ok?'Opgeslagen. De app volgt binnen enkele seconden.':((j&&j.err)||'Opslaan mislukt.');
   return !!(j&&j.ok);
 }
@@ -1139,7 +1144,7 @@ async function omIntroDel(){
 async function omTest(){if(!await omSave())return;const j=await api('api/admin/omroep/test','POST',{});$('omm').textContent=j&&j.ok?'Opgeslagen en testomroep gestuurd. U hoort de testtekst binnen enkele seconden.':((j&&j.err)||'Mislukt.')}
 $('oms').addEventListener('toggle',()=>{clearInterval(OMT);if($('oms').open){omLoad(true);OMT=setInterval(()=>omLoad(false),5000)}});
 ['om-vm','om-vs','om-dm'].forEach(i=>$(i).addEventListener('input',omVal));
-UI.reg({omSave,omTest,omIntroUp,omIntroDel,wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({omEigenAdd,omEigenDel,omSave,omTest,omIntroUp,omIntroDel,wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;

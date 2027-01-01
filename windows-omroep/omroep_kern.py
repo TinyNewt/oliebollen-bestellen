@@ -31,7 +31,7 @@ KANALEN = 2
 MUZIEK_EXT = (".mp3", ".ogg", ".flac", ".wav", ".m4a", ".opus")
 STANDAARD_CFG = {"muziek": True, "omroep": True, "bron": "map", "stream": "", "vMuziek": 40, "vStem": 90, "dempen": 25,
                  "herhaal": 1, "interval": 60, "stem": "nl-NL-FennaNeural", "tekst": "Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!", "introAan": True,
-                 "testtekst": "Dit is een test van de omroep. Nummer {nummer}, uw bestelling is klaar."}
+                 "testtekst": "Dit is een test van de omroep. Nummer {nummer}, uw bestelling is klaar.", "eigen": []}
 
 
 def _miniaudio():
@@ -363,15 +363,38 @@ class Omroeper:
     - Bij de eerste stand na het actief worden gelden de nummers die al klaar staan als al omgeroepen.
     - Een nieuw nummer wordt meteen omgeroepen, daarna nog (herhaal-1) keer met de ingestelde tijd ertussen.
     - Een nummer dat van het scherm verdwijnt wordt niet meer omgeroepen.
+    - Eigen omroepen (cfg["eigen"]) klinken steeds na hun tussentijd in minuten, de eerste keer een tussentijd na het aanzetten
+      (of na het starten). Ze volgen de schakelaar "omroepen" en beginnen opnieuw te tellen als ze uit en weer aan gaan.
+    - Losse zinnen van /omroep (data["zeg"]) klinken een keer, ook als de omroep uit staat: wie ze intikt wil ze horen.
     """
 
     def __init__(self):
         self.toestand = {}
         self.eerste = True
         self.test_gezien = None
+        self.eigen = {}
+        self.zeg_gezien = set()
 
     def reset(self):
-        self.toestand, self.eerste = {}, True
+        self.toestand, self.eerste, self.eigen = {}, True, {}
+
+    def _eigen(self, cfg, nu):
+        uit, aan = [], set()
+        for e in cfg.get("eigen") or []:
+            tekst, minuten = str(e.get("tekst", "")).strip(), max(1, int(e.get("min", 15)))
+            if not (cfg.get("omroep") and e.get("aan") and tekst):
+                continue
+            aan.add(e["id"])
+            s = self.eigen.get(e["id"])
+            if s is None or s["min"] != minuten:   # nieuw, of de tussentijd is gewijzigd: opnieuw tellen
+                s = self.eigen[e["id"]] = {"min": minuten, "volgende": nu + minuten * 60}
+            if nu >= s["volgende"]:
+                uit.append(tekst)
+                s["volgende"] = nu + minuten * 60
+        for k in list(self.eigen):
+            if k not in aan:
+                del self.eigen[k]
+        return uit
 
     def verwerk(self, data, nu):
         if not data.get("actief"):
@@ -382,12 +405,14 @@ class Omroeper:
         herhaal = max(1, int(cfg.get("herhaal", 1)))
         interval = max(10, int(cfg.get("interval", 60)))
         test = data.get("test")
+        zeg = data.get("zeg") or []
         if self.eerste:
             for k in klaar:
                 self.toestand[k] = {"keer": herhaal, "volgende": nu}
             self.eerste = False
             if test:
                 self.test_gezien = test["id"]
+            self.zeg_gezien.update(z["id"] for z in zeg)   # wat al klonk voor deze speler actief werd, niet opnieuw
         for k in list(self.toestand):
             if k not in klaar:
                 del self.toestand[k]
@@ -406,6 +431,13 @@ class Omroeper:
         if test and test["id"] != self.test_gezien:
             self.test_gezien = test["id"]
             uit.append(test["zeg"])
+        uit.extend(self._eigen(cfg, nu))
+        for z in zeg:
+            if z["id"] not in self.zeg_gezien:
+                self.zeg_gezien.add(z["id"])
+                uit.append(z["zeg"])
+        if len(self.zeg_gezien) > 200:
+            self.zeg_gezien = {z["id"] for z in zeg}
         return uit
 
 

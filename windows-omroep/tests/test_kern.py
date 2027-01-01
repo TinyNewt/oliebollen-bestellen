@@ -245,6 +245,47 @@ class OmroeperTest(unittest.TestCase):
         self.assertEqual(o.verwerk(self.data([("K2", 20), ("K1", 10)]), 30), ["Nummer K1", "Nummer K2"])
 
 
+    def test_eigen_omroep_na_tussentijd_en_herhaald(self):
+        o = k.Omroeper()
+        e = [{"id": "e1", "tekst": "Verse bollen!", "aan": True, "min": 10}, {"id": "e2", "tekst": "Uit", "aan": False, "min": 1}]
+        self.assertEqual(o.verwerk(self.data([], {"eigen": e}), 0), [])
+        self.assertEqual(o.verwerk(self.data([], {"eigen": e}), 599), [])
+        self.assertEqual(o.verwerk(self.data([], {"eigen": e}), 600), ["Verse bollen!"])
+        self.assertEqual(o.verwerk(self.data([], {"eigen": e}), 1199), [])
+        self.assertEqual(o.verwerk(self.data([], {"eigen": e}), 1200), ["Verse bollen!"])
+
+    def test_eigen_omroep_uit_en_weer_aan_telt_opnieuw_en_volgt_de_omroepschakelaar(self):
+        o = k.Omroeper()
+        aan = [{"id": "e1", "tekst": "Hallo", "aan": True, "min": 1}]
+        uit = [{"id": "e1", "tekst": "Hallo", "aan": False, "min": 1}]
+        o.verwerk(self.data([], {"eigen": aan}), 0)
+        self.assertEqual(o.verwerk(self.data([], {"eigen": uit}), 50), [])
+        self.assertEqual(o.verwerk(self.data([], {"eigen": aan}), 70), [])      # telt opnieuw vanaf het aanzetten
+        self.assertEqual(o.verwerk(self.data([], {"eigen": aan}), 130), ["Hallo"])
+        self.assertEqual(o.verwerk(self.data([], {"eigen": aan, "omroep": False}), 200), [])   # omroepen uit: stil
+        self.assertEqual(o.verwerk(self.data([], {"eigen": aan}), 230), [])
+
+    def test_gewijzigde_tussentijd_telt_opnieuw(self):
+        o = k.Omroeper()
+        o.verwerk(self.data([], {"eigen": [{"id": "e1", "tekst": "X", "aan": True, "min": 60}]}), 0)
+        e = [{"id": "e1", "tekst": "X", "aan": True, "min": 2}]
+        self.assertEqual(o.verwerk(self.data([], {"eigen": e}), 100), [])
+        self.assertEqual(o.verwerk(self.data([], {"eigen": e}), 220), ["X"])
+
+    def test_losse_zin_eenmaal_ook_als_omroep_uit_en_niet_bij_start(self):
+        o = k.Omroeper()
+        d = self.data([], {"omroep": False}); d["zeg"] = [{"id": "oud", "zeg": "Was al"}]
+        self.assertEqual(o.verwerk(d, 0), [])                                   # stond al klaar toen deze speler actief werd
+        d = self.data([], {"omroep": False}); d["zeg"] = [{"id": "oud", "zeg": "Was al"}, {"id": "n1", "zeg": "Goedemiddag"}]
+        self.assertEqual(o.verwerk(d, 3), ["Goedemiddag"])
+        self.assertEqual(o.verwerk(d, 6), [])                                   # niet nog eens
+
+    def test_niet_actief_geeft_niets(self):
+        o = k.Omroeper()
+        d = self.data([], {"eigen": [{"id": "e1", "tekst": "X", "aan": True, "min": 1}]}, actief=0); d["zeg"] = [{"id": "n", "zeg": "Y"}]
+        self.assertEqual(o.verwerk(d, 1000), [])
+
+
 class StemTest(unittest.TestCase):
     def test_cache_en_terugval(self):
         import wave

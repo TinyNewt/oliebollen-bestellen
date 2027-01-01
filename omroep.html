@@ -7,7 +7,7 @@
 <title>Omroep - {{bedrijf}}</title>
 <!--ICONS-->
 
-<link rel="stylesheet" href="assets/css/omroep.css?v=1">
+<link rel="stylesheet" href="assets/css/omroep.css?v=2">
 </head>
 <body>
 <header><b>Omroep</b><span id="sp" class="sp"></span><a class="nav" href="kraam">Kraam</a></header>
@@ -18,8 +18,16 @@
     <div class="rg"><label for="vs">Volume stem</label><b id="vsv"></b><input id="vs" type="range" min="0" max="100" step="1"></div>
     <div class="rg"><label for="dm">Muziek tijdens omroep</label><b id="dmv"></b><input id="dm" type="range" min="0" max="100" step="1"></div>
   </div>
+  <div class="card" id="zc">
+    <div class="zh">Nu omroepen</div>
+    <div class="zr"><input id="zt" type="text" maxlength="200" placeholder="Typ hier wat er omgeroepen moet worden" autocomplete="off"><button type="button" id="zb" class="zb">Omroepen</button></div>
+  </div>
+  <div class="card" id="ec" hidden>
+    <div class="zh">Eigen omroepen</div>
+    <div id="el"></div>
+  </div>
 </main>
 <div id="toast" class="toast" aria-live="polite" hidden></div>
-<script src="api/asset/omroep.js?v=1"></script>
+<script src="api/asset/omroep.js?v=2"></script>
 </body>
 </html>

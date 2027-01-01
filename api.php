@@ -1073,7 +1073,29 @@ function klantLijsten($kc) { // wat er nu op het klantscherm staat: [open (kraam
 // ---- Omroep: muziek en nummers omroepen (aparte app voor Windows en Linux/Pi, docs/omroep.md). Instellingen in het beheer (tabel settings, sleutel 'omroep'); er is altijd maar een speler actief. ----
 function omroepDef() {
     return ['muziek' => true, 'omroep' => true, 'bron' => 'map', 'stream' => '', 'vMuziek' => 40, 'vStem' => 90, 'dempen' => 25, 'herhaal' => 1, 'interval' => 60,
-        'stem' => 'nl-NL-FennaNeural', 'tekst' => 'Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!', 'introAan' => true, 'testtekst' => 'Dit is een test van de omroep. Nummer {nummer}, uw bestelling is klaar.'];
+        'stem' => 'nl-NL-FennaNeural', 'tekst' => 'Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!', 'introAan' => true, 'testtekst' => 'Dit is een test van de omroep. Nummer {nummer}, uw bestelling is klaar.',
+        'eigen' => [ // eigen omroepen die steeds na een ingestelde tussentijd (minuten) worden omgeroepen; standaard uit
+            ['id' => 'e1', 'tekst' => 'Heerlijk verse oliebollen, nog warm uit de pan!', 'aan' => false, 'min' => 15],
+            ['id' => 'e2', 'tekst' => 'Wist u dat u de volgende keer ook vooraf online kunt bestellen? Dan slaat u de rij over.', 'aan' => false, 'min' => 30],
+            ['id' => 'e3', 'tekst' => 'Let op het scherm: zodra uw nummer bij Klaar staat, kunt u uw bestelling ophalen.', 'aan' => false, 'min' => 20]]];
+}
+function omroepTekst($t) { return trim(preg_replace('/[\x00-\x1f]+/u', ' ', (string)$t)); }
+function omroepEigen($l, $cur) { // lijst eigen omroepen controleren (max 10): id, tekst 1 tot 200 tekens, aan, tussentijd 1 tot 720 minuten; lege regels vervallen
+    if (!is_array($l)) return $cur;
+    $uit = []; $ids = [];
+    foreach (array_values($l) as $x) {
+        if (!is_array($x) || count($uit) >= 10) continue;
+        $t = omroepTekst($x['tekst'] ?? ''); if ($t === '') continue;
+        if (mb_strlen($t) > 200) out(['err' => 'Een eigen omroep mag maximaal 200 tekens lang zijn.'], 400);
+        $id = (string)($x['id'] ?? ''); if (!preg_match('/^e[0-9a-f]{1,12}$/', $id) || isset($ids[$id])) $id = 'e' . bin2hex(random_bytes(4));
+        $ids[$id] = 1; $uit[] = ['id' => $id, 'tekst' => $t, 'aan' => !empty($x['aan']), 'min' => max(1, min(720, (int)($x['min'] ?? 15)))];
+    }
+    return $uit;
+}
+function omroepZegPush($t) { // een zin die zo snel mogelijk wordt omgeroepen (vrij invoerveld en de knop Nu op /omroep); de actieve speler haalt hem bij de volgende poll op
+    $l = json_decode((string)q("select v from settings where k='omroep_zeg'")->fetchColumn(), true); $l = is_array($l) ? $l : [];
+    $l = array_values(array_filter($l, function ($x) { return time() - (int)$x['ts'] < 120; })); $l[] = ['id' => bin2hex(random_bytes(6)), 'ts' => time(), 'zeg' => $t];
+    q("insert or replace into settings(k,v) values('omroep_zeg',?)", [json_encode(array_slice($l, -10))]);
 }
 function omroepStemmen() { return ['nl-NL-FennaNeural' => 'Fenna (vrouw, Nederland)', 'nl-NL-ColetteNeural' => 'Colette (vrouw, Nederland)', 'nl-NL-MaartenNeural' => 'Maarten (man, Nederland)', 'nl-BE-DenaNeural' => 'Dena (vrouw, Belgie)', 'nl-BE-ArnaudNeural' => 'Arnaud (man, Belgie)']; }
 function omroepNorm($b, $cur) { // controleert en schoont de instellingen; velden die ontbreken houden hun huidige waarde (de speler kan zo alleen muziek aan/uit zetten)
@@ -1085,7 +1107,8 @@ function omroepNorm($b, $cur) { // controleert en schoont de instellingen; velde
     $ia = array_key_exists('introAan', $b) ? !empty($b['introAan']) : (bool)$cur['introAan'];
     return ['introAan' => $ia, 'muziek' => array_key_exists('muziek', $b) ? !empty($b['muziek']) : (bool)$cur['muziek'], 'omroep' => array_key_exists('omroep', $b) ? !empty($b['omroep']) : (bool)$cur['omroep'],
         'bron' => (($b['bron'] ?? $cur['bron']) === 'stream') ? 'stream' : 'map', 'stream' => $sr, 'vMuziek' => $n('vMuziek', 0, 100), 'vStem' => $n('vStem', 0, 100), 'dempen' => $n('dempen', 0, 100),
-        'herhaal' => $n('herhaal', 1, 10), 'interval' => $n('interval', 10, 600), 'stem' => isset(omroepStemmen()[$st]) ? $st : $cur['stem'], 'tekst' => $tk, 'testtekst' => $tt];
+        'herhaal' => $n('herhaal', 1, 10), 'interval' => $n('interval', 10, 600), 'stem' => isset(omroepStemmen()[$st]) ? $st : $cur['stem'], 'tekst' => $tk, 'testtekst' => $tt,
+        'eigen' => array_key_exists('eigen', $b) ? omroepEigen($b['eigen'], $cur['eigen']) : $cur['eigen']];
 }
 function omroepIntro() { // het inleidende geluid (jingle): [v, naam, ext, size] of null; het bestand staat in data/omroep/
     $v = json_decode((string)q("select v from settings where k='omroep_intro'")->fetchColumn(), true);
@@ -1116,6 +1139,8 @@ if ($path === 'omroep/poll' && $m === 'GET') { // de speler belt elke paar secon
         $ig = omroepIntro(); $uit['intro'] = $ig ? ['v' => $ig['v'], 'ext' => $ig['ext'], 'size' => (int)$ig['size']] : null;
         $t = json_decode((string)q("select v from settings where k='omroep_test'")->fetchColumn(), true);
         $uit['test'] = (is_array($t) && time() - (int)$t['ts'] < 60) ? ['id' => (string)$t['id'], 'zeg' => omroepSpreek('K12', $cfg, $cfg['testtekst'])] : null;
+        $zl = json_decode((string)q("select v from settings where k='omroep_zeg'")->fetchColumn(), true); $uit['zeg'] = [];
+        foreach (is_array($zl) ? $zl : [] as $x) if (time() - (int)$x['ts'] < 60) $uit['zeg'][] = ['id' => (string)$x['id'], 'zeg' => (string)$x['zeg']];
     }
     out($uit);
 }
@@ -1127,8 +1152,18 @@ if ($path === 'omroep/intro' && $m === 'GET') { // de speler haalt het inleidend
 }
 if ($path === 'omroep/panel' && ($m === 'GET' || $m === 'POST')) { // bedieningspagina /omroep: alleen muziek aan/uit, volume muziek, volume stem en muziek tijdens een omroep; elke wijziging geldt direct
     authKraam(); header('Cache-Control: no-store'); $cfg = omroepCfg();
-    if ($m === 'POST') { $cfg = omroepNorm(array_intersect_key((array)$body, ['muziek' => 1, 'vMuziek' => 1, 'vStem' => 1, 'dempen' => 1]), $cfg); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($cfg)]); }
-    $a = omroepActief(); out(['cfg' => array_intersect_key($cfg, ['muziek' => 1, 'vMuziek' => 1, 'vStem' => 1, 'dempen' => 1]), 'speler' => ['naam' => (string)$a['naam'], 'sec' => $a['seen'] ? time() - (int)$a['seen'] : null], 'print' => printOn() ? 1 : 0]);
+    if ($m === 'POST') {
+        $b = array_intersect_key((array)$body, ['muziek' => 1, 'vMuziek' => 1, 'vStem' => 1, 'dempen' => 1]);
+        if (isset($body['eigen']) && is_array($body['eigen'])) { // alleen aan/uit en tussentijd van bestaande eigen omroepen; de tekst wijzigt u in /admin
+            $w = []; foreach ($body['eigen'] as $x) if (is_array($x) && isset($x['id'])) $w[(string)$x['id']] = $x;
+            $b['eigen'] = array_map(function ($e) use ($w) { $x = $w[$e['id']] ?? null; if ($x) { if (array_key_exists('aan', $x)) $e['aan'] = !empty($x['aan']); if (array_key_exists('min', $x)) $e['min'] = (int)$x['min']; } return $e; }, $cfg['eigen']);
+        }
+        $cfg = omroepNorm($b, $cfg); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($cfg)]);
+        $z = omroepTekst($body['zeg'] ?? '');
+        if ($z !== '') { if (mb_strlen($z) > 200) out(['err' => 'De omroep mag maximaal 200 tekens lang zijn.'], 400); omroepZegPush($z); }
+        if (!empty($body['nu'])) foreach ($cfg['eigen'] as $e) if ($e['id'] === (string)$body['nu']) omroepZegPush($e['tekst']);
+    }
+    $a = omroepActief(); out(['cfg' => array_intersect_key($cfg, ['muziek' => 1, 'vMuziek' => 1, 'vStem' => 1, 'dempen' => 1, 'eigen' => 1]), 'speler' => ['naam' => (string)$a['naam'], 'sec' => $a['seen'] ? time() - (int)$a['seen'] : null], 'print' => printOn() ? 1 : 0]);
 }
 if ($path === 'omroep/set' && $m === 'POST') { omroepKey(); $cur = omroepCfg(); $new = omroepNorm(array_intersect_key((array)$body, ['muziek' => 1, 'omroep' => 1]), $cur); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($new)]); out(['ok' => true, 'cfg' => $new]); } // knoppen in de speler: alleen muziek en omroep aan/uit
 if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIJKSCHERM_KEY in de link, of een ingelogde medewerker.
@@ -1248,6 +1283,7 @@ const PAGES = [
     ['path' => 'prep', 'name' => '/prep', 'desc' => 'voorbereiden: overzicht per tijdblok (A4), grafieken en inpakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'pickup', 'name' => '/pickup', 'desc' => 'afhalen: bon en overzakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'kraam', 'name' => '/kraam', 'desc' => 'bestellingen aan de kraam invoeren, op klaar zetten, meegeven en de bon nog een keer printen', 'roles' => ['admin', 'staff', 'pickup']],
+    ['path' => 'omroep', 'name' => '/omroep', 'desc' => 'omroep bedienen: muziek aan/uit, volumes, eigen omroepen en zelf iets laten omroepen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'kijkscherm', 'name' => '/kijkscherm', 'desc' => 'kijkscherm voor het personeel: online bestellingen en kraambestellingen per tijdblok', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'admin', 'name' => '/admin', 'desc' => 'beheer: bestellingen bekijken en beheren', 'roles' => ['admin', 'staff', 'readonly']],
     ['path' => '', 'name' => 'Bestelformulier', 'desc' => 'hier bestellen klanten', 'roles' => ['admin', 'staff', 'pickup', 'readonly']],
