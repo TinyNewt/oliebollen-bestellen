@@ -489,6 +489,14 @@ function walkStatTime($r, $col, $v) { q("update walkin_stat set $col=? where wid
 // Producten die alleen aan de kraam verkocht worden (niet online te bestellen): eigen lijst in de instellingen, alleen naam en prijs. Voor het kraamscherm komen ze achter de online producten.
 function walkProducts() { $v = json_decode((string)q("select v from settings where k='walkprods'")->fetchColumn(), true); return is_array($v) ? $v : []; }
 function getSW() { $s = getS(); foreach (walkProducts() as $w) $s['products'][] = ['id' => $w['id'], 'name' => $w['name'], 'price' => (int)$w['price'], 'group' => '', 'deals' => $w['deals'] ?? [], 'bagcap' => (int)($w['bagcap'] ?? 0), 'walk' => 1]; return $s; }
+// Voorraad aan de kraam (optioneel per product; geen voorraad ingevuld = niet bijhouden, bijv. wat ter plekke wordt gemaakt). Bewaard als resterend aantal, los van de voorraad voor online bestellingen.
+function kraamStock() { $v = json_decode((string)q("select v from settings where k='kraamstock'")->fetchColumn(), true); return is_array($v) ? array_map('intval', $v) : []; }
+function kraamStockSave($v) { q("insert or replace into settings values('kraamstock',?)", [json_encode((object)$v)]); }
+function kraamStockMove($items, $sign) { // $sign -1: verkocht, +1: terug (verwijderd). Alleen producten met een voorraad.
+    $st = kraamStock(); if (!$st) return; $ch = false;
+    foreach ((array)$items as $l) { $id = (string)($l['id'] ?? ''); if ($id !== '' && isset($st[$id])) { $st[$id] += $sign * (int)($l['qty'] ?? 0); $ch = true; } }
+    if ($ch) kraamStockSave($st);
+}
 function walkStatDel($r) { q("delete from walkin_stat where wid=? and created=?", [(int)$r['id'], (int)$r['created']]); }
 function price($s, $qty) {
     $groups = []; $lines = []; $single = 0; $gd = [];
@@ -975,6 +983,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/klant-instellingen' && $m === 'PUT') $a = ['Klantscherm-instellingen gewijzigd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
+    elseif ($path === 'admin/walkin/stock') $a = ['Kraamvoorraad gewijzigd', ''];
     elseif ($path === 'admin/walkin/products') $a = ['Kraamproducten gewijzigd', ''];
     elseif ($path === 'admin/walkin/track') $a = ['Kraamstatistiek bijhouden', !empty($b['on']) ? 'aan' : 'uit'];
     elseif ($path === 'admin/walkin/stats-reset') $a = ['Kraamstatistiek gewist', ''];
@@ -1719,11 +1728,12 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
         $rec = array_map($row, q("select * from walkin where day=? and status in ('done','removed') order by coalesce(done_at,created) desc,id desc limit 5", [$today])->fetchAll(PDO::FETCH_ASSOC)); // voor 'terugzetten' na een vergissing
         $gd = []; // staffels per groep, voor het totaalbedrag op het scherm (zelfde regels als price())
         foreach ($s['products'] as $p) { $g = $p['group'] ?: $p['id']; foreach (($p['deals'] ?? []) as $d) if (!isset($gd[$g][(int)$d['qty']])) $gd[$g][(int)$d['qty']] = (int)$d['price']; }
-        $prods = array_map(function ($p) use ($gd) { // snelknoppen: aantallen uit de staffels (bijv. 6 en 12), anders de zakgrootte
+        $ks = kraamStock();
+        $prods = array_map(function ($p) use ($gd, $ks) { // snelknoppen: aantallen uit de staffels (bijv. 6 en 12), anders de zakgrootte
             $qs = array_values(array_unique(array_filter(array_map(function ($d) { return (int)($d['qty'] ?? 0); }, (array)($p['deals'] ?? [])), function ($x) { return $x > 1; })));
             if ((!$qs || !empty($p['walk'])) && (int)($p['bagcap'] ?? 0) > 1) $qs[] = (int)$p['bagcap']; // kraamproducten: staffel en zak samen
             $qs = array_values(array_unique($qs));
-            sort($qs); $g = $p['group'] ?: $p['id']; return ['id' => $p['id'], 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3), 'price' => (int)$p['price'], 'g' => (string)$g, 'deals' => (object)($gd[$g] ?? [])]; }, $s['products']);
+            sort($qs); $g = $p['group'] ?: $p['id']; return ['id' => $p['id'], 'left' => isset($ks[$p['id']]) ? max(0, $ks[$p['id']]) : null, 'name' => $p['name'], 'quick' => array_slice($qs, 0, 3), 'price' => (int)$p['price'], 'g' => (string)$g, 'deals' => (object)($gd[$g] ?? [])]; }, $s['products']);
         out(['wacht' => wachtScherm(), 'now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'printers' => printOn() ? array_map(function ($p) { return ['name' => $p['name'], 'ok' => time() - (int)$p['seen'] < 60 ? 1 : 0, 'err' => (string)$p['err']]; }, q("select * from bon_printers where seen>? order by name", [time() - 3 * 86400])->fetchAll(PDO::FETCH_ASSOC)) : [], 'orders' => $lst, 'recent' => $rec, 'products' => $prods]);
     }
     if ($path === 'kraam/add') {
@@ -1735,6 +1745,8 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
             $its[$id] = ['id' => $id, 'name' => $pm[$id], 'qty' => min(999, ($its[$id]['qty'] ?? 0) + $qty)];
         }
         if (!$its) out(['err' => 'Kies minimaal een product.'], 400);
+        $ks = kraamStock(); foreach ($its as $id => $l) if (isset($ks[$id]) && $l['qty'] > max(0, $ks[$id])) out(['err' => 'Van ' . $l['name'] . ' zijn nog maar ' . max(0, $ks[$id]) . ' stuks op voorraad.'], 400);
+        kraamStockMove($its, -1);
         q("delete from walkin where day < ?", [date('Y-m-d', strtotime('-30 days'))]); // oude regels opruimen
         q("delete from walkin_print where wid not in (select id from walkin)");
         q("insert into walkin(day,nr,items,paid,status,created) select ?,coalesce(max(nr),0)+1,?,?,'open',? from walkin where day=?", [$today, json_encode(array_values($its)), !empty($body['paid']) ? 1 : 0, time(), $today]); // nummer per dag, in een keer toegekend
@@ -1748,8 +1760,8 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
     $t = time();
     if ($path === 'kraam/ready') { if ($r['status'] === 'open') { q("update walkin set status='ready', ready_at=? where id=?", [$t, $r['id']]); walkStatTime($r, 'ready_at', $t); } }
     elseif ($path === 'kraam/done') { if (in_array($r['status'], ['open', 'ready'], true)) { q("update walkin set status='done', done_at=?, ready_at=coalesce(ready_at,?) where id=?", [$t, $t, $r['id']]); walkStatTime($r, 'done_at', $t); walkStatTime($r, 'ready_at', (int)($r['ready_at'] ?: $t)); } }
-    elseif ($path === 'kraam/remove') { if (in_array($r['status'], ['open', 'ready'], true)) { q("update walkin set status='removed', done_at=? where id=?", [$t, $r['id']]); walkStatDel($r); } } // verwijderd = niet verkocht
-    elseif ($path === 'kraam/restore') { if (in_array($r['status'], ['done', 'removed'], true)) { q("update walkin set status=?, done_at=null where id=?", [$r['ready_at'] ? 'ready' : 'open', $r['id']]); if ($r['status'] === 'removed') walkStatAdd($r); else walkStatTime($r, 'done_at', null); } }
+    elseif ($path === 'kraam/remove') { if (in_array($r['status'], ['open', 'ready'], true)) { q("update walkin set status='removed', done_at=? where id=?", [$t, $r['id']]); walkStatDel($r); kraamStockMove(json_decode((string)$r['items'], true), 1); } } // verwijderd = niet verkocht
+    elseif ($path === 'kraam/restore') { if (in_array($r['status'], ['done', 'removed'], true)) { q("update walkin set status=?, done_at=null where id=?", [$r['ready_at'] ? 'ready' : 'open', $r['id']]); if ($r['status'] === 'removed') { walkStatAdd($r); kraamStockMove(json_decode((string)$r['items'], true), -1); } else walkStatTime($r, 'done_at', null); } }
     elseif ($path === 'kraam/back') { if ($r['status'] === 'ready') { q("update walkin set status='open', ready_at=null where id=?", [$r['id']]); walkStatTime($r, 'ready_at', null); } } // per ongeluk op Klaar getikt
     elseif ($path === 'kraam/print') { if (!printOn()) out(['err' => 'Bonnen staan uit (PRINT_KEY ontbreekt in config.php).'], 400); q("insert or ignore into walkin_print(wid,req,done_req) values(?,0,0)", [(int)$r['id']]); q("update walkin_print set req=req+1, printer=? where wid=?", [printerNaam($body['printer'] ?? ''), (int)$r['id']]); } // bon nog een keer
     elseif ($path === 'kraam/paid') q("update walkin set paid=? where id=?", [!empty($body['paid']) ? 1 : 0, $r['id']]);
@@ -1882,6 +1894,14 @@ if (strpos($path, 'admin/') === 0) {
             out(['ok' => true]);
         }
         out(['err' => 'Niet gevonden'], 404);
+    }
+    if ($path === 'admin/walkin/stock') { // voorraad aan de kraam: per product (online en alleen aan de kraam) een resterend aantal, leeg = niet bijhouden
+        if ($m === 'GET') { $ks = kraamStock(); out(['products' => array_map(function ($p) use ($ks) { return ['id' => $p['id'], 'name' => $p['name'], 'left' => $ks[$p['id']] ?? null]; }, getSW()['products'])]); }
+        if ($m === 'PUT') {
+            $ok = []; foreach (getSW()['products'] as $p) $ok[(string)$p['id']] = true; $n = [];
+            foreach ((array)($body['stock'] ?? []) as $id => $v) { if (!isset($ok[(string)$id]) || $v === null || $v === '') continue; if (!is_numeric($v) || $v < 0 || $v > 99999) out(['err' => 'Ongeldige voorraad.'], 400); $n[(string)$id] = (int)$v; }
+            kraamStockSave($n); out(['ok' => true]);
+        }
     }
     if ($path === 'admin/walkin/products' && $m === 'GET') out(['products' => walkProducts()]);
     if ($path === 'admin/walkin/products' && $m === 'PUT') { // producten alleen aan de kraam: naam en prijs

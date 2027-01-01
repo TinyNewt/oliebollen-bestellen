@@ -1,7 +1,7 @@
 // Bestellingen aan de kraam: invoeren, klaar zetten en meegeven. Los van de online bestellingen en de administratie.
 // Bewust in oud, eenvoudig JavaScript (ES5, zonder fetch/Promise) zodat de pagina ook op een oude tablet werkt.
 (function () {
-  var D = null, cart = {}, paid = 0, got = 0, busy = false, pend = 0, errShown = false, page = 0, pages = 1, modalYes = null, toastT = 0, okT = 0, touchAt = 0, tx = 0, ty = 0, tEl = null;
+  var prodSig = '', D = null, cart = {}, paid = 0, got = 0, busy = false, pend = 0, errShown = false, page = 0, pages = 1, modalYes = null, toastT = 0, okT = 0, touchAt = 0, tx = 0, ty = 0, tEl = null;
   // pend: aantal acties onderweg (dan wordt het scherm niet door een verversing overschreven)
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -52,10 +52,10 @@
 
   function drawProds() {
     $('prods').innerHTML = D.products.map(function (p) {
-      var q = cart[p.id] || 0;
-      return '<div class="pr2"><div class="pn">' + esc(p.name).replace(/\//g, '/<wbr>') + '</div>' +
-        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><button type="button" class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '" data-onclick="num(\'' + p.id + '\')" aria-label="aantal invullen">' + q + '</button><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer">+</button></div>' +
-        '<div class="qk">' + (p.quick || []).map(function (n) { return '<button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',' + n + ')">+' + n + '</button>'; }).join('') + '</div></div>';
+      var q = cart[p.id] || 0, lf = p.left, out = lf !== null && lf !== undefined && lf <= 0, dis = out ? ' disabled' : '';
+      return '<div class="pr2' + (out ? ' out' : '') + '"><div class="pn">' + esc(p.name).replace(/\//g, '/<wbr>') + '</div>' + (lf === null || lf === undefined ? '' : '<div class="lf' + (lf <= 5 ? ' lo' : '') + '">' + (out ? 'Uitverkocht' : 'nog ' + lf) + '</div>') +
+        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><button type="button" class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '" data-onclick="num(\'' + p.id + '\')" aria-label="aantal invullen">' + q + '</button><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer"' + dis + '>+</button></div>' +
+        '<div class="qk">' + (p.quick || []).map(function (n) { return '<button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',' + n + ')"' + dis + '>+' + n + '</button>'; }).join('') + '</div></div>';
     }).join('');
     upd(); fitProds();
   }
@@ -131,7 +131,7 @@
     if (kpVal !== '') { var n = parseInt(kpVal, 10) || 0; if (n) cart[kpId] = n; else delete cart[kpId]; upd(); }
     closeModal();
   }
-  function chg(id, n) { cart[id] = Math.max(0, Math.min(999, (cart[id] || 0) + n)); if (!cart[id]) delete cart[id]; upd(); }
+  function chg(id, n) { var mx = 999; if (D) D.products.forEach(function (p) { if (p.id === id && p.left !== null && p.left !== undefined) mx = Math.max(0, p.left); }); cart[id] = Math.max(0, Math.min(mx, (cart[id] || 0) + n)); if (D && mx < 999 && (cart[id] || 0) >= mx && n > 0) say('Meer is er niet op voorraad.', true); if (!cart[id]) delete cart[id]; upd(); }
   function setPaid(v) { paid = v ? 1 : 0; upd(); }
   function clearCart() { cart = {}; upd(); }
   function save() {
@@ -230,7 +230,8 @@
       if (err) { say(err); return; }
       if (errShown) say('');
       D = d; got = new Date().getTime();
-      if (!$('prods').firstChild || D.products.length !== $('prods').children.length) drawProds();
+      var psig = D.products.map(function (p) { return p.id + ':' + p.left; }).join(','); // voorraad veranderd: knoppen opnieuw tekenen
+      if (!$('prods').firstChild || D.products.length !== $('prods').children.length || psig !== prodSig) { prodSig = psig; drawProds(); }
       drawList(); drawPrint(); $('upd').innerHTML = 'Bijgewerkt ' + hm(D.now);
       var w = $('wt'); if (D.wacht && D.wacht.on) { w.firstChild ? w.firstChild.nodeValue = 'Wachttijd ca. ' + D.wacht.min + ' min' : w.appendChild(document.createTextNode('Wachttijd ca. ' + D.wacht.min + ' min')); w.hidden = false; } else w.hidden = true;
     });

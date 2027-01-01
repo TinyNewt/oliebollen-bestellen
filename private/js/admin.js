@@ -502,11 +502,14 @@ async function wkLoad(){
   if(!ME||ME.role!=='admin')return;
   const j=await api('api/admin/walkin');if(!j||j.err)return;
   $('wkn').textContent=j.today;$('wkact').textContent=j.active;$('wknext').textContent='K'+j.next;$('wk1').disabled=!j.today;$('wk2').disabled=!j.all;
-  $('wksum').textContent='('+j.today+' vandaag)';cfg.wkAll=j.all;wkStats();wkpLoad()}
+  $('wksum').textContent='('+j.today+' vandaag)';cfg.wkAll=j.all;wkStats();wkpLoad();wksLoad()}
 let WKS=null;
 const cents=c=>(c/100).toFixed(2).replace('.',',');
 function wkpRow(p){return `<div class="wkpr" data-id="${esc(p.id||'')}" data-style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input class="wkpn" maxlength="40" placeholder="Naam" value="${esc(p.name||'')}" data-style="flex:1;max-width:260px"> € <input class="wkpp" size="6" inputmode="decimal" placeholder="1,50" value="${p.price==null?'':cents(p.price)}" data-style="width:4.7em"> <input class="wkpd" size="18" placeholder="Staffel: 6=7,00 12=12,50" value="${esc(dl(p.deals))}" aria-label="Staffel"> <input class="wkpb" size="3" inputmode="numeric" placeholder="Zak" title="Aantal per zak: geeft een snelknop +n op /kraam" aria-label="Aantal per zak" value="${p.bagcap>1?p.bagcap:''}" data-style="width:48px"> <button type="button" data-onclick="wkpDel(this)" aria-label="Verwijderen" data-style="padding:4px 9px">✕</button></div>`}
 async function wkpLoad(){const j=await api('api/admin/walkin/products');if(!j||j.err)return;$('wkpl').innerHTML=j.products.length?j.products.map(wkpRow).join(''):'<small>Nog geen producten aan de kraam.</small>'}
+async function wksLoad(){const j=await api('api/admin/walkin/stock');if(!j||j.err)return;$('wksl').innerHTML=j.products.map(p=>`<div class="wksr" data-id="${esc(p.id)}" data-style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><span data-style="flex:1">${esc(p.name)}</span><input class="wksv" type="number" min="0" max="99999" inputmode="numeric" placeholder="geen" value="${p.left==null?'':p.left}" data-style="width:6em"></div>`).join('')}
+async function wksSave(){const st={};document.querySelectorAll('#wksl .wksr').forEach(r=>{const v=r.querySelector('.wksv').value.trim();if(v!=='')st[r.dataset.id]=parseInt(v,10)});
+  const j=await api('api/admin/walkin/stock','PUT',{stock:st});if(!j||j.err)return UI.alert(j&&j.err||'Opslaan mislukt');$('wksm').textContent='Opgeslagen ✔';wksLoad()}
 function wkpAdd(){const l=$('wkpl');if(!l.querySelector('.wkpr'))l.innerHTML='';l.insertAdjacentHTML('beforeend',wkpRow({}));l.querySelector('.wkpr:last-child .wkpn').focus()}
 function wkpDel(b){b.closest('.wkpr').remove();$('wkpm').textContent='Nog niet opgeslagen'}
 async function wkpSave(){
@@ -520,7 +523,7 @@ async function wkpSave(){
     const bc=r.querySelector('.wkpb').value.trim(),bagcap=bc===''?0:parseInt(bc,10);if(isNaN(bagcap)||bagcap<0||bagcap>999)return UI.alert('Ongeldig aantal per zak bij "'+n+'".');
     out.push({id:r.dataset.id,name:n,price:p,deals,bagcap})}
   const j=await api('api/admin/walkin/products','PUT',{products:out});if(!j||j.err)return UI.alert(j&&j.err||'Opslaan mislukt');
-  $('wkpl').innerHTML=j.products.length?j.products.map(wkpRow).join(''):'<small>Nog geen producten aan de kraam.</small>';$('wkpm').textContent='Opgeslagen ✔'}
+  $('wkpl').innerHTML=j.products.length?j.products.map(wkpRow).join(''):'<small>Nog geen producten aan de kraam.</small>';$('wkpm').textContent='Opgeslagen ✔';wksLoad()}
 async function wkStats(){
   const dsel=$('wkday'),dv=dsel.value;const j=await api('api/admin/walkin/stats'+(dv?'?day='+encodeURIComponent(dv):''));if(!j||j.err)return;WKS=j;$('wkt').checked=j.track;
   dsel.innerHTML='<option value="">Alle dagen samen</option>'+j.days.map(d=>`<option value="${esc(d.day)}">${esc(dayY(d.day))}</option>`).join('');dsel.value=j.days.some(d=>d.day===dv)?dv:'';
@@ -1103,7 +1106,7 @@ const CAL=(()=>{
   scan(document.body);
   return {scan,upd};
 })();
-UI.reg({jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
+UI.reg({wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
 
 // ---- Gebruikers, rollen en logboek (alleen beheerder) ----
 let ME=null;
