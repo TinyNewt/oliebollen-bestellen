@@ -25,7 +25,7 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .pr2{padding:6px 0 10px;border-bottom:1px solid #dde6ef;overflow:hidden}
 .pr2 .pn{font-weight:700;font-size:18px;margin-bottom:6px}
 .pr2 .lf{font-size:14px;font-weight:700;color:#1f7a3a;margin:-3px 0 6px}.pr2 .lf.lo{color:#c25a00}.pr2.out .lf{color:#b3141b}.pr2.out .pn{color:#777}.pr2 button:disabled{opacity:.3}
-.pr2 .pn .tg{float:right;width:auto;min-width:0;height:auto;min-height:0;line-height:1.2;font-size:12px;font-weight:600;padding:3px 8px;margin:0 0 0 6px;border-radius:12px;background:#fff;color:#555;border:1px solid #bbb}.pr2 .pn .tg.on{background:#e67e00;color:#fff;border-color:#e67e00}.pr2 .lf.pz{color:#e67e00}
+.pr2 .lf.pz{color:#e67e00}
 .pr2 .st{float:left;white-space:nowrap}
 .pr2 .st .v{display:inline-block;min-width:44px;margin:0;padding:0 4px;text-align:center;font-size:26px;font-weight:800;vertical-align:middle;background:#eef3f8;color:#2a1a10;border:2px solid #c3d5e6}
 .pr2 .st .v.z{color:#8a99a8}
@@ -248,3 +248,10 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 #ksw{border-radius:8px;font-weight:700}
 .ko.sn{border-color:#d49a00;background:#fff8e1}
 .ko.sn .kn{color:#a06a00}
+
+.nt .pzo{float:right;width:auto;min-width:0;height:auto;min-height:0;line-height:1.2;font-size:13px;font-weight:600;padding:5px 10px;margin:0 0 4px 8px;border-radius:14px;background:#fff;color:#555;border:1px solid #bbb}
+.pzm .pzr{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:8px 0;border-top:1px solid #dde6ef}
+.pzm .pzn{-webkit-box-flex:1;-webkit-flex:1;flex:1;min-width:0;font-weight:700;font-size:17px;padding-right:8px}
+.pzm button.pzt{width:auto;min-width:150px;min-height:44px;font-size:16px;font-weight:700;padding:8px 12px;border-radius:10px;background:#2a8a3a;color:#fff}
+.pzm button.pzt.uit{background:#e67e00}
+.pzm .pzr.uit .pzn{color:#999}

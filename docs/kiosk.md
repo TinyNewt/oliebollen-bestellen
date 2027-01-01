@@ -47,6 +47,10 @@ Naast de online bestellingen komen er klanten aan de kraam die iets willen wat e
 
 Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraamregels bewaart het systeem 30 dagen, zonder namen. In het logboek staat wie wat deed.
 
+### Beschikbaarheid
+
+Bovenaan het bestelformulier op `/kraam` staat een klein knopje **Beschikbaarheid**. Daarin zet u een product even uit (tijdelijk niet beschikbaar) of weer aan. Dat geldt direct voor alle kraamschermen; het product kan dan niet meer worden toegevoegd aan een kraambestelling.
+
 ### Snelle bestellingen (S-nummers)
 
 Een kleine bestelling aan de kraam (standaard maximaal 5 stuks in totaal) krijgt geen K-nummer maar een **S-nummer** (S1, S2, ...), zodat wie maar een paar bollen wil niet achter een grote bestelling hoeft te wachten. De S-bestellingen staan op `/kraam` en op het klantscherm **bovenaan**. K en S tellen elk apart, elke dag opnieuw vanaf 1. Bij het zoeken (zie Bonnen terugkijken) vindt `S2` alleen de S-serie, `K12` alleen de K-serie en `2` allebei. Aanzetten, uitzetten en het aantal stuks stelt u in `/admin` in, bij Instellingen onder **Snelle bestellingen aan de kraam**.
