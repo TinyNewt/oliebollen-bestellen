@@ -147,20 +147,20 @@
       busy = false;
       if (err) { say(err); upd(); return; }
       beep(); cart = {}; paid = 0; upd();
-      modal('<div class="t">Opgeslagen. Geef de klant het nummer:</div><div class="n">K' + r.order.nr + '</div><div class="t">' + itemsTxt(r.order.items) + ' \u00b7 ' + (r.order.paid ? 'betaald' : 'nog afrekenen') + '</div>' + (D.print ? '<div class="t">De bon wordt geprint.</div>' : '') + '<button type="button" class="mb" data-onclick="closeModal()">OK</button>', 'okbox', 9000);
+      modal('<div class="t">Opgeslagen. Geef de klant het nummer:</div><div class="n">' + r.order.n + '</div><div class="t">' + itemsTxt(r.order.items) + ' \u00b7 ' + (r.order.paid ? 'betaald' : 'nog afrekenen') + '</div>' + (D.print ? '<div class="t">De bon wordt geprint.</div>' : '') + '<button type="button" class="mb" data-onclick="closeModal()">OK</button>', 'okbox', 9000);
       D.orders.push(r.order); drawList(); // meteen in de lijst, de verversing erna controleert alleen
       load();
     });
   }
   function card(o) {
     var rd = o.st === 'ready';
-    return '<div class="ko ' + (rd ? 'rd' : '') + '"><div class="h"><span class="kn">K' + o.nr + '</span>' +
+    return '<div class="ko ' + (rd ? 'rd' : '') + (o.snel ? ' sn' : '') + '"><div class="h"><span class="kn">' + o.n + '</span>' +
       '<button type="button" class="bd p' + o.paid + '" data-onclick="askPaid(' + o.id + ')">' + (o.paid ? 'Betaald' : 'Nog afrekenen') + '</button><span class="pr p' + o.paid + '">' + eur(o.total || 0) + '</span></div>' +
       '<div class="inf"><div class="it">' + itemsTxt(o.items) + '</div>' +
       '<div class="mt ' + (!rd && mins(o.created) >= 10 ? 'late' : '') + '">' + (rd ? 'Klaar sinds ' + hm(o.ready_at) + ' (' + mins(o.ready_at) + ' min)' : 'Besteld ' + hm(o.created) + ' \u00b7 wacht ' + mins(o.created) + ' min') + '</div></div>' +
       '<div class="bt">' +
       (rd ? '<button type="button" class="go" data-onclick="give(' + o.id + ')">Meegegeven</button><button type="button" class="sec" data-onclick="act(\'back\',' + o.id + ')">Terug</button>'
-        : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec del" data-onclick="rm(' + o.id + ',' + o.nr + ')" aria-label="Verwijderen"><span class="tx">Verwijderen</span><span class="x">\u2715</span></button>') + '</div></div>';
+        : '<button type="button" class="go" data-onclick="act(\'ready\',' + o.id + ')">Klaar</button><button type="button" class="sec del" data-onclick="rm(' + o.id + ',\'' + o.n + '\')" aria-label="Verwijderen"><span class="tx">Verwijderen</span><span class="x">\u2715</span></button>') + '</div></div>';
   }
   // Bonprinter van dit apparaat: bij een enkele printer (of geen naam) verandert er niets. Zijn er twee of meer bekend, dan staat er een klein knopje met de gekozen printer en kiest u er een. De keuze blijft op dit apparaat bewaard.
   function myPrinter() { try { return (window.localStorage.getItem('kraam_printer') || '').slice(0, 30); } catch (e) { return ''; } }
@@ -206,7 +206,7 @@
   }
   function bonRows() {
     return BL.length ? BL.map(function (o) {
-      return '<div class="rc"><span><span class="rn">K' + o.nr + '</span>' + itemsTxt(o.items) + ' <span class="muted">(' + bonSt(o) + ')</span></span><button type="button" class="sec" data-onclick="bonView(' + o.id + ')">Bon</button></div>';
+      return '<div class="rc"><span><span class="rn">' + o.n + '</span>' + itemsTxt(o.items) + ' <span class="muted">(' + bonSt(o) + ')</span></span><button type="button" class="sec" data-onclick="bonView(' + o.id + ')">Bon</button></div>';
     }).join('') : '<div class="empty2">' + (bq ? 'Geen bon met dit nummer vandaag.' : 'Nog geen bonnen vandaag.') + '</div>';
   }
   function bonLoad(q) {
@@ -220,14 +220,14 @@
   }
   function showRecent() {
     BL = []; bq = '';
-    modal('<h3>Bonnen van vandaag</h3><input type="text" id="bq" class="bqi" inputmode="numeric" autocomplete="off" placeholder="Zoek op bonnummer, bijvoorbeeld 12"><div id="bnBox" class="bnb"><div class="empty2">Laden...</div></div><button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>', 'bnm');
+    modal('<h3>Bonnen van vandaag</h3><input type="text" id="bq" class="bqi" inputmode="numeric" autocomplete="off" placeholder="Zoek op bonnummer, bijvoorbeeld K12 of S3"><div id="bnBox" class="bnb"><div class="empty2">Laden...</div></div><button type="button" class="mb dlgx" data-onclick="closeModal()">Sluiten</button>', 'bnm');
     bonLoad('');
   }
   function bonBack() { var q = bq; showRecent(); var i = $('bq'); if (i && q) { i.value = q; bonLoad(q); } }
   function bonView(id) {
     var o = null, i; for (i = 0; i < BL.length; i++) if (BL[i].id === id) o = BL[i];
     if (!o) return;
-    modal('<h3>Bon K' + o.nr + '</h3><div class="bnv"><div class="muted">Besteld om ' + hm(o.created) + ' \u00b7 ' + bonSt(o) + '</div><ul>' + o.items.map(function (l) { return '<li><b>' + l.qty + '</b> \u00d7 ' + esc(l.name) + '</li>'; }).join('') + '</ul><div>Totaal <b>' + eur(o.total || 0) + '</b> \u00b7 ' + (o.paid ? 'betaald' : 'nog af te rekenen') + '</div></div>' +
+    modal('<h3>Bon ' + o.n + '</h3><div class="bnv"><div class="muted">Besteld om ' + hm(o.created) + ' \u00b7 ' + bonSt(o) + '</div><ul>' + o.items.map(function (l) { return '<li><b>' + l.qty + '</b> \u00d7 ' + esc(l.name) + '</li>'; }).join('') + '</ul><div>Totaal <b>' + eur(o.total || 0) + '</b> \u00b7 ' + (o.paid ? 'betaald' : 'nog af te rekenen') + '</div></div>' +
       (D && D.print && o.st !== 'removed' ? '<button type="button" class="mb pri" data-onclick="bonPrint(' + o.id + ')">Bon opnieuw printen</button>' : '') +
       (o.st === 'done' || o.st === 'removed' ? '<button type="button" class="mb" data-onclick="bonRestore(' + o.id + ')">Terugzetten bij Lopend</button>' : '') +
       '<button type="button" class="mb dlgx" data-onclick="bonBack()">Terug naar de lijst</button>', 'bnm');
@@ -305,10 +305,10 @@
     if (!o) return;
     if (o.paid) {
       act('done', id);
-      modal('<div class="t">K' + o.nr + ' is al betaald</div><div class="n">\u2713</div><div class="t">Mag meegegeven worden.</div><div class="t">' + itemsTxt(o.items) + '</div><button type="button" class="mb" data-onclick="closeModal()">OK</button>', 'okbox', 5000);
+      modal('<div class="t">' + o.n + ' is al betaald</div><div class="n">\u2713</div><div class="t">Mag meegegeven worden.</div><div class="t">' + itemsTxt(o.items) + '</div><button type="button" class="mb" data-onclick="closeModal()">OK</button>', 'okbox', 5000);
       return;
     }
-    modal('<h3>K' + o.nr + ' nog afrekenen</h3><div class="amt">' + eur(o.total || 0) + '</div><p>Tik dit bedrag in op de Zettle. ' + itemsTxt(o.items) + '</p><button type="button" class="mb pri" data-onclick="myes()">Betaald, meegeven</button><button type="button" class="mb dlgx" data-onclick="closeModal()">Annuleren</button>', 'amtbox');
+    modal('<h3>' + o.n + ' nog afrekenen</h3><div class="amt">' + eur(o.total || 0) + '</div><p>Tik dit bedrag in op de Zettle. ' + itemsTxt(o.items) + '</p><button type="button" class="mb pri" data-onclick="myes()">Betaald, meegeven</button><button type="button" class="mb dlgx" data-onclick="closeModal()">Annuleren</button>', 'amtbox');
     modalYes = function () { togglePaid(id, 1); act('done', id); };
   }
   // Betaald en nog afrekenen wisselen alleen na bevestiging (een misser met de vinger kost anders geld)
@@ -316,15 +316,15 @@
     var o = null, k;
     for (k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
     if (!o) return;
-    if (o.paid) ask('K' + o.nr + ' weer op nog afrekenen zetten?', 'Deze bestelling staat nu als betaald.', 'Ja, nog afrekenen', function () { togglePaid(id, 0); });
-    else ask('K' + o.nr + ' op betaald zetten?', 'Bedrag: ' + eur(o.total || 0) + '. Zet dit alleen op betaald als het bedrag is afgerekend.', 'Ja, betaald', function () { togglePaid(id, 1); });
+    if (o.paid) ask(o.n + ' weer op nog afrekenen zetten?', 'Deze bestelling staat nu als betaald.', 'Ja, nog afrekenen', function () { togglePaid(id, 0); });
+    else ask(o.n + ' op betaald zetten?', 'Bedrag: ' + eur(o.total || 0) + '. Zet dit alleen op betaald als het bedrag is afgerekend.', 'Ja, betaald', function () { togglePaid(id, 1); });
   }
   function togglePaid(id, v) {
     var o = null; for (var k = 0; k < D.orders.length; k++) if (D.orders[k].id === id) o = D.orders[k];
     if (!o) return; var was = o.paid; o.paid = v; drawList(); pend++;
     api('paid', { id: id, paid: v }, function (err) { pend--; if (err) { o.paid = was; drawList(); say(err); } if (!pend) load(); });
   }
-  function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
+  function rm(id, nr) { ask(nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
   var F = { pauze: pauze, askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, bonView: bonView, bonBack: bonBack, bonPrint: bonPrint, bonRestore: bonRestore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };

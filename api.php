@@ -57,6 +57,7 @@ $db->exec("create table if not exists links(token text primary key, date text, s
 foreach (['message text', 'email text', 'sent integer', 'dtype text', 'dval integer', 'cashmode text', 'choose integer default 0', 'caps integer default 0', 'cdates text', 'cslots text', 'closing integer default 0', 'tfrom text', 'tto text', 'fonly integer default 0'] as $c) { try { $db->exec("alter table links add column $c"); } catch (Exception $e) {} }
 try { $db->exec("alter table links add column xdates text"); $db->exec("update links set tfrom=null, tto=null, fonly=0 where tfrom is not null"); } catch (Exception $e) {} // extra dagen met eigen tijd; een eerdere versie van 'eigen tijd' (op de gewone dagen) is vervangen
 $db->exec("create table if not exists pickup_scans(order_id integer, bag integer, total integer, ts integer, primary key(order_id, bag))"); // gescande overzakken per bestelling
+try { $db->exec("alter table walkin add column kind text default ''"); } catch (Exception $e) {} // '' = gewone bestelling (K-nummer), 'S' = snelle kleine bestelling (S-nummer, eigen reeks, voorrang)
 $db->exec("create table if not exists walkin_print(wid integer primary key, req integer default 1, done_req integer default 0, printer text default '')"); // wachtrij voor de bonnenprinter: req = aantal keer dat een bon is gevraagd, done_req = hoeveel daarvan de printer heeft afgehandeld
 try { $db->exec("alter table walkin_print add column printer text default ''"); } catch (Exception $e) {} // oudere installaties: printer = naam van de bonprinter die deze bon moet printen ('' = de eerste die ophaalt)
 $db->exec("create table if not exists wacht_print(oid integer primary key, req integer default 1, done_req integer default 0, printer text default '', ts integer default 0)"); // bon met volgnummer voor een online bestelling die zich meldt terwijl hij nog niet klaarstaat (zelfde bonprinter als de K-bonnen); oid = bestelnummer
@@ -948,6 +949,7 @@ function kraamKeyOk() { // geldige sleutel in de link of het bijbehorende cookie
 }
 function authKraam() { global $ME; if (!whoAmI() && kraamKeyOk()) { $ME = ['kraamscherm', 'pickup', 0]; return; } authPickup(); }
 function afhaalnrVooraf() { return (getS()['afhaalnrVooraf'] ?? true) !== false; } // beheer: het afhaalnummer (A65) staat al op de bon in de mail en op de bestelpagina; uit = de klant krijgt het pas aan de kraam
+function walkNr($r) { return (($r['kind'] ?? '') === 'S' ? 'S' : 'K') . (int)$r['nr']; } // nummer aan de kraam: K12 (gewoon) of S3 (snelle kleine bestelling)
 function afhaalInfoOn($r) { return in_array((string)($r['date'] ?? ''), getS()['dates'], true); } // 'Online besteld? Geen rij nodig' alleen voor klanten die op een vooraf ingestelde afhaaldag komen
 function afhaalBox($r) { // kader in de bon-mail met de afhaalinfo en/of het afhaalnummer; leeg als beide niet van toepassing zijn
     $p = [];
@@ -1011,7 +1013,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'pickup/done') $a = ['Afgehaald ' . $n, ''];
     elseif ($path === 'pickup/reset') $a = ['Overzakken gereset ' . $n, ''];
     elseif ($path === 'kraam/out') $a = [!empty($b['out']) ? 'Kraamproduct tijdelijk niet beschikbaar' : 'Kraamproduct weer beschikbaar', (string)($b['id'] ?? '')];
-    elseif (strpos($path, 'kraam/') === 0 && $path !== 'kraam/data') { $w = !empty($b['id']) ? (string)q("select nr from walkin where id=?", [(int)$b['id']])->fetchColumn() : ''; $a = ['Kraambestelling ' . ['kraam/add' => 'aangemaakt', 'kraam/ready' => 'klaar', 'kraam/done' => 'meegegeven', 'kraam/remove' => 'verwijderd', 'kraam/restore' => 'teruggezet', 'kraam/back' => 'terug naar te maken', 'kraam/paid' => 'betaalstatus gewijzigd', 'kraam/print' => 'bon opnieuw gevraagd'][$path] . ($w !== '' ? ' K' . $w : ''), $path === 'kraam/add' ? mb_substr(implode(', ', array_map(function ($x) { return (int)($x['qty'] ?? 0) . ' ' . (string)($x['id'] ?? ''); }, (array)($b['items'] ?? []))), 0, 200) : '']; }
+    elseif (strpos($path, 'kraam/') === 0 && $path !== 'kraam/data') { $w = !empty($b['id']) ? (string)q("select (case when kind='S' then 'S' else 'K' end)||nr from walkin where id=?", [(int)$b['id']])->fetchColumn() : ''; $a = ['Kraambestelling ' . ['kraam/add' => 'aangemaakt', 'kraam/ready' => 'klaar', 'kraam/done' => 'meegegeven', 'kraam/remove' => 'verwijderd', 'kraam/restore' => 'teruggezet', 'kraam/back' => 'terug naar te maken', 'kraam/paid' => 'betaalstatus gewijzigd', 'kraam/print' => 'bon opnieuw gevraagd'][$path] . ($w !== '' ? ' ' . $w : ''), $path === 'kraam/add' ? mb_substr(implode(', ', array_map(function ($x) { return (int)($x['qty'] ?? 0) . ' ' . (string)($x['id'] ?? ''); }, (array)($b['items'] ?? []))), 0, 200) : '']; }
     elseif ($path === 'prep/pack') $a = [(!array_key_exists('packed', $b) || $b['packed']) ? 'Ingepakt ' . $n : 'Inpakken ongedaan ' . $n, ''];
     else return;
     audit($a[0], $a[1]);
@@ -1056,8 +1058,8 @@ if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraa
     if (!$demo) { $lk = (int)q("select v from settings where k='klantpoll'")->fetchColumn(); if (time() - $lk >= 10) q("insert or replace into settings(k,v) values('klantpoll',?)", [(string)time()]); } // levensteken van het klantscherm, voor de melding op /kraam (het voorbeeld in het beheer telt niet mee)
     if ($demo && isset($_GET['kc']) && strlen((string)$_GET['kc']) < 8000 && is_array($dj = json_decode((string)$_GET['kc'], true))) $kc = klantParse($dj);
     $today = date('Y-m-d'); $nowMin = (int)date('G') * 60 + (int)date('i'); $open = []; $ready = [];
-    foreach (q("select nr,status,created,ready_at from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // aan de kraam besteld: K-nummer
-        if ($r['status'] === 'ready') $ready[] = [(int)$r['ready_at'], ['n' => 'K' . $r['nr'], 't' => 'k']]; else $open[] = [0, (int)$r['created'], ['n' => 'K' . $r['nr'], 't' => 'k']];
+    foreach (q("select nr,kind,status,created,ready_at from walkin where day=? and status in ('open','ready') order by (kind='S') desc,created,id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // aan de kraam besteld: K-nummer
+        if ($r['status'] === 'ready') $ready[] = [(int)$r['ready_at'], ['n' => walkNr($r), 't' => 'k']]; else $open[] = [0, (int)$r['created'], ['n' => walkNr($r), 't' => 'k']];
     }
     $po = [];
     foreach (q("select id,slot,status,packed_at,paypick from orders where date=? and done=0 and status in ('paid','unpaid') order by id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // online bestellingen: #-nummer
@@ -1378,7 +1380,7 @@ if ($path === 'config') {
     $s = getS(); $u = []; $lim = [];
     foreach ($s['dates'] as $d) foreach ($s['slots'] as $t) { $u[$d][$t] = used($d, $t); $lim[$d][$t] = capOf($s, $d, $t); }
     $s['products'] = array_map(function ($p) { unset($p['slotmax'], $p['stock'], $p['gstock']); return $p; }, $s['products']); // limieten en voorraad zijn niet voor klanten bedoeld
-    unset($s['kijkVooruit'], $s['wachtAltijd'], $s['wachtbon'], $s['wachtbonPrinter'], $s['afhaalnrVooraf'], $s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
+    unset($s['kijkVooruit'], $s['wachtAltijd'], $s['snelMax'], $s['snelAan'], $s['wachtbon'], $s['wachtbonPrinter'], $s['afhaalnrVooraf'], $s['sugarPer'], $s['sugarGroup'], $s['bonLogo'], $s['bonTip'], $s['bonGroet'], $s['bonFoot']); // poedersuiker en de bonprinterinstellingen zijn alleen intern
     out($s + ['footer' => footerInfo(), 'brand' => brandInfo(), 'maps' => MAPS_URL, 'pickup' => PICKUP_LOCATION, 'soldout' => soldOut(getS()), 'used' => $u, 'limits' => $lim, 'base' => BASE_URL, 'closed' => date('Y-m-d H:i') > $s['deadline'], 'mollie' => MOLLIE_KEY !== '', 'stopHtml' => !empty($s['seasonStopped']) ? tpl('site/seizoen-afgelopen', ['doorsturen' => STOP_URL === '' ? '' : tpl('site/seizoen-doorsturen', ['teller' => '<b id="cd">' . STOP_SECS . '</b>', 'website' => '<a href="' . h(STOP_URL) . '" style="color:#a8161b">' . h(preg_replace('#^https?://#', '', STOP_URL)) . '</a>'])]) : '', 'closedHtml' => tpl('site/gesloten'), 'stopUrl' => STOP_URL, 'stopSecs' => STOP_SECS]);
 }
 if ($path === 'quote' && $m === 'POST') {
@@ -1645,7 +1647,7 @@ if (($path === 'bon/next' && $m === 'GET') || ($path === 'bon/done' && $m === 'P
             $cl = $db->prepare("update walkin_print set printer=? where wid=? and printer=''"); $cl->execute([$pn, (int)$r['id']]);
             if ($cl->rowCount() < 1) continue;
         }
-        $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => 'K' . $r['nr'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
+        $jobs[] = ['id' => (int)$r['id'], 'req' => (int)$r['req'], 'nr' => walkNr($r), 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])];
     }
     foreach (q("select o.id,o.items,o.status,p.req,p.ts,p.printer as pr from wacht_print p join orders o on o.id=p.oid where p.req>p.done_req and p.ts>? and o.done=0 and o.packed_at is null and o.status in ('paid','unpaid') and (p.printer=? or p.printer='') order by p.ts limit 5", [time() - 7200, $pn])->fetchAll(PDO::FETCH_ASSOC) as $r) { // volgnummerbon: kind 'wacht' (alleen de bon, geen sticker)
         if ($r['pr'] === '' && $pn !== '') { $cl = $db->prepare("update wacht_print set printer=? where oid=? and printer=''"); $cl->execute([$pn, (int)$r['id']]); if ($cl->rowCount() < 1) continue; }
@@ -1754,11 +1756,11 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
     $today = date('Y-m-d');
     $ps = getSW();
     $row = function ($r) use ($ps) { $its = json_decode((string)$r['items'], true) ?: []; $qt = []; foreach ($its as $l) { $k = (string)($l['id'] ?? ''); if ($k === '') foreach ($ps['products'] as $pp) if ($pp['name'] === ($l['name'] ?? null)) $k = (string)$pp['id']; $qt[$k] = ($qt[$k] ?? 0) + (int)($l['qty'] ?? 0); }
-        return ['total' => price($ps, $qt)['total'], 'id' => (int)$r['id'], 'nr' => (int)$r['nr'], 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'ready_at' => (int)($r['ready_at'] ?? 0), 'done_at' => (int)($r['done_at'] ?? 0),
+        return ['total' => price($ps, $qt)['total'], 'id' => (int)$r['id'], 'nr' => (int)$r['nr'], 'n' => walkNr($r), 'snel' => ($r['kind'] ?? '') === 'S' ? 1 : 0, 'st' => $r['status'], 'paid' => (int)$r['paid'], 'created' => (int)$r['created'], 'ready_at' => (int)($r['ready_at'] ?? 0), 'done_at' => (int)($r['done_at'] ?? 0),
         'items' => array_map(function ($l) { return ['name' => $l['name'], 'qty' => (int)$l['qty']]; }, json_decode((string)$r['items'], true) ?: [])]; };
     if ($path === 'kraam/data') {
         $s = getSW();
-        $lst = array_map($row, q("select * from walkin where day=? and status in ('open','ready') order by created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
+        $lst = array_map($row, q("select * from walkin where day=? and status in ('open','ready') order by (kind='S') desc,created,id", [$today])->fetchAll(PDO::FETCH_ASSOC));
         $gd = []; // staffels per groep, voor het totaalbedrag op het scherm (zelfde regels als price())
         foreach ($s['products'] as $p) { $g = $p['group'] ?: $p['id']; foreach (($p['deals'] ?? []) as $d) if (!isset($gd[$g][(int)$d['qty']])) $gd[$g][(int)$d['qty']] = (int)$d['price']; }
         $ks = kraamStock(); $ko = kraamOut();
@@ -1772,8 +1774,8 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
         out(['klant_off' => $koff ? 1 : 0, 'klant_min' => $koff ? max(1, (int)floor($kgap / 60)) : 0, 'wacht' => wachtScherm(), 'now' => time(), 'tzoff' => (int)date('Z'), 'print' => printOn() ? 1 : 0, 'print_ok' => printOn() && time() - (int)q("select v from settings where k='printpoll'")->fetchColumn() < 60 ? 1 : 0, 'print_err' => printOn() ? (string)q("select v from settings where k='printerr'")->fetchColumn() : '', 'printers' => printOn() ? array_map(function ($p) { return ['name' => $p['name'], 'ok' => time() - (int)$p['seen'] < 60 ? 1 : 0, 'err' => (string)$p['err']]; }, q("select * from bon_printers where seen>? order by name", [time() - 3600])->fetchAll(PDO::FETCH_ASSOC)) : [], 'orders' => $lst, 'products' => $prods]);
     }
     if ($path === 'kraam/list') { // bonnen van vandaag terugkijken (ook afgehandelde), eventueel op bonnummer (12 of K12)
-        $nr = (int)preg_replace('/\D/', '', (string)($body['q'] ?? ''));
-        $rows = $nr > 0 ? q("select * from walkin where day=? and nr=? order by id desc", [$today, $nr]) : q("select * from walkin where day=? order by id desc limit 150", [$today]);
+        $qq = strtoupper(trim((string)($body['q'] ?? ''))); $nr = (int)preg_replace('/\D/', '', $qq); $kd = $qq !== '' && $qq[0] === 'S' ? 'S' : ($qq !== '' && $qq[0] === 'K' ? 'K' : ''); // S12 zoekt alleen de snelle reeks, K12 alleen de gewone, 12 beide
+        $rows = $nr > 0 ? q("select * from walkin where day=? and nr=? and (?='' or (case when kind='S' then 'S' else 'K' end)=?) order by id desc", [$today, $nr, $kd, $kd]) : q("select * from walkin where day=? order by id desc limit 150", [$today]);
         out(['orders' => array_map($row, $rows->fetchAll(PDO::FETCH_ASSOC)), 'now' => time(), 'tzoff' => (int)date('Z')]);
     }
     if ($path === 'kraam/out') { // tijdelijk niet beschikbaar aan/uit, voor alle kraamschermen
@@ -1796,7 +1798,8 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
         kraamStockMove($its, -1);
         q("delete from walkin where day < ?", [date('Y-m-d', strtotime('-30 days'))]); // oude regels opruimen
         q("delete from walkin_print where wid not in (select id from walkin)");
-        q("insert into walkin(day,nr,items,paid,status,created) select ?,coalesce(max(nr),0)+1,?,?,'open',? from walkin where day=?", [$today, json_encode(array_values($its)), !empty($body['paid']) ? 1 : 0, time(), $today]); // nummer per dag, in een keer toegekend
+        $sm = (getS()['snelAan'] ?? true) !== false ? (int)(getS()['snelMax'] ?? 5) : 0; $pcs = 0; foreach ($its as $l) $pcs += $l['qty']; $kind = ($sm > 0 && $pcs <= $sm) ? 'S' : ''; // kleine bestelling (maximaal snelMax stuks): eigen reeks S1, S2, ... en voorrang in de lijst
+        q("insert into walkin(day,nr,items,paid,status,created,kind) select ?,coalesce(max(nr),0)+1,?,?,'open',?,? from walkin where day=? and kind=?", [$today, json_encode(array_values($its)), !empty($body['paid']) ? 1 : 0, time(), $kind, $today, $kind]); // nummer per dag, in een keer toegekend
         $r = q("select * from walkin where id=?", [(int)$db->lastInsertId()])->fetch(PDO::FETCH_ASSOC);
         if (printOn()) q("insert or replace into walkin_print(wid,req,done_req,printer) values(?,1,0,?)", [(int)$r['id'], printerNaam($body['printer'] ?? '')]); // bon in de wachtrij, voor de printer die op dit apparaat gekozen is ('' = automatisch)
         walkStatAdd($r);
@@ -2225,7 +2228,7 @@ if (strpos($path, 'admin/') === 0) {
         if (preg_match('/^\s*(\S+)\s+(\d{1,2})\s*[.:;,hu]\s*(\d{2})\s*$/u', (string)($body['deadline'] ?? ''), $m) && ($n = normDate($m[1])) !== null && (int)$m[2] < 24 && (int)$m[3] < 60) $body['deadline'] = sprintf('%s %02d:%02d', $n, $m[2], $m[3]);
         elseif (($n = normDate($body['deadline'] ?? '')) !== null) $body['deadline'] = $n . ' 23:59';
         else out(['err' => 'Ongeldige sluitingstijd. Gebruik bijvoorbeeld 29-12-2026 16:00.'], 400);
-        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wijzigKraamUren'] = max(0, min(720, (int)($body['wijzigKraamUren'] ?? 24))); $body['wachtAltijd'] = !empty($body['wachtAltijd']); $body['wachtbon'] = !empty($body['wachtbon']); $body['afhaalnrVooraf'] = !isset($body['afhaalnrVooraf']) || !empty($body['afhaalnrVooraf']);
+        $body['kijkVooruit'] = max(0, min(600, (int)($body['kijkVooruit'] ?? 45))); $body['wijzigKraamUren'] = max(0, min(720, (int)($body['wijzigKraamUren'] ?? 24))); $body['wachtAltijd'] = !empty($body['wachtAltijd']); $body['wachtbon'] = !empty($body['wachtbon']); $body['snelMax'] = max(1, min(50, (int)($body['snelMax'] ?? 5) ?: 5)); $body['snelAan'] = !isset($body['snelAan']) || !empty($body['snelAan']); $body['afhaalnrVooraf'] = !isset($body['afhaalnrVooraf']) || !empty($body['afhaalnrVooraf']);
         $body['wachtbonPrinter'] = printerNaam($body['wachtbonPrinter'] ?? '');
         if ($body['wachtbonPrinter'] !== '' && !q("select 1 from bon_printers where name=?", [$body['wachtbonPrinter']])->fetchColumn()) out(['err' => 'Deze bonprinter is nog niet bekend. Laat de printer eerst aanstaan en kies de naam zoals die op /kraam staat, of laat het veld leeg (automatisch).'], 400);
         foreach (['iconUrl' => 500, 'bonLogo' => 500, 'bonTip' => 1500, 'bonGroet' => 300, 'bonFoot' => 300] as $k => $mx) $body[$k] = mb_substr(trim(str_replace("\r", '', (string)($body[$k] ?? ''))), 0, $mx);
