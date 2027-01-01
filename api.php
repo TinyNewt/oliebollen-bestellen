@@ -1053,7 +1053,8 @@ if ($path === 'klantscherm-page') { header('Content-Type: text/html; charset=utf
 function klantLijsten($kc) { // wat er nu op het klantscherm staat: [open (kraam), klaar, te-laat-online]; ook voor de omroep-app
     $today = date('Y-m-d'); $nowMin = (int)date('G') * 60 + (int)date('i'); $open = []; $ready = [];
     foreach (q("select nr,kind,status,created,ready_at from walkin where day=? and status in ('open','ready') order by (kind='S') desc,created,id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // aan de kraam besteld: K-nummer
-        if ($r['status'] === 'ready') { if ((int)$kc['klaarmax'] > 0 && time() - (int)$r['ready_at'] > (int)$kc['klaarmax'] * 60) continue; $ready[] = [(int)$r['ready_at'], ['n' => walkNr($r), 't' => 'k']]; } // staat al te lang klaar (niet meegegeven gemeld): van het scherm else $open[] = [0, (int)$r['created'], ['n' => walkNr($r), 't' => 'k']];
+        if ($r['status'] === 'ready') { if ((int)$kc['klaarmax'] > 0 && time() - (int)$r['ready_at'] > (int)$kc['klaarmax'] * 60) continue; $ready[] = [(int)$r['ready_at'], ['n' => walkNr($r), 't' => 'k']]; } // staat al te lang klaar (niet meegegeven gemeld): van het scherm
+        else $open[] = [0, (int)$r['created'], ['n' => walkNr($r), 't' => 'k']];
     }
     $po = [];
     foreach (q("select id,slot,status,packed_at,paypick from orders where date=? and done=0 and status in ('paid','unpaid') order by id", [$today])->fetchAll(PDO::FETCH_ASSOC) as $r) { // online bestellingen: #-nummer
