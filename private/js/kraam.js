@@ -54,7 +54,7 @@
     $('prods').innerHTML = D.products.map(function (p) {
       var q = cart[p.id] || 0, lf = p.left, soldout = lf !== null && lf !== undefined && lf <= 0, out = soldout || !!p.out, dis = out ? ' disabled' : '';
       return '<div class="pr2' + (out ? ' out' : '') + '"><div class="pn">' + esc(p.name).replace(/\//g, '/<wbr>') + '</div>' + (p.out ? '<div class="lf pz">Tijdelijk niet beschikbaar</div>' : (lf === null || lf === undefined ? '' : '<div class="lf' + (lf <= 5 ? ' lo' : '') + '">' + (soldout ? 'Uitverkocht' : 'nog ' + lf) + '</div>')) +
-        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><button type="button" class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '" data-onclick="num(\'' + p.id + '\')" aria-label="aantal invullen">' + q + '</button><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer"' + dis + '>+</button></div>' +
+        '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><button type="button" class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '" data-onclick="num(\'' + p.id + '\')" aria-label="aantal invullen"' + dis + '>' + q + '</button><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer"' + dis + '>+</button></div>' +
         '<div class="qk">' + (p.quick || []).map(function (n) { return '<button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',' + n + ')"' + dis + '>+' + n + '</button>'; }).join('') + '</div></div>';
     }).join('');
     upd(); fitProds();
@@ -117,8 +117,12 @@
   // Aantal invullen met een nummertoetsenbord (zoals een pinautomaat: 1 linksboven, onderaan wissen, 0 en OK)
   var kpId = '', kpVal = '';
   function kpDraw() { var e = $('kpd'); if (!e) return; e.innerHTML = kpVal === '' ? '0' : kpVal; e.className = 'kpd' + (kpVal === '' ? ' z' : ''); }
+  function maxVoor(id) { // hoeveel er van dit product nog besteld kan worden: 0 als het even niet beschikbaar of uitverkocht is, 999 als er geen voorraad wordt bijgehouden
+    var i, p; for (i = 0; i < D.products.length; i++) { p = D.products[i]; if (p.id === id) { if (p.out) return 0; if (p.left !== null && p.left !== undefined) return Math.max(0, p.left); } } return 999;
+  }
   function num(id) {
     var name = id, i, keys = [1, 2, 3, 4, 5, 6, 7, 8, 9], h = '';
+    if (maxVoor(id) <= 0) return; // even niet beschikbaar of uitverkocht: ook geen aantal intikken
     for (i = 0; i < D.products.length; i++) if (D.products[i].id === id) name = D.products[i].name;
     kpId = id; kpVal = '';
     for (i = 0; i < keys.length; i++) h += '<button type="button" class="kp" data-onclick="kd(' + keys[i] + ')">' + keys[i] + '</button>';
@@ -128,7 +132,7 @@
   function kd(d) { if (kpVal.length >= 3) return; kpVal = kpVal === '0' ? String(d) : kpVal + d; kpDraw(); }
   function kback() { kpVal = kpVal.slice(0, -1); kpDraw(); }
   function kok() {
-    if (kpVal !== '') { var n = parseInt(kpVal, 10) || 0; if (n) cart[kpId] = n; else delete cart[kpId]; upd(); }
+    if (kpVal !== '') { var n = Math.min(parseInt(kpVal, 10) || 0, maxVoor(kpId)); if (n) cart[kpId] = n; else delete cart[kpId]; upd(); }
     closeModal();
   }
   function chg(id, n) { var mx = 999; if (D) D.products.forEach(function (p) { if (p.id === id) { if (p.out) mx = 0; else if (p.left !== null && p.left !== undefined) mx = Math.max(0, p.left); } }); cart[id] = Math.max(0, Math.min(mx, (cart[id] || 0) + n)); if (D && mx < 999 && (cart[id] || 0) >= mx && n > 0) say('Meer is er niet op voorraad.', true); if (!cart[id]) delete cart[id]; upd(); }
