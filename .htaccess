@@ -7,6 +7,10 @@ DirectoryIndex index.html
   Header always setifempty X-Content-Type-Options "nosniff"
   Header always setifempty Referrer-Policy "strict-origin-when-cross-origin"
   Header always setifempty Strict-Transport-Security "max-age=31536000" env=HTTPS
+  # pagina's, scripts en opmaak: de browser controleert bij elk bezoek of er een nieuwe versie is (geen oude bestanden uit het geheugen na een update)
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>
 RewriteEngine On
 # Authorization-header doorgeven aan PHP (nodig bij FastCGI)
