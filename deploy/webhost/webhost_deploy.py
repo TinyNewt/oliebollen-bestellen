@@ -39,7 +39,7 @@ import urllib.request
 import zipfile
 from datetime import datetime, timezone
 
-UITGESLOTEN_MAPPEN = ("linux-bonprinter/", "windows-bonprinter/", ".github/", "docs/", "deploy/")
+UITGESLOTEN_MAPPEN = ("linux-bonprinter/", "windows-bonprinter/", "linux-omroep/", "windows-omroep/", "pi-installatie/", ".github/", "docs/", "deploy/")
 UITGESLOTEN_BESTANDEN = {"LICENSE", "README.md", ".gitignore", ".dockerignore", "config.example.php"}  # het voorbeeld hoort bij de code, niet op de webhost
 DB = "data/orders.sqlite"
 MAP_BACKUP = "data/backups"

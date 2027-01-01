@@ -21,10 +21,11 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - `/kraam`: bestellingen van klanten aan de kraam (zonder online bestelling) invoeren, klaarzetten en meegeven, met eigen K-nummers; ze verschijnen op het kijkscherm
 - Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, zie [docs/linux-bonprinter.md](docs/linux-bonprinter.md); de Pi-software staat in de map [linux-bonprinter/](linux-bonprinter/)
 - Labels per overzak (optioneel): Windows-programma dat de labels van voorbestellingen op de Brother QL-570 afdrukt, op volgorde van afhalen, zie [docs/windows-bonprinter.md](docs/windows-bonprinter.md); het programma staat in de map [windows-bonprinter/](windows-bonprinter/)
+- Omroep (optioneel): muziek bij de kraam en nummers omroepen met een natuurlijke stem zodra ze bij Klaar komen, als Windows-programma of op de Raspberry Pi, instellingen in /admin, zie [docs/omroep.md](docs/omroep.md).
 - `/klantscherm`: vrolijk oud-en-nieuw-scherm voor klanten aan de kraam met alleen nummers (wordt gebakken en klaar)
 - `/kijkscherm`: kijkscherm voor een tablet in de kraam: wat er nog ingepakt moet worden, zonder aanraking (met een eigen sleutel in de link)
 
-De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/` (Linux, Raspberry Pi) en `windows-bonprinter/` (Windows-programma) horen niet op de webserver: upload ze niet mee (ze zijn ook via `.htaccess` afgesloten).
+De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/` (Linux, Raspberry Pi), `windows-bonprinter/` (Windows-programma), `linux-omroep/` en `windows-omroep/` horen niet op de webserver: upload ze niet mee (ze zijn ook via `.htaccess` afgesloten).
 
 **Beveiliging**
 - Strikte Content-Security-Policy (geen inline scripts of stijlen). Afbeeldingen mogen van `https:` komen, zodat een logo van een andere site werkt. Staat uw logo op uw eigen site, dan kunt u `https:` in `img-src` (`.htaccess`, nginx-config) weghalen.

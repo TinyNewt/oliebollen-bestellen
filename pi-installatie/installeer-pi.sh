@@ -27,7 +27,7 @@ opslaan() { # opslaan NAAM WAARDE: bewaar een antwoord als standaard voor een vo
   printf '%s=%q\n' "$1" "$2" >> "$CONF.tmp"; mv "$CONF.tmp" "$CONF"; chmod 600 "$CONF"
 }
 
-echo "=== Installatie Raspberry Pi: klantscherm en bonprinter ==="
+echo "=== Installatie Raspberry Pi: klantscherm, bonprinter en omroep ==="
 
 # --- Gebruiker van het bureaublad ---
 GEBR="${SUDO_USER:-}"; [ "$AUTO" = 1 ] && GEBR="${GEBRUIKER:-}"
@@ -58,21 +58,30 @@ verwijder_bonprinter() {
   userdel bonprinter 2>/dev/null; systemctl daemon-reload; udevadm control --reload-rules 2>/dev/null
   echo "Bonprinter verwijderd."
 }
-GEINSTALLEERD=n; { [ -x /usr/local/bin/klantscherm ] || [ -f /etc/systemd/system/bonprinter.service ]; } && GEINSTALLEERD=j
+verwijder_omroep() {
+  systemctl disable --now omroep >/dev/null 2>&1
+  rm -f /etc/systemd/system/omroep.service; rm -rf /opt/omroep
+  if janee "Ook de instellingen (/etc/omroep.env) en de muziekmap (/var/lib/omroep) verwijderen?" n; then rm -f /etc/omroep.env; rm -rf /var/lib/omroep; fi
+  systemctl daemon-reload
+  echo "Omroep verwijderd."
+}
+GEINSTALLEERD=n; { [ -x /usr/local/bin/klantscherm ] || [ -f /etc/systemd/system/bonprinter.service ] || [ -f /etc/systemd/system/omroep.service ]; } && GEINSTALLEERD=j
 if [ "$GEINSTALLEERD" = j ] && [ "$AUTO" = 0 ]; then
   echo
-  echo "Er is al iets geinstalleerd (klantscherm: $([ -x /usr/local/bin/klantscherm ] && echo ja || echo nee), bonprinter: $([ -f /etc/systemd/system/bonprinter.service ] && echo ja || echo nee))."
+  echo "Er is al iets geinstalleerd (klantscherm: $([ -x /usr/local/bin/klantscherm ] && echo ja || echo nee), bonprinter: $([ -f /etc/systemd/system/bonprinter.service ] && echo ja || echo nee), omroep: $([ -f /etc/systemd/system/omroep.service ] && echo ja || echo nee))."
   echo "  1 = Instellingen wijzigen of bijwerken (adres, sleutel, draairichting, printer toevoegen of andere naam)"
-  echo "  2 = Alles verwijderen (klantscherm en bonprinter)"
+  echo "  2 = Alles verwijderen (klantscherm, bonprinter en omroep)"
   echo "  3 = Alleen het klantscherm verwijderen"
   echo "  4 = Alleen de bonprinter verwijderen"
-  echo "  5 = Stoppen, niets doen"
+  echo "  5 = Alleen de omroep verwijderen"
+  echo "  6 = Stoppen, niets doen"
   vraag "Keuze" "1"
   case "$ANTW" in
-    2) janee "Weet u het zeker? Klantscherm en bonprinter worden van deze Pi gehaald." n && { verwijder_klantscherm; verwijder_bonprinter; verwijder_updater; rm -f "$CONF"; echo "Klaar. Chromium en de andere pakketten blijven staan; automatisch inloggen is niet teruggezet."; }; exit 0;;
+    2) janee "Weet u het zeker? Klantscherm en bonprinter worden van deze Pi gehaald." n && { verwijder_klantscherm; verwijder_bonprinter; verwijder_omroep; verwijder_updater; rm -f "$CONF"; echo "Klaar. Chromium en de andere pakketten blijven staan; automatisch inloggen is niet teruggezet."; }; exit 0;;
     3) verwijder_klantscherm; verwijder_updater; echo "Automatisch updaten is ook uitgezet. Draai dit script opnieuw om het weer in te stellen."; exit 0;;
     4) janee "Weet u het zeker? De bonprinter wordt van deze Pi gehaald." n && { verwijder_bonprinter; opslaan BONPR_EERDER n; }; exit 0;;
-    5) exit 0;;
+    5) janee "Weet u het zeker? De omroep wordt van deze Pi gehaald." n && { verwijder_omroep; opslaan OMROEP_EERDER n; }; exit 0;;
+    6) exit 0;;
     *) echo "Instellingen wijzigen: druk Enter om het huidige antwoord te houden.";;
   esac
 fi
@@ -96,12 +105,26 @@ if janee "Bonprinter (Brother QL-570) op deze Pi installeren?" "${BONPR_EERDER:-
   vraag "Printersleutel (PRINT_KEY uit config.php, minimaal 16 tekens)" "${BONKEY:-}"; BONKEY="$ANTW"
   if [ "${#BONKEY}" -lt 16 ]; then echo "Let op: de sleutel is korter dan 16 tekens, de printer zal niet werken tot u dit in /etc/bonprinter.env aanpast."; fi
 fi
+OMROEP=n
+echo
+echo "-- Omroep --"
+echo "Speelt muziek en roept nummers om zodra ze op het klantscherm bij Klaar komen (alles stelt u in op /admin). Er mag maar een omroep tegelijk spelen."
+if janee "Omroep (muziek en nummers omroepen) op deze Pi starten?" "${OMROEP_EERDER:-n}"; then
+  OMROEP=j
+  vraag "Naam van deze omroep-speler (ziet u terug in /admin)" "${OMNAAM:-Pi}"; OMNAAM="$ANTW"
+  vraag "Adres van de bestelsite voor de omroep" "${OMURL:-$SITE}"; OMURL="${ANTW%/}"
+  vraag "Sleutel (PRINT_KEY uit config.php, minimaal 16 tekens)" "${OMKEY:-${BONKEY:-}}"; OMKEY="$ANTW"
+  if [ "${#OMKEY}" -lt 16 ]; then echo "Let op: de sleutel is korter dan 16 tekens, de omroep zal niet werken tot u dit in /etc/omroep.env aanpast."; fi
+  if janee "Moet deze Pi bij het opstarten de omroep overnemen van een andere speler (bijvoorbeeld een pc)?" "${OMOVERNEMEN:-n}"; then OMOVERNEMEN=j; else OMOVERNEMEN=n; fi
+fi
 echo
 if janee "Bij elke opstart controleren op een nieuwe versie en die vanzelf bijwerken (met dezelfde instellingen)?" "${AUTOUPDATE:-j}"; then AUTOUPDATE=j; else AUTOUPDATE=n; fi
 for v in SITE KLANTKEY DRAAI AUTOUPDATE; do opslaan "$v" "${!v}"; done
 opslaan GEBRUIKER "$GEBR"
 opslaan BONPR_EERDER "$BONPR"
 if [ "$BONPR" = j ]; then for v in PRNAAM BONURL BONKEY; do opslaan "$v" "${!v}"; done; fi
+opslaan OMROEP_EERDER "$OMROEP"
+if [ "$OMROEP" = j ]; then for v in OMNAAM OMURL OMKEY OMOVERNEMEN; do opslaan "$v" "${!v}"; done; fi
 
 # --- Pakketten ---
 echo; echo "== Pakketten installeren =="
@@ -256,6 +279,24 @@ if [ "$BONPR" = j ]; then
   fi
 fi
 
+# --- Omroep ---
+if [ "$OMROEP" = j ]; then
+  echo; echo "== Omroep installeren =="
+  OM="$HIER/../linux-omroep"
+  if [ ! -f "$OM/install.sh" ]; then   # script is los gedownload (curl): haal de omroep-bestanden van GitHub
+    TMPO="$(mktemp -d)"; echo "Omroep-bestanden downloaden..."
+    curl -fsSL https://github.com/TinyNewt/oliebollen-bestellen/archive/refs/heads/main.tar.gz | tar xz -C "$TMPO" || { echo "Downloaden mislukt (is de repo publiek en is er internet?)."; exit 1; }
+    OM="$(ls -d "$TMPO"/*/linux-omroep | head -1)"
+    [ -f "$OM/install.sh" ] || { echo "linux-omroep niet gevonden in de download."; exit 1; }
+  fi
+  OMROEP_GEBRUIKER="$GEBR" sh "$OM/install.sh" || { echo "Installatie van de omroep mislukt."; exit 1; }
+  zeto() { grep -Ev "^#? ?$1=" /etc/omroep.env > /etc/omroep.env.tmp || true; printf '%s=%s\n' "$1" "$2" >> /etc/omroep.env.tmp; cat /etc/omroep.env.tmp > /etc/omroep.env; rm -f /etc/omroep.env.tmp; }
+  zeto OMROEP_URL "$OMURL"; zeto OMROEP_KEY "$OMKEY"; zeto OMROEP_NAME "$OMNAAM"; zeto OMROEP_OVERNEMEN "$([ "$OMOVERNEMEN" = j ] && echo 1 || echo 0)"
+  chmod 600 /etc/omroep.env
+  systemctl restart omroep
+  sleep 3; systemctl is-active omroep >/dev/null 2>&1 && echo "De omroep draait. Zet muziekbestanden in /var/lib/omroep/muziek en stel alles verder in op /admin." || echo "De omroep draait niet. Kijk met:  journalctl -u omroep -n 30"
+fi
+
 # --- Automatisch bijwerken bij het opstarten ---
 if [ "$AUTOUPDATE" = j ]; then
   mkdir -p "$STAAT"
@@ -265,8 +306,8 @@ if [ "$AUTOUPDATE" = j ]; then
 REPO=TinyNewt/oliebollen-bestellen; STAAT=/var/lib/oliebollen-pi; LOG=/var/log/oliebollen-pi-update.log
 sha() { curl -fsSL -m 20 "https://api.github.com/repos/$REPO/commits?path=$1&per_page=1" 2>/dev/null | grep -m1 '"sha"' | cut -d'"' -f4; }
 for i in $(seq 1 30); do curl -fsS -m 5 -o /dev/null https://api.github.com 2>/dev/null && break; sleep 4; done
-V="$(sha pi-installatie)-$(sha linux-bonprinter)"
-case "$V" in -*|*-) echo "$(date '+%F %T') versie niet op te halen, overgeslagen" >> "$LOG"; exit 0;; esac
+V="$(sha pi-installatie)-$(sha linux-bonprinter)-$(sha linux-omroep)"
+case "$V" in -*|*-|*--*) echo "$(date '+%F %T') versie niet op te halen, overgeslagen" >> "$LOG"; exit 0;; esac
 [ "$V" = "$(cat "$STAAT/versie" 2>/dev/null)" ] && exit 0
 T="$(mktemp)"
 if curl -fsSL -m 60 "https://raw.githubusercontent.com/$REPO/main/pi-installatie/installeer-pi.sh" -o "$T" && bash -n "$T"; then
@@ -297,7 +338,8 @@ UNIT
   if [ -z "$VNU" ]; then
     a="$(curl -fsSL -m 20 "https://api.github.com/repos/$REPO/commits?path=pi-installatie&per_page=1" 2>/dev/null | grep -m1 '"sha"' | cut -d'"' -f4)"
     b="$(curl -fsSL -m 20 "https://api.github.com/repos/$REPO/commits?path=linux-bonprinter&per_page=1" 2>/dev/null | grep -m1 '"sha"' | cut -d'"' -f4)"
-    [ -n "$a" ] && [ -n "$b" ] && VNU="$a-$b"
+    c="$(curl -fsSL -m 20 "https://api.github.com/repos/$REPO/commits?path=linux-omroep&per_page=1" 2>/dev/null | grep -m1 '"sha"' | cut -d'"' -f4)"
+    [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && VNU="$a-$b-$c"
   fi
   [ -n "$VNU" ] && echo "$VNU" > "$STAAT/versie"
 else
@@ -310,6 +352,7 @@ echo "Het klantscherm start bij de volgende opstart vanzelf. Nu direct proberen:
 echo "Naar het bureaublad:  Alt+F4 (sluit het klantscherm). Niet meer vanzelf starten:  klantscherm uit    Weer aan:  klantscherm aan"
 [ "$AUTOUPDATE" = j ] && echo "Automatisch bijwerken staat aan: bij elke opstart wordt gecontroleerd op een nieuwe versie (logboek: /var/log/oliebollen-pi-update.log). Een update werkt door vanaf de volgende opstart."
 echo "Staat het scherm de verkeerde kant op? Draai dit script nog eens en kies de andere draairichting."
+[ "$OMROEP" = j ] && echo "Omroep: muziekbestanden in /var/lib/omroep/muziek, verder alles in /admin (Instellingen, Omroep). Testen:  sudo systemctl restart omroep; journalctl -u omroep -f"
 [ "$BONPR" = j ] && echo "Printer: zet de schakelaar Editor Lite uit, testbon:  sudo -u bonprinter /opt/bonprinter/venv/bin/python /opt/bonprinter/bonprinter.py --test-print"
 
 exit 0

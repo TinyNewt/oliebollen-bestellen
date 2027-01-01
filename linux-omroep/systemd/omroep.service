@@ -1,0 +1,20 @@
+[Unit]
+Description=Omroep oliebollenkraam
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+# Draait als de gebruiker van het bureaublad, zodat het geluid via dezelfde audio-server (PipeWire/Pulse) gaat als de rest van de Pi
+User=@GEBRUIKER@
+SupplementaryGroups=audio
+EnvironmentFile=/etc/omroep.env
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Environment=PULSE_SERVER=unix:/run/user/@UID@/pulse/native
+Environment=OMROEP_STATE=/var/lib/omroep
+ExecStartPre=/bin/sh -c 'i=0; while [ $i -lt 60 ] && [ ! -S /run/user/@UID@/pulse/native ]; do i=$((i+1)); sleep 1; done; exit 0'
+ExecStart=/opt/omroep/venv/bin/python /opt/omroep/omroep.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

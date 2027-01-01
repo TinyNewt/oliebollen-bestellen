@@ -1,0 +1,51 @@
+name: Windows-omroep bouwen
+
+# Bij elke wijziging in windows-omroep/ op main en op verzoek: bouwt de .exe en zet hem bij Releases (tag "windows-omroep-nieuwste").
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows-omroep/**"
+      - "linux-omroep/omroep_kern.py"
+      - ".github/workflows/windows-omroep.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows-omroep
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: windows-omroep/requirements.txt
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests -p "test_*.py"
+      - run: >
+          pyinstaller --noconfirm --onefile --windowed --name OliebollenOmroep
+          --collect-all edge_tts --collect-all miniaudio --collect-data certifi
+          --hidden-import _cffi_backend omroep.py
+      - name: Controleren of alle onderdelen in de .exe zitten
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\OliebollenOmroep.exe -ArgumentList "--zelftest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Zelftest van de .exe mislukt (exitcode $($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OliebollenOmroep
+          path: windows-omroep/dist/OliebollenOmroep.exe
+      - name: Release "windows-omroep-nieuwste"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-omroep-nieuwste
+          name: Omroep (Windows), nieuwste versie
+          body: Download OliebollenOmroep.exe hieronder (bij Assets) en start hem. Installeren is niet nodig. Eerste keer: klik op Instellingen en vul het adres van de bestelsite en de sleutel (PRINT_KEY) in.
+          files: windows-omroep/dist/OliebollenOmroep.exe
+          make_latest: false

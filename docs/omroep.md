@@ -1,0 +1,28 @@
+# Omroep: muziek en nummers omroepen
+
+Een aparte app (Windows of Raspberry Pi) speelt muziek bij de kraam en roept een nummer om zodra het op het klantscherm bij **Klaar om mee te nemen** komt. Tijdens de omroep gaat de muziek zachter en daarna weer terug.
+
+## Hoe het werkt
+
+- De app belt elke paar seconden naar de bestelsite (net als de bonprinter). Er hoeft dus niets open te staan op internet.
+- Er is **altijd maar een speler actief**. Start u een tweede app, dan blijft die stil en toont dat een andere speler actief is. Kies dan **Overnemen** (Windows) of zet `OMROEP_OVERNEMEN=1` (Pi). Een speler die 15 seconden niets laat horen wordt automatisch vervangen.
+- Alles wat u instelt staat in **/admin, Instellingen, Omroep**: muziek aan/uit, omroepen aan/uit, volume van muziek en stem, hoeveel zachter de muziek tijdens een omroep wordt, hoe vaak een nummer wordt omgeroepen (1 = eenmalig), de tijd tussen herhalingen, de stem, de tekst, en de muziekbron (map of internetstream). De app volgt binnen enkele seconden.
+- Bij het starten geldt wat er al bij Klaar staat als al omgeroepen. Een nummer dat van het scherm verdwijnt wordt niet meer herhaald. Staat de omroep uit op het moment dat een nummer klaar komt, dan wordt het ook later niet meer omgeroepen.
+- De stem is een natuurlijke neurale stem (Microsoft Edge, `nl-NL-FennaNeural` en andere). Die heeft internet nodig. Zonder internet valt de app terug op een stem van het apparaat zelf (Windows: de Nederlandse stem van Windows, Pi: espeak-ng). Die klinkt minder natuurlijk. Gesproken zinnen worden bewaard zodat een herhaling niet opnieuw opgehaald hoeft te worden.
+- Nummers worden uitgesproken als letter en getal: `K12` wordt "K 12".
+
+## Instellen
+
+1. Zet in `config.php` een `PRINT_KEY` van minimaal 16 tekens (dezelfde sleutel als voor de bonprinters).
+2. **Windows:** download `OliebollenOmroep.exe` bij Releases (tag `windows-omroep-nieuwste`), start hem, klik op Instellingen en vul adres, sleutel, een naam en de map met muziek in.
+3. **Raspberry Pi:** draai het Pi-installatiescript (`pi-installatie/installeer-pi.sh`) en antwoord ja op de vraag over de omroep. Zet muziekbestanden in `/var/lib/omroep/muziek`.
+4. Stel alles verder in op /admin en probeer het met **Testomroep**.
+
+## Muziek
+
+Bestanden (mp3, ogg, flac, wav, m4a, opus; ook in submappen) worden in willekeurige volgorde afgespeeld. Of kies in /admin **Internetradio of stream-link** en vul het adres van een stream in. Zorg dat u de rechten hebt om de muziek openbaar af te spelen (denk aan Buma/Stemra).
+
+## Problemen
+
+- **Windows:** logboek in `%APPDATA%\OliebollenOmroep\omroep.log`.
+- **Pi:** `journalctl -u omroep -f`. Geen geluid? Controleer de uitgang van de Pi (HDMI of koptelefoonaansluiting) en het volume in het bureaublad. De dienst draait als de gebruiker van het bureaublad, zodat het geluid via dezelfde audioserver gaat als de rest.
