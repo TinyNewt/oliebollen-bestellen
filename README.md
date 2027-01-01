@@ -23,7 +23,7 @@ Online voorbestellen voor een oliebollenkraam (gemaakt voor Arnolds Fun & Foods,
 - `/kraam`: bestellingen van klanten aan de kraam (zonder online bestelling) invoeren, klaarzetten en meegeven, met eigen K-nummers (en S-nummers voor kleine bestellingen die voorrang krijgen); ze verschijnen op het kijkscherm en het klantscherm. Bonnen terugkijken en opnieuw printen, en een melding als het klantscherm geen verbinding meer heeft
 - Bonnenprinter (optioneel): bij elke kraambestelling een bon op een Brother QL-570 via een Raspberry Pi, en op wens een volgnummerbon voor klanten die zich melden terwijl hun bestelling nog niet klaar is, zie [docs/linux-bonprinter.md](docs/linux-bonprinter.md); de Pi-software staat in de map [linux-bonprinter/](linux-bonprinter/)
 - Labels per overzak (optioneel): Windows-programma dat de labels van voorbestellingen op de Brother QL-570 afdrukt, op volgorde van afhalen, zie [docs/windows-bonprinter.md](docs/windows-bonprinter.md); het programma staat in de map [windows-bonprinter/](windows-bonprinter/)
-- Omroep (optioneel): muziek bij de kraam en nummers omroepen met een natuurlijke stem (met op wens een inleidend geluid) zodra ze bij Klaar komen, als Windows-programma of op de Raspberry Pi. Volume, stem, tekst, herhalen en muziekbron stelt u in `/admin` in, zie [docs/omroep.md](docs/omroep.md); de software staat in [linux-omroep/](linux-omroep/) en [windows-omroep/](windows-omroep/)
+- Omroep (optioneel): muziek bij de kraam en nummers omroepen met een natuurlijke stem (met op wens een inleidend geluid) zodra ze bij Klaar komen, als Windows-programma of op de Raspberry Pi. Volume, stem, tekst, herhalen en muziekbron stelt u in `/admin` in, zie [docs/omroep.md](docs/omroep.md); snel bedienen kan op `/omroep`; de software staat in [linux-omroep/](linux-omroep/) en [windows-omroep/](windows-omroep/)
 - `/klantscherm`: vrolijk oud-en-nieuw-scherm voor klanten aan de kraam met alleen nummers (wordt gebakken en klaar)
 - `/kijkscherm`: kijkscherm voor een tablet in de kraam: wat er nog ingepakt moet worden, zonder aanraking (met een eigen sleutel in de link)
 
@@ -54,7 +54,7 @@ De website zelf staat in de hoofdmap. De mappen `linux-bonprinter/`, `windows-bo
 
 De map `deploy/` bevat voorbeeldconfiguraties voor als de site niet op Apache draait. Op Apache werkt `.htaccess` zoals het is.
 
-- **nginx + PHP-FPM:** `deploy/nginx/besteloliebol.conf` doet hetzelfde als `.htaccess`: routes (`/api/`, `/admin`, `/pickup`, `/prep`, `/kraam`, `/kijkscherm`, `/klantscherm`, `/zak`), beveiligingsheaders, en geen toegang tot `data/`, `templates/`, `lib/` en `config.php`. Alleen `api.php` wordt door PHP uitgevoerd.
+- **nginx + PHP-FPM:** `deploy/nginx/besteloliebol.conf` doet hetzelfde als `.htaccess`: routes (`/api/`, `/admin`, `/pickup`, `/prep`, `/kraam`, `/omroep`, `/kijkscherm`, `/klantscherm`, `/zak`), beveiligingsheaders, en geen toegang tot `data/`, `templates/`, `lib/` en `config.php`. Alleen `api.php` wordt door PHP uitgevoerd.
 - **Docker achter Traefik:** `deploy/docker/` heeft een Dockerfile (Apache + PHP + msmtp voor e-mail), een `docker-compose.yml` met Traefik-labels (HTTPS via Let's Encrypt) en een minimale `traefik.example.yml`. `config.php`, `data/` en de mailinstellingen blijven buiten de image, als volumes.
 - **Achter een reverse proxy:** zorg dat PHP het echte IP-adres van de klant ziet (in de Docker-opzet is dat al ingesteld). Anders telt de bestellimiet per IP alle klanten als een adres.
 
@@ -77,6 +77,7 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 | `index.html`, `assets/` | Bestelpagina voor klanten |
 | `admin.html`, `pickup.html`, `prep.html`, `private/js/` | Beheer, afhalen, inpakken (alleen na inloggen via `api.php`) |
 | `kraam.html`, `private/js/kraam.js` | Bestellingen aan de kraam (alleen na inloggen) |
+| `omroep.html`, `private/js/omroep.js` | Snelle bediening van de omroep (muziek aan/uit, volumes), zelfde toegang als `/kraam` |
 | `klantscherm.html`, `assets/js/klantscherm.js` | Klantscherm (alleen nummers; sleutel `KLANT_KEY` of `KIJKSCHERM_KEY`) |
 | `kijkscherm.html`, `assets/js/kijkscherm.js` | Kijkscherm (gegevens alleen met de sleutel `KIJKSCHERM_KEY` of na inloggen) |
 | `templates/mail/` | E-mailtemplates (bon, betalingen, links, melding aan u bij een bestelling via een eenmalige link, mail aan de klant bij een gewijzigde bestelling, uitgebreide melding aan u als een klant een bestelling buiten de vaste blokken wijzigt of annuleert) |

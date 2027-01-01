@@ -1044,9 +1044,10 @@ if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: st
 }
 if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpagina's: alleen met het juiste wachtwoord
     $n = substr($path, 6);
-    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); elseif ($n === 'kraam.js') authKraam(); else out(['err' => 'Niet gevonden'], 404);
+    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); elseif ($n === 'kraam.js' || $n === 'omroep.js') authKraam(); else out(['err' => 'Niet gevonden'], 404);
     header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
 }
+if ($path === 'omroep-page') { if (!whoAmI() && kraamKeyOk()) $ME = ['kraamscherm', 'pickup', 0]; else pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('omroep.html'); exit; } // bediening van de omroep: zelfde toegang als /kraam
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
 if ($path === 'kraam-page') { if (!whoAmI() && kraamKeyOk()) $ME = ['kraamscherm', 'pickup', 0]; else pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('kraam.html'); exit; }
 if ($path === 'klantscherm-page') { header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); servePage('klantscherm.html'); exit; } // geen inlog: de pagina bevat geen gegevens
@@ -1123,6 +1124,11 @@ if ($path === 'omroep/intro' && $m === 'GET') { // de speler haalt het inleidend
     $f = __DIR__ . '/data/omroep/intro-' . $ig['v'] . '.' . $ig['ext'];
     while (ob_get_level()) ob_end_clean();
     header('Content-Type: application/octet-stream'); header('Content-Length: ' . filesize($f)); readfile($f); exit;
+}
+if ($path === 'omroep/panel' && ($m === 'GET' || $m === 'POST')) { // bedieningspagina /omroep: alleen muziek aan/uit, volume muziek, volume stem en muziek tijdens een omroep; elke wijziging geldt direct
+    authKraam(); header('Cache-Control: no-store'); $cfg = omroepCfg();
+    if ($m === 'POST') { $cfg = omroepNorm(array_intersect_key((array)$body, ['muziek' => 1, 'vMuziek' => 1, 'vStem' => 1, 'dempen' => 1]), $cfg); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($cfg)]); }
+    $a = omroepActief(); out(['cfg' => array_intersect_key($cfg, ['muziek' => 1, 'vMuziek' => 1, 'vStem' => 1, 'dempen' => 1]), 'speler' => ['naam' => (string)$a['naam'], 'sec' => $a['seen'] ? time() - (int)$a['seen'] : null], 'print' => printOn() ? 1 : 0]);
 }
 if ($path === 'omroep/set' && $m === 'POST') { omroepKey(); $cur = omroepCfg(); $new = omroepNorm(array_intersect_key((array)$body, ['muziek' => 1, 'omroep' => 1]), $cur); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($new)]); out(['ok' => true, 'cfg' => $new]); } // knoppen in de speler: alleen muziek en omroep aan/uit
 if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIJKSCHERM_KEY in de link, of een ingelogde medewerker.
