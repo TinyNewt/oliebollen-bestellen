@@ -9,6 +9,8 @@ Een aparte app (Windows of Raspberry Pi) speelt muziek bij de kraam en roept een
 - Alles wat u instelt staat in **/admin, Instellingen, Omroep**: muziek aan/uit, omroepen aan/uit, volume van muziek en stem, hoeveel zachter de muziek tijdens een omroep wordt, hoe vaak een nummer wordt omgeroepen (1 = eenmalig), de tijd tussen herhalingen, de stem, de tekst, en de muziekbron (map of internetstream). De app volgt binnen enkele seconden.
 - Bij het starten geldt wat er al bij Klaar staat als al omgeroepen. Een nummer dat van het scherm verdwijnt wordt niet meer herhaald. Staat de omroep uit op het moment dat een nummer klaar komt, dan wordt het ook later niet meer omgeroepen.
 - De stem is een natuurlijke neurale stem (Microsoft Edge, `nl-NL-FennaNeural` en andere). Die heeft internet nodig. Zonder internet valt de app terug op een stem van het apparaat zelf (Windows: de Nederlandse stem van Windows, Pi: espeak-ng). Die klinkt minder natuurlijk. Gesproken zinnen worden bewaard zodat een herhaling niet opnieuw opgehaald hoeft te worden.
+- Een **inleidend geluid** (bijvoorbeeld een gong, mp3/wav/ogg/flac tot 2 MB) uploadt u in /admin. Het staat op de server (`data/omroep/`); de apps halen het een keer op, bewaren het en halen het alleen opnieuw op bij een nieuw bestand. Het klinkt vóór de stem, op het volume van de stem, en is in /admin uit te zetten.
+- De **omroeptekst** en de **testtekst** (voor de knop Testomroep, ook in de app) staan in /admin. De stem kiest u daar ook, uit alle Nederlandse en Vlaamse Microsoft-stemmen.
 - Nummers worden uitgesproken als letter en getal: `K12` wordt "K 12".
 
 ## Instellen

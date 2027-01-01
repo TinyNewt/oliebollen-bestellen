@@ -191,6 +191,12 @@
   <label for="om-stem">Stem</label><span><select id="om-stem"></select></span>
   <label for="om-tekst">Tekst</label><span><input id="om-tekst" type="text" maxlength="200" data-style="width:100%"></span>
   <small><code>{nummer}</code> wordt het nummer, bijvoorbeeld "K 12".</small>
+  <label for="om-testtekst">Testtekst</label><span><input id="om-testtekst" type="text" maxlength="200" data-style="width:100%"></span>
+  <small>Wordt gebruikt door de knop Testomroep, hier en in de app (met nummer K 12).</small>
+  <label for="om-introbestand">Inleidend geluid</label><span><input id="om-introbestand" type="file" accept=".mp3,.wav,.ogg,.flac,audio/*"> <button type="button" data-onclick="omIntroUp()" data-style="padding:6px 10px">Uploaden</button> <button type="button" data-onclick="omIntroDel()" data-style="padding:6px 10px">Verwijderen</button></span>
+  <small id="om-introst"></small>
+  <label for="om-introaan">Geluid afspelen</label><span><label><input type="checkbox" id="om-introaan"> voor elke omroep, vóór de stem</label></span>
+  <small>Een kort geluidje (bijvoorbeeld een gong) van maximaal 2 MB: mp3, wav, ogg of flac. De apps halen het één keer op en bewaren het; bij een nieuw bestand halen ze het opnieuw op. Het geluid klinkt op het volume van de stem.</small>
   <label for="om-bron">Muziek komt van</label><span><select id="om-bron"><option value="map">Map op de pc of Pi met muziekbestanden</option><option value="stream">Internetradio of stream-link</option></select></span>
   <label for="om-stream">Stream-adres</label><span><input id="om-stream" type="text" maxlength="500" placeholder="https://..." data-style="width:100%"></span>
   <small>De map met muziek kiest u in de app zelf. Zorg dat u de rechten hebt om de muziek openbaar af te spelen.</small>

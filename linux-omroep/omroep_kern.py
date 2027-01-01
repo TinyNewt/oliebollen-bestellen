@@ -30,7 +30,8 @@ RATE = 44100
 KANALEN = 2
 MUZIEK_EXT = (".mp3", ".ogg", ".flac", ".wav", ".m4a", ".opus")
 STANDAARD_CFG = {"muziek": True, "omroep": True, "bron": "map", "stream": "", "vMuziek": 40, "vStem": 90, "dempen": 25,
-                 "herhaal": 1, "interval": 60, "stem": "nl-NL-FennaNeural", "tekst": "Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!"}
+                 "herhaal": 1, "interval": 60, "stem": "nl-NL-FennaNeural", "tekst": "Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!", "introAan": True,
+                 "testtekst": "Dit is een test van de omroep. Nummer {nummer}, uw bestelling is klaar."}
 
 
 def _miniaudio():
@@ -262,6 +263,13 @@ class MuziekBron(threading.Thread):
 
 # ------------------------------------------------------------------ stem
 
+def decodeer(pad):
+    """Een geluidsbestand (mp3, wav, ogg, flac) naar float32 stereo op de afspeelsnelheid."""
+    ma = _miniaudio()
+    d = ma.decode_file(pad, ma.SampleFormat.SIGNED16, KANALEN, RATE)
+    return _naar_float(d.samples)
+
+
 def _geen_venster():
     return {"creationflags": 0x08000000} if sys.platform == "win32" else {}
 
@@ -311,9 +319,7 @@ class Stem:
         raise RuntimeError("geen stem op dit apparaat (installeer espeak-ng)")
 
     def _pcm(self, pad):
-        ma = _miniaudio()
-        d = ma.decode_file(pad, ma.SampleFormat.SIGNED16, KANALEN, RATE)
-        return _naar_float(d.samples)
+        return decodeer(pad)
 
     def maak(self, tekst, stem):
         sleutel = hashlib.sha1(("%s|%s" % (stem, tekst)).encode("utf-8")).hexdigest()[:24]
@@ -433,6 +439,12 @@ class Api:
     def zet(self, **kw):
         return self._vraag("omroep/set", kw)
 
+    def haal(self, pad):
+        """Binair bestand ophalen (het inleidende geluid)."""
+        req = urllib.request.Request(self.url + "/api/" + pad, headers={"X-Print-Key": self.key, "User-Agent": "OliebollenOmroep/1"})
+        with urllib.request.urlopen(req, timeout=max(self.timeout, 30)) as r:
+            return r.read()
+
 
 # ------------------------------------------------------------------ de speler zelf
 
@@ -470,6 +482,9 @@ class Speler:
         self.status = {"verbonden": False, "fout": "Starten...", "actief": False, "door": "", "apparaat": ""}
         self.bezig = ""
         self._device = None
+        self.intro_map = os.path.join(statemap, "intro")
+        self.intro_v = None   # versie van het inleidende geluid dat nu geladen is
+        self.intro_pcm = None
 
     # -- starten en stoppen
     def start(self):
@@ -498,11 +513,11 @@ class Speler:
             self.status["fout"] = str(e)
 
     def test_lokaal(self):
-        self._zeg_q.put(self._zin("K12"))
+        self._zeg_q.put(self._zin("K12", "testtekst"))
 
-    def _zin(self, nr):
+    def _zin(self, nr, sleutel="tekst"):
         z = "%s %s" % (nr[0], nr[1:]) if len(nr) > 1 and nr[0].isalpha() and nr[1:].isdigit() else nr
-        return self.cfg.get("tekst", STANDAARD_CFG["tekst"]).replace("{nummer}", z)
+        return self.cfg.get(sleutel, STANDAARD_CFG[sleutel]).replace("{nummer}", z)
 
     # -- draden
     def _apparaat_lus(self):
@@ -547,11 +562,46 @@ class Speler:
                 self.cfg = dict(STANDAARD_CFG, **(d.get("cfg") or {}))
                 self.status.update(verbonden=True, fout="", actief=bool(d.get("actief")), door=d.get("door", ""))
                 self._pas_toe()
+                if d.get("actief"):
+                    self.intro_bijwerken(d.get("intro"))
                 for zin in self.omroeper.verwerk(d, time.time()):
                     self._zeg_q.put(zin)
             except Exception as e:
                 self.status.update(verbonden=False, fout=str(e))
             self._stop.wait(self.poll_sec)
+
+    def intro_bijwerken(self, info):
+        """Het inleidende geluid van de bestelsite: een keer ophalen en bewaren, alleen opnieuw bij een nieuwe versie."""
+        if not info:
+            if self.intro_v:
+                self.intro_v, self.intro_pcm = None, None
+            return
+        if info.get("v") == self.intro_v:
+            return
+        try:
+            os.makedirs(self.intro_map, exist_ok=True)
+            pad = os.path.join(self.intro_map, "%s.%s" % (info["v"], info.get("ext", "mp3")))
+            if not os.path.exists(pad):
+                data = self.api.haal("omroep/intro")
+                with open(pad + ".tmp", "wb") as f:
+                    f.write(data)
+                os.replace(pad + ".tmp", pad)
+            self.intro_pcm = decodeer(pad)
+            self.intro_v = info["v"]
+            for b in os.listdir(self.intro_map):  # oude versies opruimen
+                if not b.startswith(info["v"]):
+                    try:
+                        os.remove(os.path.join(self.intro_map, b))
+                    except OSError:
+                        pass
+        except Exception as e:
+            self.log("inleidend geluid ophalen mislukt:", e)
+
+    def _met_intro(self, pcm):
+        if self.intro_pcm is not None and self.cfg.get("introAan", True):
+            stilte = np.zeros((int(0.3 * RATE), KANALEN), np.float32)
+            return np.concatenate([self.intro_pcm, stilte, pcm])
+        return pcm
 
     def _zeg_lus(self):
         while not self._stop.is_set():
@@ -562,7 +612,7 @@ class Speler:
             self.bezig = zin
             pcm = self.stem.maak(zin, self.cfg.get("stem", STANDAARD_CFG["stem"]))
             if pcm is not None:
-                self.mixer.spreek(pcm)
+                self.mixer.spreek(self._met_intro(pcm))
             self.bezig = ""
 
     def regel(self):

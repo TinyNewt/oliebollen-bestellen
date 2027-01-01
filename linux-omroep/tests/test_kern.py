@@ -100,6 +100,77 @@ class MixerTest(unittest.TestCase):
         blok(m, 2)  # wachtrij leeg: geen fout
 
 
+class TekstTest(unittest.TestCase):
+    def test_testtekst_komt_van_de_site(self):
+        self.assertIn("{nummer}", k.STANDAARD_CFG["testtekst"])
+        s = k.Speler.__new__(k.Speler)
+        s.cfg = dict(k.STANDAARD_CFG, testtekst="Proef {nummer}!", tekst="Echt {nummer}")
+        self.assertEqual(s._zin("K12", "testtekst"), "Proef K 12!")
+        self.assertEqual(s._zin("A9036"), "Echt A 9036")
+
+
+class IntroTest(unittest.TestCase):
+    def wav(self, pad, sec=0.5):
+        import wave
+        with wave.open(pad, "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050)
+            w.writeframes((np.sin(np.arange(int(22050 * sec)) / 5) * 9000).astype(np.int16).tobytes())
+
+    def maak(self):
+        s = k.Speler.__new__(k.Speler)
+        s.log = lambda *a: None
+        s.intro_map = os.path.join(tempfile.mkdtemp(), "intro")
+        s.intro_v, s.intro_pcm, s.cfg = None, None, dict(k.STANDAARD_CFG)
+        tmp = tempfile.mkdtemp()
+        s.bron_wav = os.path.join(tmp, "a.wav")
+        self.wav(s.bron_wav)
+        gehaald = []
+
+        class A:
+            def haal(_, pad):
+                gehaald.append(pad)
+                return open(s.bron_wav, "rb").read()
+        s.api = A()
+        return s, gehaald
+
+    def test_een_keer_ophalen_en_bewaren(self):
+        s, gehaald = self.maak()
+        s.intro_bijwerken({"v": "abc123", "ext": "wav"})
+        self.assertEqual(len(gehaald), 1)
+        self.assertAlmostEqual(len(s.intro_pcm) / k.RATE, 0.5, delta=0.05)
+        s.intro_bijwerken({"v": "abc123", "ext": "wav"})
+        self.assertEqual(len(gehaald), 1)  # zelfde versie: niet opnieuw
+        s.intro_v, s.intro_pcm = None, None  # programma opnieuw gestart: van schijf, niet van internet
+        s.intro_bijwerken({"v": "abc123", "ext": "wav"})
+        self.assertEqual(len(gehaald), 1)
+        self.assertIsNotNone(s.intro_pcm)
+
+    def test_nieuwe_versie_vervangt_de_oude_en_verwijderen_wist(self):
+        s, gehaald = self.maak()
+        s.intro_bijwerken({"v": "aaa111", "ext": "wav"})
+        s.intro_bijwerken({"v": "bbb222", "ext": "wav"})
+        self.assertEqual(len(gehaald), 2)
+        self.assertEqual(os.listdir(s.intro_map), ["bbb222.wav"])
+        s.intro_bijwerken(None)
+        self.assertIsNone(s.intro_pcm)
+
+    def test_voor_de_stem_en_uit_te_zetten(self):
+        s, _ = self.maak()
+        s.intro_bijwerken({"v": "abc123", "ext": "wav"})
+        stem = np.ones((k.RATE, 2), np.float32)
+        lang = len(s._met_intro(stem))
+        self.assertAlmostEqual(lang / k.RATE, 1.0 + 0.5 + 0.3, delta=0.05)
+        s.cfg["introAan"] = False
+        self.assertEqual(len(s._met_intro(stem)), k.RATE)
+
+    def test_kapotte_download_laat_omroep_werken(self):
+        s, _ = self.maak()
+        s.api.haal = lambda pad: (_ for _ in ()).throw(OSError("geen verbinding"))
+        s.intro_bijwerken({"v": "zzz999", "ext": "mp3"})
+        self.assertIsNone(s.intro_pcm)
+        self.assertEqual(len(s._met_intro(np.ones((10, 2), np.float32))), 10)
+
+
 class OmroeperTest(unittest.TestCase):
     def data(self, klaar, cfg=None, actief=1, test=None):
         c = dict(k.STANDAARD_CFG)

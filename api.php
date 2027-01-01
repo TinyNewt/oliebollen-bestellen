@@ -1002,6 +1002,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'admin/settings/notify/test') $a = ['Testmelding verstuurd', ''];
     elseif ($path === 'admin/klant-instellingen' && $m === 'PUT') $a = ['Klantscherm-instellingen gewijzigd', ''];
     elseif ($path === 'admin/omroep' && $m === 'PUT') $a = ['Omroep-instellingen gewijzigd', ''];
+    elseif ($path === 'admin/omroep/intro') $a = [$m === 'PUT' ? 'Omroep: inleidend geluid geupload' : 'Omroep: inleidend geluid verwijderd', ''];
     elseif ($path === 'admin/season/stop') $a = [!empty($b['stopped']) ? 'Seizoen gestopt' : 'Seizoen heropend', ''];
     elseif ($path === 'admin/season/new') $a = ['Nieuw seizoen gestart', ''];
     elseif ($path === 'admin/walkin/stock') $a = ['Kraamvoorraad gewijzigd', ''];
@@ -1070,22 +1071,29 @@ function klantLijsten($kc) { // wat er nu op het klantscherm staat: [open (kraam
 // ---- Omroep: muziek en nummers omroepen (aparte app voor Windows en Linux/Pi, docs/omroep.md). Instellingen in het beheer (tabel settings, sleutel 'omroep'); er is altijd maar een speler actief. ----
 function omroepDef() {
     return ['muziek' => true, 'omroep' => true, 'bron' => 'map', 'stream' => '', 'vMuziek' => 40, 'vStem' => 90, 'dempen' => 25, 'herhaal' => 1, 'interval' => 60,
-        'stem' => 'nl-NL-FennaNeural', 'tekst' => 'Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!'];
+        'stem' => 'nl-NL-FennaNeural', 'tekst' => 'Nummer {nummer}, uw bestelling is klaar. Kom ze maar halen!', 'introAan' => true, 'testtekst' => 'Dit is een test van de omroep. Nummer {nummer}, uw bestelling is klaar.'];
 }
 function omroepStemmen() { return ['nl-NL-FennaNeural' => 'Fenna (vrouw, Nederland)', 'nl-NL-ColetteNeural' => 'Colette (vrouw, Nederland)', 'nl-NL-MaartenNeural' => 'Maarten (man, Nederland)', 'nl-BE-DenaNeural' => 'Dena (vrouw, Belgie)', 'nl-BE-ArnaudNeural' => 'Arnaud (man, Belgie)']; }
 function omroepNorm($b, $cur) { // controleert en schoont de instellingen; velden die ontbreken houden hun huidige waarde (de speler kan zo alleen muziek aan/uit zetten)
     $n = function ($k, $lo, $hi) use ($b, $cur) { return max($lo, min($hi, (int)($b[$k] ?? $cur[$k]))); };
-    $st = (string)($b['stem'] ?? $cur['stem']); $tk = trim(str_replace(["\r", "\n"], ' ', (string)($b['tekst'] ?? $cur['tekst']))); $sr = trim((string)($b['stream'] ?? $cur['stream']));
+    $st = (string)($b['stem'] ?? $cur['stem']); $tk = trim(str_replace(["\r", "\n"], ' ', (string)($b['tekst'] ?? $cur['tekst']))); $tt = trim(str_replace(["\r", "\n"], ' ', (string)($b['testtekst'] ?? $cur['testtekst']))); $sr = trim((string)($b['stream'] ?? $cur['stream']));
     if ($sr !== '' && !preg_match('#^https?://\S{4,480}$#i', $sr)) out(['err' => 'Ongeldig adres van de stream. Gebruik bijvoorbeeld https://stream.voorbeeld.nl/radio.mp3.'], 400);
     if ($tk === '' || mb_strlen($tk) > 200) out(['err' => 'De omroeptekst moet tussen 1 en 200 tekens lang zijn.'], 400);
-    return ['muziek' => array_key_exists('muziek', $b) ? !empty($b['muziek']) : (bool)$cur['muziek'], 'omroep' => array_key_exists('omroep', $b) ? !empty($b['omroep']) : (bool)$cur['omroep'],
+    if ($tt === '' || mb_strlen($tt) > 200) out(['err' => 'De testtekst moet tussen 1 en 200 tekens lang zijn.'], 400);
+    $ia = array_key_exists('introAan', $b) ? !empty($b['introAan']) : (bool)$cur['introAan'];
+    return ['introAan' => $ia, 'muziek' => array_key_exists('muziek', $b) ? !empty($b['muziek']) : (bool)$cur['muziek'], 'omroep' => array_key_exists('omroep', $b) ? !empty($b['omroep']) : (bool)$cur['omroep'],
         'bron' => (($b['bron'] ?? $cur['bron']) === 'stream') ? 'stream' : 'map', 'stream' => $sr, 'vMuziek' => $n('vMuziek', 0, 100), 'vStem' => $n('vStem', 0, 100), 'dempen' => $n('dempen', 0, 100),
-        'herhaal' => $n('herhaal', 1, 10), 'interval' => $n('interval', 10, 600), 'stem' => isset(omroepStemmen()[$st]) ? $st : $cur['stem'], 'tekst' => $tk];
+        'herhaal' => $n('herhaal', 1, 10), 'interval' => $n('interval', 10, 600), 'stem' => isset(omroepStemmen()[$st]) ? $st : $cur['stem'], 'tekst' => $tk, 'testtekst' => $tt];
 }
+function omroepIntro() { // het inleidende geluid (jingle): [v, naam, ext, size] of null; het bestand staat in data/omroep/
+    $v = json_decode((string)q("select v from settings where k='omroep_intro'")->fetchColumn(), true);
+    return is_array($v) && !empty($v['v']) && is_file(__DIR__ . '/data/omroep/intro-' . $v['v'] . '.' . $v['ext']) ? $v : null;
+}
+function omroepIntroWeg() { foreach (glob(__DIR__ . '/data/omroep/intro-*') ?: [] as $f) @unlink($f); q("delete from settings where k='omroep_intro'"); }
 function omroepCfg() { $v = json_decode((string)q("select v from settings where k='omroep'")->fetchColumn(), true); $d = omroepDef(); return is_array($v) ? array_intersect_key($v, $d) + $d : $d; }
-function omroepSpreek($nr, $cfg) { // 'K12' wordt 'K 12' (de stem leest dan de letter en het getal apart), daarna de tekst uit het beheer
+function omroepSpreek($nr, $cfg, $tekst = null) { // 'K12' wordt 'K 12' (de stem leest dan de letter en het getal apart), daarna de tekst uit het beheer
     $z = preg_replace('/^([A-Za-z])(\d+)$/', '$1 $2', (string)$nr);
-    return str_replace('{nummer}', $z, (string)$cfg['tekst']);
+    return str_replace('{nummer}', $z, (string)($tekst ?? $cfg['tekst']));
 }
 function omroepActief() { $v = json_decode((string)q("select v from settings where k='omroep_actief'")->fetchColumn(), true); return is_array($v) ? $v : ['id' => '', 'naam' => '', 'seen' => 0]; }
 function omroepKey() { // de spelers gebruiken dezelfde sleutel als de bonprinters (PRINT_KEY)
@@ -1103,10 +1111,17 @@ if ($path === 'omroep/poll' && $m === 'GET') { // de speler belt elke paar secon
     if ($vrij) {
         list($o, $ready) = klantLijsten(klantCfg()); $uit['klaar'] = [];
         foreach ($ready as $x) $uit['klaar'][] = ['n' => $x[1]['n'], 'ts' => (int)$x[0], 'zeg' => omroepSpreek($x[1]['n'], $cfg)];
+        $ig = omroepIntro(); $uit['intro'] = $ig ? ['v' => $ig['v'], 'ext' => $ig['ext'], 'size' => (int)$ig['size']] : null;
         $t = json_decode((string)q("select v from settings where k='omroep_test'")->fetchColumn(), true);
-        $uit['test'] = (is_array($t) && time() - (int)$t['ts'] < 60) ? ['id' => (string)$t['id'], 'zeg' => omroepSpreek('K12', $cfg)] : null;
+        $uit['test'] = (is_array($t) && time() - (int)$t['ts'] < 60) ? ['id' => (string)$t['id'], 'zeg' => omroepSpreek('K12', $cfg, $cfg['testtekst'])] : null;
     }
     out($uit);
+}
+if ($path === 'omroep/intro' && $m === 'GET') { // de speler haalt het inleidende geluid een keer op (en onthoudt het tot er een nieuwe versie is)
+    omroepKey(); $ig = omroepIntro(); if (!$ig) out(['err' => 'Er is geen inleidend geluid.'], 404);
+    $f = __DIR__ . '/data/omroep/intro-' . $ig['v'] . '.' . $ig['ext'];
+    while (ob_get_level()) ob_end_clean();
+    header('Content-Type: application/octet-stream'); header('Content-Length: ' . filesize($f)); readfile($f); exit;
 }
 if ($path === 'omroep/set' && $m === 'POST') { omroepKey(); $cur = omroepCfg(); $new = omroepNorm(array_intersect_key((array)$body, ['muziek' => 1, 'omroep' => 1]), $cur); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($new)]); out(['ok' => true, 'cfg' => $new]); } // knoppen in de speler: alleen muziek en omroep aan/uit
 if ($path === 'klant/data' && $m === 'GET') { // scherm voor klanten aan de kraam: alleen nummers (geen namen, geen producten). Sleutel KLANT_KEY of KIJKSCHERM_KEY in de link, of een ingelogde medewerker.
@@ -1982,7 +1997,23 @@ if (strpos($path, 'pickup/') === 0 && $m === 'POST') {
 if (strpos($path, 'admin/') === 0) {
     $adminOnly = preg_match('#^admin/(season|settings|link|users|log|walkin|klant-instellingen|omroep)#', $path) && !($path === 'admin/links' && $m === 'GET');
     if ($adminOnly) authAdmin(); elseif ($m === 'GET') auth(); else auth(['admin', 'staff']); // alleen lezen mag alleen GET
-    if ($path === 'admin/omroep' && $m === 'GET') { $a = omroepActief(); out(['cfg' => omroepCfg(), 'stemmen' => omroepStemmen(), 'speler' => ['naam' => (string)$a['naam'], 'sec' => $a['seen'] ? time() - (int)$a['seen'] : null], 'print' => printOn() ? 1 : 0]); }
+    if ($path === 'admin/omroep/intro' && $m === 'PUT') { // geluidsbestand als base64 in JSON: {naam, data}; mp3, wav, ogg of flac tot 2 MB
+        $raw = base64_decode((string)($body['data'] ?? ''), true);
+        if ($raw === false || $raw === '') out(['err' => 'Geen bestand ontvangen.'], 400);
+        if (strlen($raw) > 2 * 1024 * 1024) out(['err' => 'Het geluid is te groot (maximaal 2 MB). Kort het in of maak er een mp3 van.'], 400);
+        $h4 = substr($raw, 0, 4); $ext = null;
+        if ($h4 === 'RIFF' && substr($raw, 8, 4) === 'WAVE') $ext = 'wav'; elseif ($h4 === 'OggS') $ext = 'ogg'; elseif ($h4 === 'fLaC') $ext = 'flac';
+        elseif (substr($raw, 0, 3) === 'ID3' || (ord($raw[0]) === 0xFF && (ord($raw[1]) & 0xE0) === 0xE0)) $ext = 'mp3';
+        if (!$ext) out(['err' => 'Dit is geen geluidsbestand dat de omroep kan afspelen. Gebruik mp3, wav, ogg of flac.'], 400);
+        $dir = __DIR__ . '/data/omroep'; if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        omroepIntroWeg(); $v = substr(sha1($raw), 0, 12);
+        if (@file_put_contents($dir . '/intro-' . $v . '.' . $ext, $raw) === false) out(['err' => 'Opslaan lukt niet (geen schrijfrechten op data/).'], 500);
+        $naam = mb_substr(preg_replace('/[^\p{L}\p{N} ._()-]/u', '', (string)($body['naam'] ?? 'geluid.' . $ext)), 0, 60);
+        q("insert or replace into settings(k,v) values('omroep_intro',?)", [json_encode(['v' => $v, 'ext' => $ext, 'size' => strlen($raw), 'naam' => $naam])]);
+        out(['ok' => true]);
+    }
+    if ($path === 'admin/omroep/intro' && $m === 'DELETE') { omroepIntroWeg(); out(['ok' => true]); }
+    if ($path === 'admin/omroep' && $m === 'GET') { $a = omroepActief(); $ig = omroepIntro(); out(['intro' => $ig ? ['naam' => $ig['naam'], 'size' => (int)$ig['size']] : null, 'cfg' => omroepCfg(), 'stemmen' => omroepStemmen(), 'speler' => ['naam' => (string)$a['naam'], 'sec' => $a['seen'] ? time() - (int)$a['seen'] : null], 'print' => printOn() ? 1 : 0]); }
     if ($path === 'admin/omroep' && $m === 'PUT') { $new = omroepNorm((array)$body, omroepCfg()); q("insert or replace into settings(k,v) values('omroep',?)", [json_encode($new)]); out(['ok' => true]); }
     if ($path === 'admin/omroep/test' && $m === 'POST') { q("insert or replace into settings(k,v) values('omroep_test',?)", [json_encode(['id' => bin2hex(random_bytes(6)), 'ts' => time()])]); out(['ok' => true]); }
     if ($path === 'admin/klant-instellingen' && $m === 'GET') {

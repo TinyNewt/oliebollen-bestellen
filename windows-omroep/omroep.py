@@ -124,7 +124,7 @@ def start_gui():
     b_om = ttk.Button(fr, width=22)
     b_muz.grid(row=0, column=0, padx=6, pady=4)
     b_om.grid(row=0, column=1, padx=6, pady=4)
-    b_test = ttk.Button(fr, text="Testomroep (K 12)", width=22, command=lambda: sp["s"] and sp["s"].test_lokaal())
+    b_test = ttk.Button(fr, text="Testomroep", width=22, command=lambda: sp["s"] and sp["s"].test_lokaal())
     b_over = ttk.Button(fr, text="Overnemen", width=22, command=lambda: sp["s"] and sp["s"].overnemen())
     b_test.grid(row=1, column=0, padx=6, pady=4)
     b_over.grid(row=1, column=1, padx=6, pady=4)
