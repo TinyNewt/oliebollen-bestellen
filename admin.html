@@ -133,7 +133,7 @@
  <button data-onclick="addP()">+ Product</button>
   </details>
   <details class="sg" id="grpbet"><summary><b>Betalen</b> <small class="sgd">contant of met pin, betaaldeadline</small></summary>
-  <p>Klanten mogen hun bestelling zelf wijzigen en annuleren tot de bestel-deadline. Betaalt een klant na een wijziging nog een verschil, dan mag dat bij de kraam als de wijziging minder dan <input id="wku" type="number" min="0" max="720" data-style="width:4.7em"> uur voor de deadline is gedaan. <small class="sgd">Eerder moet het verschil online (of vóór de deadline bij de kraam) worden betaald. 0 = het verschil mag nooit op het laatste moment bij de kraam.</small></p>
+  <p>Klanten mogen hun bestelling zelf wijzigen en annuleren tot de bestel-deadline. Betaalt een klant na een wijziging nog een verschil, dan mag dat bij de kraam als de wijziging minder dan <input id="wku" type="number" min="0" max="720" data-style="width:4.7em"> uur voor de deadline is gedaan. <small class="sgd">Eerder moet het verschil online (of vóór de deadline bij de kraam) worden betaald. 0 = het verschil mag nooit op het laatste moment bij de kraam.</small><br><small class="sgd">Dit geldt voor gewone online bestellingen en ook voor bestellingen die u met de hand hebt ingevoerd of die via een eenmalige link zijn gemaakt. Annuleren vraagt de klant om een reden, en kan alleen als er niets of online is betaald (online betaald wordt automatisch teruggestort; contant betaald niet). Een andere dag of tijd kiezen kan alleen uit de vaste dagen en blokken, niet uit het verleden. Wijzigt of annuleert een klant een bestelling buiten de vaste blokken (met de hand of via een link), dan krijgt u daarvan een uitgebreide mail op het meldingsadres.</small></p>
 <div data-style="margin-top:6px"><label><input type="checkbox" id="acash"> <b>Contant betalen bij de kraam</b> mogelijk</label><br><small>Uit: klanten kunnen alleen online betalen. Aan: ze kiezen op het formulier tussen online en contant (met de betaaldeadline erbij).</small></div>
  <div data-style="margin-top:6px"><label><input type="checkbox" id="anodl"> <b>Betaaldeadline opschorten</b> (voor iedereen)</label><br><small>Aan: niemand hoeft vóór een deadline te betalen. Contante bestellingen worden gewoon ingepakt en klaargezet; betalen kan bij het afhalen (de bestelling wordt pas meegegeven als deze betaald is). Op het formulier, de bon en de mail staat dan &lsquo;betalen bij het afhalen&rsquo; zonder deadline, ook voor bestaande bestellingen. Weer uit: de deadline geldt weer.</small></div>
   </details>
@@ -176,7 +176,7 @@
  <div><b id="wkn">…</b> kraambestellingen vandaag (<b id="wkact">…</b> nog open of klaar). Het volgende nummer wordt nu <b id="wknext">…</b>.</div>
  <div data-style="margin-top:8px"><button type="button" id="wk1" data-onclick="wkReset('today')" data-style="background:#c0392b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Kraambestellingen van vandaag wissen</button> <button type="button" id="wk2" data-onclick="wkReset('all')" data-style="padding:8px 12px">Alle kraambestellingen wissen (ook eerdere dagen)</button> <span id="wkm"></span></div>
 </details>
-<details class="adm sg" id="oms"><summary data-style="cursor:pointer"><b>Omroep: muziek en nummers omroepen</b> <small class="sgd">aparte app voor Windows of Raspberry Pi</small></summary>
+<details class="adm sg" id="oms"><summary data-style="cursor:pointer"><b>Omroep: muziek en nummers omroepen</b> <small class="sgd">muziek, nummers omroepen, stem, volume en inleidend geluid (app voor Windows of Raspberry Pi)</small></summary>
  <p><small>Een aparte app (Windows of Raspberry Pi, zie <code>docs/omroep.md</code>) speelt muziek en roept een nummer om zodra het bij Klaar op het klantscherm komt. Er draait altijd maar een app tegelijk. Alles hieronder stelt u hier in; de app volgt vanzelf (binnen enkele seconden).</small></p>
  <p id="omst" class="nt"></p>
  <p><label><input type="checkbox" id="om-muziek"> <b>Muziek afspelen</b></label> &nbsp; <label><input type="checkbox" id="om-omroep"> <b>Nummers omroepen</b></label></p>
@@ -272,7 +272,7 @@
 </details>
   <h3 class="sgh">Beheer</h3>
   <details class="sg adm" id="bonset"><summary><b>Bon en label: logo en teksten</b> <small class="sgd">logo en pictogram, tip, groet en voettekst (bonprinters: Windows en Linux)</small></summary>
-   <p><small>Wat u hier invult geldt voor al uw bonprinters, zodat ze altijd hetzelfde afdrukken. Laat u een veld leeg, dan gebruikt elke printer zijn eigen tekst of logo.</small></p>
+   <p><small>Wat u hier invult geldt voor al uw bonprinters, zodat ze altijd hetzelfde afdrukken. Logo en teksten komen alleen van hier, ook in de Windows- en Pi-software. Laat u een tekst leeg, dan gebruiken de printers de standaardtekst; zonder logo (of met een logo dat niet gelezen kan worden) drukken ze zonder logo af.</small></p>
    <p>Logo (internetadres, PNG, JPG of WebP): <input id="bnl" data-style="width:100%;max-width:34em" placeholder="https://uwsite.nl/logo.png"></p>
    <p>Pictogram van de bestelsite en het beginscherm (internetadres, vierkant, PNG of ICO, liefst 192x192): <input id="bni" data-style="width:100%;max-width:34em" placeholder="https://uwsite.nl/favicon.png"></p>
    <p>Tip op het label (een laatste regel die met <code>&gt;</code> begint komt in het kader met het potlood):<br><textarea id="bnt" rows="5" data-style="width:100%;max-width:34em"></textarea></p>
@@ -332,6 +332,8 @@
 <table data-style="width:100%;border-collapse:collapse" id="proglist">
 <tr><td><b>Windows bonprinter</b></td><td>programma voor de Brother QL-570 op een Windows-pc: labels per overzak (op volgorde van afhalen, ook zoeken op nummer, naam of telefoon) en automatisch de bonnen en stickers voor kraambestellingen. Haalt alles op via <code>api/labels</code> en <code>api/bon/next</code></td></tr>
 <tr><td><b>Pi bonprinter</b></td><td>Raspberry Pi met een Brother QL-570: drukt de bonnen en stickers voor kraambestellingen af. <b>Zet de automatische kraambonnen maar op een plek aan (Pi of Windows-programma), anders komen ze dubbel.</b></td></tr>
+<tr><td><b>Windows omroep</b></td><td>venster op een Windows-pc: speelt muziek bij de kraam en roept nummers om zodra ze op het klantscherm bij Klaar komen, met een natuurlijke stem en een inleidend geluid. Volume, stem, tekst, herhalen en muziekbron stelt u in bij Instellingen, Omroep. Haalt alles op via <code>api/omroep/poll</code>. Download <b>OliebollenOmroep.exe</b> bij Releases op GitHub (tag <code>windows-omroep-nieuwste</code>)</td></tr>
+<tr><td><b>Pi omroep</b></td><td>dezelfde omroep op een Raspberry Pi zonder scherm (installeren met het Pi-installatiescript). <b>Er speelt altijd maar één omroep tegelijk: wie zich als tweede meldt, blijft stil tot u Overnemen kiest (Windows) of de Pi herstart met overnemen aan.</b> Wie actief is ziet u bij Instellingen, Omroep</td></tr>
 </table>
 
 </details>
