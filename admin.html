@@ -192,7 +192,7 @@
   <label for="om-tekst">Tekst</label><span><input id="om-tekst" type="text" maxlength="200" data-style="width:100%"></span>
   <small><code>{nummer}</code> wordt het nummer, bijvoorbeeld "K 12".</small>
   <label for="om-testtekst">Testtekst</label><span><input id="om-testtekst" type="text" maxlength="200" data-style="width:100%"></span>
-  <small>Wordt gebruikt door de knop Testomroep, hier en in de app (met nummer K 12).</small>
+  <small>Deze tekst hoort u bij een testomroep, hier en in de app (met nummer K 12). Klanten horen de tekst hierboven.</small>
   <label for="om-introbestand">Inleidend geluid</label><span><input id="om-introbestand" type="file" accept=".mp3,.wav,.ogg,.flac,audio/*"> <button type="button" data-onclick="omIntroUp()" data-style="padding:6px 10px">Uploaden</button> <button type="button" data-onclick="omIntroDel()" data-style="padding:6px 10px">Verwijderen</button></span>
   <small id="om-introst"></small>
   <label for="om-introaan">Geluid afspelen</label><span><label><input type="checkbox" id="om-introaan"> voor elke omroep, vóór de stem</label></span>
@@ -201,7 +201,7 @@
   <label for="om-stream">Stream-adres</label><span><input id="om-stream" type="text" maxlength="500" placeholder="https://..." data-style="width:100%"></span>
   <small>De map met muziek kiest u in de app zelf. Zorg dat u de rechten hebt om de muziek openbaar af te spelen.</small>
  </div>
- <p><button type="button" data-onclick="omSave()" data-style="padding:6px 10px">Omroep opslaan</button> <button type="button" data-onclick="omTest()" data-style="padding:6px 10px">Testomroep (nummer K 12)</button> <span id="omm" class="muted"></span></p>
+ <p><button type="button" data-onclick="omSave()" data-style="padding:6px 10px">Omroep opslaan</button> <button type="button" data-onclick="omTest()" data-style="padding:6px 10px">Opslaan en testomroep</button> <span id="omm" class="muted"></span></p>
 </details>
 <details class="adm sg" id="ksl"><summary data-style="cursor:pointer"><b>Klantscherm: slides en timing</b> <small class="sgd">slides, timing en live voorbeeld</small></summary>
 <div data-style="margin-top:8px"><small data-style="color:#555">Het klantscherm toont de nummers en wisselt dat af met slides over het hele scherm (koffie, weetjes en dergelijke). Hier stelt u in hoe vaak en hoe lang, en welke slides meedoen. De teksten zelf staan in de map templates/klantscherm; nieuwe bestanden daar doen vanzelf mee.</small></div>

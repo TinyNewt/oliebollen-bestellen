@@ -1122,6 +1122,7 @@ async function omLoad(fill){
 async function omSave(){
   const j=await api('api/admin/omroep','PUT',{introAan:$('om-introaan').checked,muziek:$('om-muziek').checked,omroep:$('om-omroep').checked,vMuziek:+$('om-vm').value,vStem:+$('om-vs').value,dempen:+$('om-dm').value,herhaal:+$('om-herhaal').value||1,interval:+$('om-interval').value||60,stem:$('om-stem').value,tekst:$('om-tekst').value,testtekst:$('om-testtekst').value,bron:$('om-bron').value,stream:$('om-stream').value.trim()});
   $('omm').textContent=j&&j.ok?'Opgeslagen. De app volgt binnen enkele seconden.':((j&&j.err)||'Opslaan mislukt.');
+  return !!(j&&j.ok);
 }
 async function omIntroUp(){
   const f=$('om-introbestand').files[0];if(!f){$('omm').textContent='Kies eerst een geluidsbestand.';return}
@@ -1134,7 +1135,8 @@ async function omIntroDel(){
   if(!await UI.confirm('Het inleidende geluid verwijderen?',{ok:'Verwijderen'}))return;
   const j=await api('api/admin/omroep/intro','DELETE');$('omm').textContent=j&&j.ok?'Geluid verwijderd.':((j&&j.err)||'Verwijderen mislukt.');omLoad(false)
 }
-async function omTest(){const j=await api('api/admin/omroep/test','POST',{});$('omm').textContent=j&&j.ok?'Testomroep gestuurd (met de opgeslagen instellingen). Sla eerst op als u iets gewijzigd hebt.':((j&&j.err)||'Mislukt.')}
+// eerst opslaan: de speler haalt tekst, stem en volume van de server, dus een wijziging in het formulier telt pas mee als die is opgeslagen
+async function omTest(){if(!await omSave())return;const j=await api('api/admin/omroep/test','POST',{});$('omm').textContent=j&&j.ok?'Opgeslagen en testomroep gestuurd. U hoort de testtekst binnen enkele seconden.':((j&&j.err)||'Mislukt.')}
 $('oms').addEventListener('toggle',()=>{clearInterval(OMT);if($('oms').open){omLoad(true);OMT=setInterval(()=>omLoad(false),5000)}});
 ['om-vm','om-vs','om-dm'].forEach(i=>$(i).addEventListener('input',omVal));
 UI.reg({omSave,omTest,omIntroUp,omIntroDel,wksSave,jumpTo,ksLive,ksSkip,ksSize,editLink,lkStop,ksRonde,ksSave,ksPick,notifyTest,lkMore,lkWiz,wzNext,wzPrev,wzCancel,wzClose,wzCopy,wzDt,wzSend,lkFixT,lkRng,ksShow,ksNext,wkpAdd,wkpDel,wkpSave,wkReset,wkTrack,wkStatReset,wkCsv,wkCsvH,wkStats,setAuto,invDocs,invLoad,invRender,settleCr,refund,unlock,addUser,uRole,uPw,uAct,uDel,goPg,pg1,addP,adoptLim,buildFilter,closeSettings,clrCode,clrCustom,clrD,clrT,copyLink,delLink,dn,exportCsv,fixD,fixT,lkFix,lkMode,lkPreview,lookup,mailIt,mailLinkTo,makeLink,mtot,newSeason,openSettings,pcs,render,resetForm,rmRow,save,saveOrder,seasChk,setHist,st,startEdit,startScan,stopScan,stopSeason,syncLim,toggleMbz,valDates,valSlots,whenSum,print:()=>window.print()});
