@@ -582,9 +582,10 @@ function qrPng($text) {
     return "\x89PNG\r\n\x1a\n" . $ch('IHDR', pack('NNCCCCC', $size, $size, 1, 0, 0, 0, 0)) . $ch('IDAT', gzcompress($raw, 9)) . $ch('IEND', '');
 }
 // HTML-blok + PNG voor in een e-mail (leeg als het maken mislukt; de mail gaat dan gewoon zonder QR)
-function qrCid($token, $cid) {
+function qrCid($r, $cid) { // $r: de bestelling; 'Geen rij nodig' staat er alleen bij voor klanten op een vooraf ingestelde afhaaldag
+    $token = $r['token'];
     try { $png = qrPng(BASE_URL . '/?o=' . $token); } catch (Throwable $e) { return ['', null]; }
-    return [tpl('mail/qr-blok', ['cid' => $cid]), $png];
+    return [tpl('mail/qr-blok', ['cid' => $cid, 'geenrij' => afhaalInfoOn($r) ? ' Geen rij nodig.' : '']), $png];
 }
 // Verstuurt een HTML-mail, optioneel met ingesloten afbeeldingen (cid => png-bytes)
 function sendMail($to, $subject, $html, $imgs = []) {
@@ -631,14 +632,14 @@ function receiptVars($r, $v, $qrHtml, $paidNow) {
         'betaald_melding' => $paidNow ? tpl('mail/betaling-ontvangen') : '', 'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])),
         'bedrijf' => $co, 'datum' => date('d-m-Y H:i', $v['created']), 'regels' => $regels, 'kortingen' => $kort, 'totaal' => eur($v['total']),
         'btw_percentage' => $v['vatRate'], 'excl' => eur($v['excl']), 'btw' => eur($v['vat']), 'betaling' => $betaling, 'qr' => $qrHtml, 'link' => $link,
-        'afhaalnr' => afhaalnrVooraf() ? '<br><b>Uw afhaalnummer: A' . (int)$v['id'] . '</b>' : '', 'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'factuur' => !empty($r['biz']) ? tpl('mail/bon-factuur', ['link' => h(BASE_URL . '/api/invoice/' . $r['token'])]) : ''];
+        'afhaalbox' => afhaalBox($r), 'kaartlink' => h(MAPS_URL), 'afhaaladres' => h(PICKUP_LOCATION), 'factuur' => !empty($r['biz']) ? tpl('mail/bon-factuur', ['link' => h(BASE_URL . '/api/invoice/' . $r['token'])]) : ''];
 }
 function receipt($id, $force = false, $paidNow = false) { // verstuurt de bevestiging precies één keer (of opnieuw met $force); $paidNow = betalingsbevestiging
     $r = q("select * from orders where id=?", [$id])->fetch(PDO::FETCH_ASSOC);
     if (!$r || !$r['email'] || !in_array($r['status'], ['paid', 'unpaid'])) return false;
     if ($force) q("update orders set mailed=1 where id=?", [$id]);
     elseif (q("update orders set mailed=1 where id=? and mailed=0", [$id])->rowCount() !== 1) return false;
-    $qr = qrCid($r['token'], 'qr');
+    $qr = qrCid($r, 'qr');
     [$subject, $html] = tplMail('mail/bon', receiptVars($r, view($r), $qr[0], $paidNow));
     if ($html === '') return false; // sjabloon ontbreekt
     return sendMail($r['email'], $subject, $html, $qr[1] ? ['qr' => $qr[1]] : []);
@@ -680,7 +681,7 @@ function lookupMail($email) {
     $list = ''; $imgs = [];
     foreach ($rows as $r) {
         $v = view($r); $it = [];
-        $cid = 'qr' . $v['id']; $qr = qrCid($r['token'], $cid); if ($qr[1]) $imgs[$cid] = $qr[1];
+        $cid = 'qr' . $v['id']; $qr = qrCid($r, $cid); if ($qr[1]) $imgs[$cid] = $qr[1];
         foreach ($v['lines'] as $l) $it[] = (int)$l['qty'] . '× ' . h($l['name']);
         $list .= tpl('mail/bestelling-item', ['nr' => $v['id'], 'naam' => h($r['name']), 'afhaaldag' => nl($r['date']), 'tijdblok' => h(fslot($r['slot'])),
             'producten' => implode(', ', $it), 'totaal' => eur($v['total']),
@@ -947,6 +948,13 @@ function kraamKeyOk() { // geldige sleutel in de link of het bijbehorende cookie
 }
 function authKraam() { global $ME; if (!whoAmI() && kraamKeyOk()) { $ME = ['kraamscherm', 'pickup', 0]; return; } authPickup(); }
 function afhaalnrVooraf() { return (getS()['afhaalnrVooraf'] ?? true) !== false; } // beheer: het afhaalnummer (A65) staat al op de bon in de mail en op de bestelpagina; uit = de klant krijgt het pas aan de kraam
+function afhaalInfoOn($r) { return in_array((string)($r['date'] ?? ''), getS()['dates'], true); } // 'Online besteld? Geen rij nodig' alleen voor klanten die op een vooraf ingestelde afhaaldag komen
+function afhaalBox($r) { // kader in de bon-mail met de afhaalinfo en/of het afhaalnummer; leeg als beide niet van toepassing zijn
+    $p = [];
+    if (afhaalInfoOn($r)) $p[] = '<b>Online besteld? Geen rij nodig.</b> Loop direct naar het afhaalloket en laat uw QR-code zien. U hoeft niet aan te sluiten in de rij voor bestellingen ter plekke.';
+    if (afhaalnrVooraf()) $p[] = '<b>Uw afhaalnummer: A' . (int)$r['id'] . '</b>';
+    return $p ? '<p style="background:#fff7dc;border:2px solid #e0b000;padding:8px 10px;margin:0 0 12px">' . implode('<br>', $p) . '</p>' : '';
+}
 function wachtbonQueue($r) { // zet een bon met het volgnummer in de wachtrij van de bonprinter (opnieuw printen kan ook): true = in de wachtrij
     if (!printOn() || !in_array($r['status'], ['paid', 'unpaid'], true) || !empty($r['done'])) return false;
     $pn = printerNaam(getS()['wachtbonPrinter'] ?? ''); $o = (int)$r['id'];
@@ -1590,7 +1598,7 @@ if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x)) {
     }
     if ($r['status'] === 'paid' || $r['status'] === 'unpaid')
         out(['state' => $r['status'], 'order' => view($r), 'company' => company(), 'deadline' => payDeadlineDate($r), 'payAtPickup' => payAtPick($r),
-            'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0, 'afhaalnr' => afhaalnrVooraf() ? 1 : 0, 'canEdit' => customerState($r)[0], 'canCancel' => customerState($r)[1], 'editUntil' => customerState($r)[2],
+            'canPay' => $r['status'] === 'unpaid' && MOLLIE_KEY !== '' && dueOf($r) > 0, 'afhaalnr' => afhaalnrVooraf() ? 1 : 0, 'afhaalinfo' => afhaalInfoOn($r) ? 1 : 0, 'canEdit' => customerState($r)[0], 'canCancel' => customerState($r)[1], 'editUntil' => customerState($r)[2],
             'docs' => custDocs($r), 'done' => !empty($r['done']), 'doneAt' => (int)($r['done_at'] ?? 0), 'paidAt' => (int)($r['paid_at'] ?? 0)]);
     out(['state' => $r['status'] === 'cancelled' ? 'cancelled' : 'failed']);
 }
