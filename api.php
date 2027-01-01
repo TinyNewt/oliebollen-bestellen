@@ -1629,12 +1629,14 @@ function custEdit($token, $b) {
     ownerChange((int)$r['id'], 'gewijzigd');
     out(['ok' => true]);
 }
-function custCancel($token) {
+function custCancel($token, $b = []) {
     global $ME;
     $r = q("select * from orders where token=?", [$token])->fetch(PDO::FETCH_ASSOC);
     if (!$r) out(['err' => 'Bestelling niet gevonden.'], 404);
     [, $ca] = customerState($r);
     if (!$ca) out(['err' => 'Annuleren is niet meer mogelijk. Neem contact met ons op.'], 400);
+    $reden = trim(preg_replace('/\s+/', ' ', mb_substr((string)($b['reason'] ?? ''), 0, 200)));
+    if (mb_strlen($reden) < 2) out(['err' => 'Vul kort in waarom u de bestelling annuleert.'], 400);
     customerLimit('w');
     $ME = ['klant', 'klant', 0]; $refund = 0;
     if (molPays($r)) {
@@ -1642,7 +1644,7 @@ function custCancel($token) {
         if (isset($mi['err'])) out(['err' => 'Annuleren lukt nu niet (geen verbinding met de betaaldienst). Probeer het zo nog eens.'], 502);
         if ($mi['max'] > 0) { $rf = mollieRefundDo($r, $mi['max'], 'geannuleerd door klant'); if (isset($rf['err'])) out(['err' => 'Terugbetalen lukt nu niet, de bestelling is niet geannuleerd. Probeer het later nog eens of neem contact met ons op.'], 502); $refund = $mi['max']; }
     }
-    q("update orders set status='cancelled', paid_amt=null, cancel_reason=? where id=?", ['Geannuleerd door klant', $r['id']]);
+    q("update orders set status='cancelled', paid_amt=null, cancel_reason=? where id=?", ['Geannuleerd door klant: ' . $reden, $r['id']]);
     $cn = voidInvoiceOf((int)$r['id']);
     if (filter_var((string)$r['email'], FILTER_VALIDATE_EMAIL)) {
         $ib = rtrim(BASE_URL, '/') . '/api/invoice/' . $r['token'];
@@ -1650,11 +1652,11 @@ function custCancel($token) {
             . ($refund > 0 ? '<p>Wij hebben <b>' . eur($refund) . '</b> teruggestort. Het staat meestal binnen enkele werkdagen weer op de rekening waarmee u heeft betaald; dit hangt af van uw bank.</p>' : '')
             . ($cn ? '<p><a href="' . h($ib . '?no=' . urlencode($cn)) . '">Creditfactuur ' . h($cn) . '</a></p>' : '') . '<p>Heeft u vragen? Neem gerust contact met ons op.</p>' . mailEnd());
     }
-    auditAs('klant', 'klant', 'Klant annuleert bestelling', '#' . (int)$r['id'] . ' ' . $r['name'] . ($refund > 0 ? ' terugbetaald ' . eur($refund) : ''));
-    ownerChange((int)$r['id'], 'geannuleerd', $refund > 0 ? 'Terugbetaald: ' . eur($refund) . '.' : '');
+    auditAs('klant', 'klant', 'Klant annuleert bestelling', '#' . (int)$r['id'] . ' ' . $r['name'] . ' (reden: ' . $reden . ')' . ($refund > 0 ? ' terugbetaald ' . eur($refund) : ''));
+    ownerChange((int)$r['id'], 'geannuleerd', ($refund > 0 ? 'Terugbetaald: ' . eur($refund) . '. ' : '') . 'Reden: ' . $reden);
     out(['ok' => true, 'refunded' => $refund]);
 }
-if (preg_match('#^order/([0-9a-f]{24})/cancel$#', $path, $x) && $m === 'POST') custCancel($x[1]);
+if (preg_match('#^order/([0-9a-f]{24})/cancel$#', $path, $x) && $m === 'POST') custCancel($x[1], $body);
 if (preg_match('#^order/([0-9a-f]{24})$#', $path, $x) && $m === 'PUT') custEdit($x[1], $body);
 if ($path === 'emailcheck' && $m === 'POST') { // is met dit e-mailadres al besteld? Alleen een ja/nee; afgeremd per IP-adres
     $email = strtolower(trim((string)($body['email'] ?? '')));

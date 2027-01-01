@@ -260,7 +260,9 @@ async function esave(e){
 async function cancelOrder(){
   const o=CUR.order,paidOnline=CUR.state==='paid'||(o.due!=null&&o.due<o.total);
   if(!await UI.confirm('Weet u zeker dat u bestelling #'+o.id+' wilt annuleren?'+(paidOnline?' Het betaalde bedrag storten wij automatisch terug.':'')+(o.biz?' De factuur wordt gecrediteerd.':''),{ok:'Ja, annuleren',title:'Bestelling annuleren'}))return;
-  const j=await api('api/order/'+encodeURIComponent(o.token)+'/cancel','POST');
+  let reden='';
+  for(;;){const r=await UI.prompt('Waarom wilt u de bestelling annuleren? Zo kunnen wij ons aanbod verbeteren.',{title:'Reden van annuleren',ok:'Bestelling annuleren',value:reden});if(r===null)return;reden=String(r).trim();if(reden.length>=2)break;await UI.alert('Vul kort in waarom u annuleert.')}
+  const j=await api('api/order/'+encodeURIComponent(o.token)+'/cancel','POST',{reason:reden});
   if(j.err)return UI.alert(j.err);
   await UI.alert('Uw bestelling is geannuleerd.'+(j.refunded>0?' Wij storten '+eur(j.refunded)+' terug; dat staat meestal binnen enkele werkdagen op uw rekening.':''),{title:'Geannuleerd'});result(o.token)}
 init();
