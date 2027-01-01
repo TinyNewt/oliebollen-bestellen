@@ -24,7 +24,8 @@ button.out{background:none;border:0;color:#777;text-decoration:underline;font-we
 .nt{margin-bottom:2px}
 .pr2{padding:6px 0 10px;border-bottom:1px solid #dde6ef;overflow:hidden}
 .pr2 .pn{font-weight:700;font-size:18px;margin-bottom:6px}
-.pr2 .lf{font-size:14px;font-weight:700;color:#1f7a3a;margin:-3px 0 6px}.pr2 .lf.lo{color:#c25a00}.pr2.out .lf{color:#b3141b}.pr2.out .pn{opacity:.55}.pr2 button:disabled{opacity:.3}
+.pr2 .lf{font-size:14px;font-weight:700;color:#1f7a3a;margin:-3px 0 6px}.pr2 .lf.lo{color:#c25a00}.pr2.out .lf{color:#b3141b}.pr2.out .pn{color:#777}.pr2 button:disabled{opacity:.3}
+.pr2 .pn .tg{float:right;width:auto;min-width:0;height:auto;min-height:0;line-height:1.2;font-size:12px;font-weight:600;padding:3px 8px;margin:0 0 0 6px;border-radius:12px;background:#fff;color:#555;border:1px solid #bbb}.pr2 .pn .tg.on{background:#e67e00;color:#fff;border-color:#e67e00}.pr2 .lf.pz{color:#e67e00}
 .pr2 .st{float:left;white-space:nowrap}
 .pr2 .st .v{display:inline-block;min-width:44px;margin:0;padding:0 4px;text-align:center;font-size:26px;font-weight:800;vertical-align:middle;background:#eef3f8;color:#2a1a10;border:2px solid #c3d5e6}
 .pr2 .st .v.z{color:#8a99a8}

@@ -52,8 +52,8 @@
 
   function drawProds() {
     $('prods').innerHTML = D.products.map(function (p) {
-      var q = cart[p.id] || 0, lf = p.left, out = lf !== null && lf !== undefined && lf <= 0, dis = out ? ' disabled' : '';
-      return '<div class="pr2' + (out ? ' out' : '') + '"><div class="pn">' + esc(p.name).replace(/\//g, '/<wbr>') + '</div>' + (lf === null || lf === undefined ? '' : '<div class="lf' + (lf <= 5 ? ' lo' : '') + '">' + (out ? 'Uitverkocht' : 'nog ' + lf) + '</div>') +
+      var q = cart[p.id] || 0, lf = p.left, soldout = lf !== null && lf !== undefined && lf <= 0, out = soldout || !!p.out, dis = out ? ' disabled' : '';
+      return '<div class="pr2' + (out ? ' out' : '') + '"><div class="pn">' + esc(p.name).replace(/\//g, '/<wbr>') + '<button type="button" class="tg' + (p.out ? ' on' : '') + '" data-onclick="pauze(\'' + p.id + '\',' + (p.out ? 0 : 1) + ')">' + (p.out ? 'Weer beschikbaar' : 'Even niet beschikbaar') + '</button></div>' + (p.out ? '<div class="lf pz">Tijdelijk niet beschikbaar</div>' : (lf === null || lf === undefined ? '' : '<div class="lf' + (lf <= 5 ? ' lo' : '') + '">' + (soldout ? 'Uitverkocht' : 'nog ' + lf) + '</div>')) +
         '<div class="st"><button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',-1)" aria-label="minder">\u2212</button><button type="button" class="v ' + (q ? '' : 'z') + '" id="q_' + p.id + '" data-onclick="num(\'' + p.id + '\')" aria-label="aantal invullen">' + q + '</button><button type="button" data-onclick="chg(\'' + p.id + '\',1)" aria-label="meer"' + dis + '>+</button></div>' +
         '<div class="qk">' + (p.quick || []).map(function (n) { return '<button type="button" class="sec" data-onclick="chg(\'' + p.id + '\',' + n + ')"' + dis + '>+' + n + '</button>'; }).join('') + '</div></div>';
     }).join('');
@@ -131,8 +131,12 @@
     if (kpVal !== '') { var n = parseInt(kpVal, 10) || 0; if (n) cart[kpId] = n; else delete cart[kpId]; upd(); }
     closeModal();
   }
-  function chg(id, n) { var mx = 999; if (D) D.products.forEach(function (p) { if (p.id === id && p.left !== null && p.left !== undefined) mx = Math.max(0, p.left); }); cart[id] = Math.max(0, Math.min(mx, (cart[id] || 0) + n)); if (D && mx < 999 && (cart[id] || 0) >= mx && n > 0) say('Meer is er niet op voorraad.', true); if (!cart[id]) delete cart[id]; upd(); }
+  function chg(id, n) { var mx = 999; if (D) D.products.forEach(function (p) { if (p.id === id) { if (p.out) mx = 0; else if (p.left !== null && p.left !== undefined) mx = Math.max(0, p.left); } }); cart[id] = Math.max(0, Math.min(mx, (cart[id] || 0) + n)); if (D && mx < 999 && (cart[id] || 0) >= mx && n > 0) say('Meer is er niet op voorraad.', true); if (!cart[id]) delete cart[id]; upd(); }
   function setPaid(v) { paid = v ? 1 : 0; upd(); }
+  function pauze(id, v) { // product tijdelijk wel/niet beschikbaar voor alle kraamschermen; wat al in het bestelmandje zit gaat eruit
+    D.products.forEach(function (p) { if (p.id === id) p.out = v; }); if (v) delete cart[id]; drawProds();
+    api('out', { id: id, out: v }, function (err) { if (err) say(err); load(); });
+  }
   function clearCart() { cart = {}; upd(); }
   function save() {
     if (busy || !D) return;
@@ -230,7 +234,7 @@
       if (err) { say(err); return; }
       if (errShown) say('');
       D = d; got = new Date().getTime();
-      var psig = D.products.map(function (p) { return p.id + ':' + p.left; }).join(','); // voorraad veranderd: knoppen opnieuw tekenen
+      var psig = D.products.map(function (p) { return p.id + ':' + p.left + ':' + p.out; }).join(','); // voorraad veranderd: knoppen opnieuw tekenen
       if (!$('prods').firstChild || D.products.length !== $('prods').children.length || psig !== prodSig) { prodSig = psig; drawProds(); }
       drawList(); drawPrint(); $('upd').innerHTML = 'Bijgewerkt ' + hm(D.now);
       var w = $('wt'); if (D.wacht && D.wacht.on) { w.firstChild ? w.firstChild.nodeValue = 'Wachttijd ca. ' + D.wacht.min + ' min' : w.appendChild(document.createTextNode('Wachttijd ca. ' + D.wacht.min + ' min')); w.hidden = false; } else w.hidden = true;
@@ -289,7 +293,7 @@
   function rm(id, nr) { ask('K' + nr + ' verwijderen?', 'De bestelling verdwijnt van het kijkscherm. Gebruik dit als de klant is weggelopen of de bestelling niet doorgaat.', 'Ja, verwijderen', function () { act('remove', id); }); }
   function logout() { var x = new XMLHttpRequest(); x.open('POST', 'api/logout', true); x.onreadystatechange = function () { if (x.readyState === 4) location.reload(); }; try { x.send(); } catch (e) { location.reload(); } }
 
-  var F = { askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
+  var F = { pauze: pauze, askPaid: askPaid, give: give, num: num, kd: kd, kback: kback, kok: kok, closeModal: closeModal, myes: myes, printInfo: printInfo, setPrinter: pickPrinter, showRecent: showRecent, restore: restore, pgGo: pgGo, chg: chg, setPaid: setPaid, clearCart: clearCart, save: save, act: act, rm: rm, togglePaid: togglePaid, logout: logout };
   // Klikken zonder inline-script (strenge CSP): data-onclick="naam(1,'tekst')" roept een van de functies hierboven aan. Er wordt niets geevalueerd.
   function run(code) {
     var m = /^([A-Za-z]+)\((.*)\)$/.exec(code); if (!m || !F[m[1]]) return;

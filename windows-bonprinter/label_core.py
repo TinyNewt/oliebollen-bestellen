@@ -8,11 +8,16 @@ import label_render
 import label_send
 
 
-def paren(data, ids=None):
-    """[(bestelling, label)] in de volgorde van de server (tijdblok, bestelnummer, zak). ids = alleen deze bestelnummers."""
+def paren(data, ids=None, slot=None):
+    """[(bestelling, label)] in de volgorde van de server (tijdblok, bestelnummer, zak). ids = alleen deze bestelnummers, slot = alleen dit tijdblok.
+    Bestellingen die al zijn meegegeven (afgehandeld) worden nooit meer afgedrukt."""
     uit = []
     for o in data.get("orders", []):
+        if o.get("done"):
+            continue
         if ids is not None and o["id"] not in ids:
+            continue
+        if slot is not None and o.get("slot") != slot:
             continue
         for lb in o.get("labels", []):
             uit.append((o, lb))

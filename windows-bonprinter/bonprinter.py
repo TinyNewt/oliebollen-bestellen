@@ -100,7 +100,7 @@ def cli(a):
         for k, im in enumerate(ims):
             label_core.print_lijst(printer, [im])
             o, lb = lijst[k]
-            print("label %d van %d afgedrukt: #%s %s (zak %s/%s)" % (k + 1, len(ims), o["id"], o.get("name") or "", lb["n"], lb["of"]))
+            print("label %d van %d afgedrukt: A%s %s (zak %s/%s)" % (k + 1, len(ims), o["id"], o.get("name") or "", lb["n"], lb["of"]))
             if k + 1 < len(ims):
                 try:
                     if input("Plak het op de zak. Enter = volgende label, s + Enter = stoppen: ").strip().lower().startswith("s"):
@@ -155,6 +155,11 @@ class Venster:
         self.dag = ttk.Combobox(top, state="readonly", width=42)
         self.dag.pack(side="left", padx=6)
         self.dag.bind("<<ComboboxSelected>>", lambda e: self.laad_dag())
+        ttk.Label(top, text="Tijdblok:").pack(side="left", padx=(12, 0))
+        self.blok = ttk.Combobox(top, state="readonly", width=24)
+        self.blok.pack(side="left", padx=6)
+        self.blok.bind("<<ComboboxSelected>>", lambda e: self.blok_gewijzigd())
+        self.blokken = []
         ttk.Button(top, text="Verversen", command=self.ververs).pack(side="left")
         ttk.Button(top, text="Instellingen", command=self.instellingen).pack(side="right")
 
@@ -271,13 +276,14 @@ class Venster:
         self.data = data
         self.zoekmodus = zoektekst is not None
         self.b_alles.state(["disabled"] if self.zoekmodus else ["!disabled"])
+        self.zet_blokken(data)
         self.lijst.delete(*self.lijst.get_children())
-        for o in data.get("orders", []):
+        for o in self.zichtbaar():
             st = "Al meegegeven" if o.get("done") else ("Betaald" if o.get("paid") else "Nog te betalen")
-            self.lijst.insert("", "end", iid=str(o["id"]), values=(label_render.dag_tekst(o["date"]), label_render.tijd_tekst(o["slot"]), "#%s" % o["id"], o["name"], len(o.get("labels", [])), st))
-        n = sum(len(o.get("labels", [])) for o in data.get("orders", []))
-        aantal = label_core.meervoud(len(data.get("orders", [])), "bestelling", "bestellingen")
-        n = sum(len(o.get("labels", [])) for o in data.get("orders", []))
+            self.lijst.insert("", "end", iid=str(o["id"]), values=(label_render.dag_tekst(o["date"]), label_render.tijd_tekst(o["slot"]), "A%s" % o["id"], o["name"], len(o.get("labels", [])), st))
+        zicht = self.zichtbaar()
+        n = sum(len(o.get("labels", [])) for o in zicht if not o.get("done"))
+        aantal = label_core.meervoud(len(zicht), "bestelling", "bestellingen")
         if self.zoekmodus:
             if len(data.get("orders", [])) == 1:
                 self.lijst.selection_set(self.lijst.get_children())
@@ -297,7 +303,7 @@ class Venster:
 
     def druk(self, lijst, data, titel):
         if not lijst:
-            self.mb.showinfo("Niets te doen", "Er zijn geen labels om af te drukken.")
+            self.mb.showinfo("Niets te doen", "Er zijn geen labels om af te drukken. Bestellingen die al zijn meegegeven worden niet meer afgedrukt.")
             return
         p = self.printer()
         if not p:
@@ -370,7 +376,7 @@ class Venster:
         def beschrijf(i):
             o, lb = lijst[i]
             zak = " (zak %d van %d)" % (lb["n"], lb["of"]) if lb.get("of", 1) > 1 else ""
-            return "#%s %s%s" % (o["id"], o.get("name") or "", zak)
+            return "A%s %s%s" % (o["id"], o.get("name") or "", zak)
 
         def toon():
             tk, ttk = self.tk, self.ttk
@@ -400,10 +406,43 @@ class Venster:
         klaar.wait()
         return antwoord["door"]
 
+    def blok_slot(self):
+        """Het gekozen tijdblok (zoals de site het noemt), of None voor de hele dag."""
+        i = self.blok.current()
+        return self.blokken[i - 1] if 0 < i <= len(self.blokken) else None
+
+    def zichtbaar(self):
+        s = self.blok_slot()
+        return [o for o in (self.data or {}).get("orders", []) if s is None or o.get("slot") == s]
+
+    def zet_blokken(self, data):
+        """Vult de keuzelijst met de tijdblokken van deze dag (niet bij zoeken) en houdt de keuze vast als dat blok er nog is."""
+        oud = self.blok_slot() if self.blokken else None
+        tel = {}
+        if not self.zoekmodus:
+            for o in data.get("orders", []):
+                if not o.get("done"):
+                    tel[o.get("slot")] = tel.get(o.get("slot"), 0) + 1
+        self.blokken = list(tel)
+        self.blok["values"] = ["Hele dag"] + ["%s (%d)" % (label_render.tijd_tekst(s), tel[s]) for s in self.blokken]
+        self.blok.current(self.blokken.index(oud) + 1 if oud in self.blokken else 0)
+        self.blok.state(["disabled"] if self.zoekmodus else ["!disabled"])
+        self.knop_tekst()
+
+    def knop_tekst(self):
+        s = self.blok_slot()
+        self.b_alles.configure(text="Labels van tijdblok %s afdrukken" % label_render.tijd_tekst(s) if s else "Alle labels van deze dag afdrukken")
+
+    def blok_gewijzigd(self):
+        if self.data:
+            self.toon(self.data, None)
+
     def druk_alles(self):
         if not self.data or self.zoekmodus:
             return
-        self.druk(label_core.paren(self.data), self.data, self.dag.get().split(" (")[0] or "deze dag")
+        s = self.blok_slot()
+        titel = ("tijdblok " + label_render.tijd_tekst(s)) if s else (self.dag.get().split(" (")[0] or "deze dag")
+        self.druk(label_core.paren(self.data, None, s), self.data, titel)
 
     def druk_selectie(self):
         if not self.data:
@@ -443,7 +482,7 @@ class Venster:
             return
         im = label_core.afbeeldingen(self.data, lijst)[0]
         w = self.tk.Toplevel(self.root)
-        w.title("Voorbeeld: bestelling #%s, zak %s" % (lijst[0][0]["id"], lijst[0][1]["n"]))
+        w.title("Voorbeeld: bestelling A%s, zak %s" % (lijst[0][0]["id"], lijst[0][1]["n"]))
         # het hele label moet in beeld passen (anders ziet u de groet onderaan pas na scrollen): half formaat, of iets kleiner op een laag scherm (scrollen kan ook met het muiswiel)
         ruimte = max(400, w.winfo_screenheight() - 160)
         f = max(0.4, min(0.5, ruimte / float(im.size[1] + 40)))

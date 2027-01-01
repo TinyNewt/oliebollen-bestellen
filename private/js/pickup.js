@@ -99,13 +99,13 @@ function render(){
     const cls=ok&&o.packed_at&&o.date===today()?'green':(o.status==='paid'&&!o.done?'orange':(o.done?'orange':'red'));
     const st=o.done?'AL AFGEHAALD':o.status==='paid'?(o.credit>0?'BETAALD - klant krijgt '+eur(o.credit)+' terug':'BETAALD'):o.status==='unpaid'?'NIET BETAALD '+eur(o.due!=null?o.due:o.total):o.status==='pending'?'WACHT OP BETALING':o.status==='cancelled'?'GEANNULEERD':'VERLOPEN';
     const warn2=[];if(ok&&!o.packed_at)warn2.push('niet ingepakt');if(o.date&&o.date!==today())warn2.push('afhaaldatum '+nlDate(o.date));
-    $('info').innerHTML=`<div class="inf ${cls}"><div class="no">#${o.id}</div><div class="w"><b>${esc(o.name)}</b><span>${esc(fs(o.slot))}</span><span class="st">${st}${warn2.length?' · '+esc(warn2.join(' · ')):''}</span></div>${tot?`<div class="z">${n}/${tot}<small>zakken</small></div>`:''}</div>`;
+    $('info').innerHTML=`<div class="inf ${cls}"><div class="no">A${o.id}</div><div class="w"><b>${esc(o.name)}</b><span>${esc(fs(o.slot))}</span><span class="st">${st}${warn2.length?' · '+esc(warn2.join(' · ')):''}</span></div>${tot?`<div class="z">${n}/${tot}<small>zakken</small></div>`:''}</div>`;
   }
   $('hint').textContent=ok?'Scan de overzakken':'Scan de bon van de volgende klant';
   el.innerHTML=banner(o)+
    (!o.done&&!o.packed_at&&(o.status==='paid'||o.status==='unpaid')?'<div class="ban orange">Let op: deze bestelling is nog niet ingepakt<small>Controleer of de bestelling klaarstaat voordat u hem meegeeft.</small></div>':'')+
    (bg.mismatch?'<div class="ban orange">Labels horen niet bij dezelfde zakkenset<small>Het totaal aantal zakken verschilt tussen de gescande labels. Begin opnieuw.</small></div>':'')+
-   `<div class="card"><div data-style="font-size:22px;font-weight:800">#${o.id} ${esc(o.name)}</div>${o.company?`<div data-style="font-size:17px;font-weight:700">🏢 ${esc(o.company)}</div>`:''}
+   `<div class="card"><div data-style="font-size:22px;font-weight:800">A${o.id} ${esc(o.name)}</div>${o.company?`<div data-style="font-size:17px;font-weight:700">🏢 ${esc(o.company)}</div>`:''}
     <div class="muted">${nlDate(o.date)} · ${esc(fs(o.slot))}</div>
     <ul>${o.lines.map(l=>`<li>${l.qty} × ${esc(l.name)}${o.perbag&&o.perbag[l.id]?` <span class="muted">(${o.perbag[l.id]} per zakje)</span>`:''}</li>`).join('')}</ul>
     ${o.note?`<div data-style="background:#fff3c4;border-radius:8px;padding:8px;margin-bottom:6px"><b>Opmerking:</b> ${esc(o.note)}</div>`:''}
@@ -146,7 +146,7 @@ async function search(){
     const r=(await api('search',{q})).results;
     if(q!==$('q').value.trim())return;
     const st={paid:'betaald',unpaid:'NOG TE BETALEN',pending:'wacht op betaling'};
-    $('results').innerHTML=r.length?r.map(x=>`<button class="res" data-onclick="pick('${x.token}')"><b>#${x.id} ${esc(x.name)}</b>${x.company?' · 🏢 '+esc(x.company):''} · ${nlDate(x.date)} ${esc(fs(x.slot))}<br><span class="muted">${st[x.status]||esc(x.status)}${x.done?' · al afgehaald':''}</span></button>`).join(''):'<div class="muted" data-style="margin-top:8px">Niets gevonden.</div>';
+    $('results').innerHTML=r.length?r.map(x=>`<button class="res" data-onclick="pick('${x.token}')"><b>A${x.id} ${esc(x.name)}</b>${x.company?' · 🏢 '+esc(x.company):''} · ${nlDate(x.date)} ${esc(fs(x.slot))}<br><span class="muted">${st[x.status]||esc(x.status)}${x.done?' · al afgehaald':''}</span></button>`).join(''):'<div class="muted" data-style="margin-top:8px">Niets gevonden.</div>';
   }catch(e){$('results').innerHTML=`<div class="ban red">${esc(e.message)}</div>`}
 }
 async function pick(t){
