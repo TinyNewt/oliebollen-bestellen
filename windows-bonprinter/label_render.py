@@ -123,7 +123,7 @@ def nieuw_jaar(vandaag=None):
 
 
 def qr_afbeelding(tekst, doel=250):
-    """QR-code als zwart-wit afbeelding met hele stippen per blokje (scherp, goed scanbaar)."""
+    """QR-code als zwart-wit afbeelding met hele stippen per blokje (scherp, goed scanbaar). doel = de breedte van het vak in het sjabloon."""
     q = segno.make(tekst, error="m", boost_error=False)
     matrix = list(q.matrix)
     n = len(matrix)

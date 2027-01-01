@@ -959,7 +959,7 @@ class _Tekenaar:
                 s = min(w / im.size[0], h / im.size[1], 99.0 if "opschalen" in e.tokens else 1.0)
                 im = im.resize((max(1, int(im.size[0] * s)), max(1, int(im.size[1] * s))), Image.LANCZOS)
             else:
-                im = self.qr_fn(self.data.get("qr", ""))
+                im = self.qr_fn(self.data.get("qr", ""), min(w, h))  # de QR-code vult het vak zo groot mogelijk (hele stippen per blokje)
                 if im.size[0] > min(w, h):
                     s = min(w, h)
                     im = im.resize((s, s), Image.NEAREST)
@@ -1031,7 +1031,7 @@ if __name__ == "__main__":
     from PIL import ImageDraw as _D
     data = _voorbeeld_data(not (len(sys.argv) > 3 and sys.argv[3].startswith("onbet")))
 
-    def _qr(tekst):
+    def _qr(tekst, doel=0):
         im = Image.new("L", (29, 29), 255)
         _D.Draw(im).rectangle((0, 0, 6, 6), fill=0)
         _D.Draw(im).rectangle((22, 0, 28, 6), fill=0)
