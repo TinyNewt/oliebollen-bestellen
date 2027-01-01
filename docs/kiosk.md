@@ -49,7 +49,7 @@ Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraa
 
 ### Beschikbaarheid
 
-Bovenaan het bestelformulier op `/kraam` staat een klein knopje **Beschikbaarheid**. Daarin zet u een product even uit (tijdelijk niet beschikbaar) of weer aan. Dat geldt direct voor alle kraamschermen; het product kan dan niet meer worden toegevoegd aan een kraambestelling.
+In de blauwe balk bovenaan `/kraam` staat een knop **Beschikbaarheid**. Daarin zet u een product even uit (tijdelijk niet beschikbaar) of weer aan. Dat geldt direct voor alle kraamschermen; het product kan dan niet meer worden toegevoegd aan een kraambestelling.
 
 ### Snelle bestellingen (S-nummers)
 

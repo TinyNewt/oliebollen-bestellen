@@ -9,15 +9,15 @@
 <title>Kraam - {{bedrijf}}</title>
 <!--ICONS-->
 
-<link rel="stylesheet" href="assets/css/kraam.css?v=29">
+<link rel="stylesheet" href="assets/css/kraam.css?v=30">
 </head>
 <body>
-<header><b>Kraam</b><span id="upd"></span><span id="wt" class="wtb" hidden></span><span class="pwb" id="ksw" hidden></span><button type="button" class="pwb" id="pw" data-onclick="printInfo()" hidden></button><span class="hs"><a class="nav" href="prep">Voorbereiden &rarr;</a><button type="button" class="out lo" data-onclick="logout()">Uitloggen</button></span></header>
+<header><b>Kraam</b><span id="upd"></span><span id="wt" class="wtb" hidden></span><span class="pwb" id="ksw" hidden></span><button type="button" class="pwb" id="pw" data-onclick="printInfo()" hidden></button><span class="hs"><button type="button" class="pzo" data-onclick="showPauze()">Beschikbaarheid</button><a class="nav" href="prep">Voorbereiden &rarr;</a><button type="button" class="out lo" data-onclick="logout()">Uitloggen</button></span></header>
 <main>
   <div class="kgrid">
   <div class="kleft">
   <div class="card nw">
-    <div class="nt"><button type="button" class="pzo" data-onclick="showPauze()">Beschikbaarheid</button><b>Nieuwe bestelling aan de kraam</b> <span class="muted">(geen online bestelling)</span></div>
+    <div class="nt"><b>Nieuwe bestelling aan de kraam</b> <span class="muted">(geen online bestelling)</span></div>
     <div id="prods"></div>
     <div class="sv">
     <div class="tt" id="tt">Totaal <b id="ttv">€ 0,00</b></div>
