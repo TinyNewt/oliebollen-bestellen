@@ -1327,27 +1327,43 @@ function mailingAanspreek($naam) {
     return mailingNaamCase($w[0]);
 }
 // Logo voor in de mail (ingesloten in de mail zelf, niet online gelinkt): hetzelfde logo als op de bon (bonLogoUrl: logo-adres uit het beheer, LOGO_URL, INVOICE_LOGO of logo.png in de map). PNG, JPG, GIF of WebP tot 400 kB; een dag onthouden.
+function mailingLogoUrl() { // welk logo: het eigen adres van de mailingpagina, anders het logo van de site, de factuur, logo.png in de map, en pas als laatste het bonlogo (dat is soms een zwart-wit plaatje voor de printer)
+    $c = json_decode((string)q("select v from settings where k='mailing'")->fetchColumn(), true) ?: [];
+    foreach ([brandUrl((string)($c['logoUrl'] ?? '')), brandUrl(LOGO_URL), brandUrl(INVOICE_LOGO)] as $u) if ($u !== '' && !preg_match('/\.svg(\?|$)/i', $u)) return $u;
+    foreach (['png', 'jpg', 'jpeg', 'webp'] as $ext) if (is_file(__DIR__ . '/logo.' . $ext)) return rtrim(BASE_URL, '/') . '/logo.' . $ext . '?v=' . filemtime(__DIR__ . '/logo.' . $ext);
+    return bonLogoUrl();
+}
+function mailingLogoMaak($bytes) { // logo netjes maken voor de mail: op wit gezet (geen rare grijze randen bij transparantie), op dubbele grootte voor scherpte op telefoons, nooit opgerekt
+    if (!function_exists('imagecreatefromstring') || !($im = @imagecreatefromstring($bytes))) return $bytes;
+    if (function_exists('imagepalettetotruecolor')) @imagepalettetotruecolor($im);
+    $w = imagesx($im); $h = imagesy($im); $s = min(1, 480 / $w, 160 / $h); $nw = max(1, (int)round($w * $s)); $nh = max(1, (int)round($h * $s));
+    $o = imagecreatetruecolor($nw, $nh); imagefill($o, 0, 0, imagecolorallocate($o, 255, 255, 255)); imagealphablending($o, true); imagealphablending($im, true);
+    imagecopyresampled($o, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    ob_start(); imagepng($o, null, 9); $p = (string)ob_get_clean();
+    return $p !== '' ? $p : $bytes;
+}
 function mailingLogo($force = false) { // [afbeelding of '', adres of '']
-    static $mem = []; $u = bonLogoUrl(); if ($u === '') return ['', ''];
+    static $mem = []; $u = mailingLogoUrl(); if ($u === '') return ['', ''];
     if (!$force && isset($mem[$u])) return [$mem[$u], $u];
     $raw = json_decode((string)q("select v from settings where k='mailing_logo'")->fetchColumn(), true);
-    if (!$force && $raw && ($raw['u'] ?? '') === $u && time() - (int)($raw['t'] ?? 0) < 86400) return [$mem[$u] = (string)base64_decode((string)($raw['b'] ?? '')), $u];
+    if (!$force && $raw && ($raw['u'] ?? '') === $u && ($raw['p'] ?? 0) === 2 && time() - (int)($raw['t'] ?? 0) < 86400) return [$mem[$u] = (string)base64_decode((string)($raw['b'] ?? '')), $u];
     $bytes = ''; $base = rtrim(BASE_URL, '/') . '/'; $rel = strpos($u, $base) === 0 ? strtok(substr($u, strlen($base)), '?') : '';
     if ($rel !== '' && strpos($rel, '..') === false && is_file(__DIR__ . '/' . $rel)) $bytes = (string)file_get_contents(__DIR__ . '/' . $rel);
     elseif (preg_match('#^https?://#i', $u)) {
         $cu = curl_init($u); curl_setopt_array($cu, [CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 8, CURLOPT_FOLLOWLOCATION => 1, CURLOPT_MAXREDIRS => 3, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS]);
         $bytes = (string)curl_exec($cu); if (curl_getinfo($cu, CURLINFO_HTTP_CODE) !== 200) $bytes = ''; curl_close($cu);
     }
-    $bi = $bytes !== '' && strlen($bytes) <= 400000 ? @getimagesizefromstring($bytes) : false;
+    $bi = $bytes !== '' && strlen($bytes) <= 2000000 ? @getimagesizefromstring($bytes) : false;
     if (!$bi || !in_array($bi['mime'] ?? '', ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], true)) $bytes = '';
-    q("insert or replace into settings values('mailing_logo',?)", [json_encode(['u' => $u, 't' => time(), 'b' => base64_encode($bytes)])]);
+    if ($bytes !== '') $bytes = mailingLogoMaak($bytes);
+    q("insert or replace into settings values('mailing_logo',?)", [json_encode(['u' => $u, 'p' => 2, 't' => time(), 'b' => base64_encode($bytes)])]);
     return [$mem[$u] = $bytes, $u];
 }
 function mailingJaar() { return (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0); } // in november/december: het komende jaar
 function mailingDef() {
     $t = tplMail('mail/mailing-review', ['jaar' => '{{jaar}}', 'bedrijf_tekst' => '{{bedrijf_tekst}}']); // onderwerpregel uit het sjabloon, plaatshouders blijven staan
     $f = __DIR__ . '/templates/mail/mailing-review-bericht.txt';
-    return ['onderwerp' => $t[0], 'bericht' => is_file($f) ? trim(file_get_contents($f)) : '', 'reviewlink' => '', 'perUur' => 50, 'logo' => 1];
+    return ['onderwerp' => $t[0], 'bericht' => is_file($f) ? trim(file_get_contents($f)) : '', 'reviewlink' => '', 'perUur' => 50, 'logo' => 1, 'logoUrl' => ''];
 }
 function mailingCfg() {
     $c = json_decode((string)q("select v from settings where k='mailing'")->fetchColumn(), true) ?: []; $d = mailingDef();
@@ -1357,7 +1373,8 @@ function mailingCfg() {
 function mailingUnsub($email) { return rtrim(BASE_URL, '/') . '/api/mailing/afmelden?e=' . rtrim(strtr(base64_encode($email), '+/', '-_'), '=') . '&h=' . substr(hash_hmac('sha256', 'afmelden.' . $email, authSecret()), 0, 24); }
 function mailingRender($c, $naam, $email, $preview = false) { // [onderwerp, html, ingesloten afbeeldingen]; in het voorbeeld staat het logo als data-adres in de pagina, in de mail als bijlage (cid)
     $lg = !empty($c['logo']) ? mailingLogo()[0] : ''; $imgs = $lg !== '' && !$preview ? ['logo' => $lg] : [];
-    $logoHtml = $lg === '' ? '' : '<p style="margin:0 0 18px"><img src="' . ($preview ? 'data:' . getimagesizefromstring($lg)['mime'] . ';base64,' . base64_encode($lg) : 'cid:logo') . '" alt="' . h(COMPANY_NAME) . '" style="max-height:80px;max-width:240px"></p>';
+    if ($lg !== '') { $lgi = getimagesizefromstring($lg); $ls = min(1, 240 / max(1, $lgi[0]), 80 / max(1, $lgi[1])); $lgw = max(1, (int)round($lgi[0] * $ls)); $lgh = max(1, (int)round($lgi[1] * $ls)); } // weergavegrootte: past in 240x80 en wordt nooit opgerekt (de afbeelding zelf is tot 480x160, dus scherp op telefoons)
+    $logoHtml = $lg === '' ? '' : '<p style="margin:0 0 18px"><img src="' . ($preview ? 'data:' . $lgi['mime'] . ';base64,' . base64_encode($lg) : 'cid:logo') . '" alt="' . h(COMPANY_NAME) . '" width="' . $lgw . '" height="' . $lgh . '" style="display:block;border:0"></p>';
     $link = h($c['reviewlink']); $knopA = tpl('mail/mailing-review-knop', ['reviewlink' => $link]);
     $naam = mailingAanspreek($naam);
     $v = ['{{naam}}' => h($naam), '{{bedrijf}}' => h(COMPANY_NAME), '{{jaar}}' => (string)mailingJaar(), '{{reviewlink}}' => '<a href="' . $link . '">' . $link . '</a>', '{{knop}}' => $knopA]; // {{knop}} en {{reviewlink}} mogen overal in het bericht staan
@@ -1403,7 +1420,7 @@ if ($path === 'admin/mailing' && $m === 'GET') { authAdmin(); $lg = mailingLogo(
 if ($path === 'admin/mailing' && $m === 'PUT') {
     authAdmin(); $c = mailingCfg(); $l = trim((string)($body['reviewlink'] ?? ''));
     if ($l !== '' && !preg_match('#^https://[^\s"<>]+$#i', $l)) { if (empty($body['auto'])) out(['err' => 'De reviewlink moet met https:// beginnen.'], 400); $l = (string)$c['reviewlink']; } // bij automatisch bewaren (tijdens het typen) wordt een half ingevulde link genegeerd
-    $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50); $c['logo'] = empty($body['logo']) ? 0 : 1;
+    $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50); $c['logo'] = empty($body['logo']) ? 0 : 1; $lu = trim((string)($body['logoUrl'] ?? '')); $c['logoUrl'] = brandUrl($lu) !== '' ? mb_substr($lu, 0, 500) : '';
     q("insert or replace into settings values('mailing',?)", [json_encode($c)]); if (empty($body['auto'])) mailingLogo(true); /* met Opslaan wordt het logo opnieuw opgehaald */ out(['ok' => true, 'cfg' => mailingCfg()]);
 }
 if ($path === 'admin/mailing/preview' && $m === 'GET') {

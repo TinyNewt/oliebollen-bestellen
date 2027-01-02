@@ -15,7 +15,9 @@
 
 <fieldset><legend><b>1. Tekst</b></legend>
 <p><label><input type="checkbox" id="logo" data-onchange="auto()"> <b>Logo bovenaan de mail</b></label> <small id="logost"></small>
-<small class="hint">Het logo wordt in de mail zelf meegestuurd (niet online gelinkt). Het is hetzelfde logo als op de bon: het logo-adres uit /admin (bon), anders LOGO_URL of logo.png in de map van de site.</small></p>
+<small class="hint">Het logo wordt in de mail zelf meegestuurd (niet online gelinkt), op wit gezet en verkleind voor de mail. Standaard het logo van de site (LOGO_URL), de factuur of logo.png in de map; als dat er niet is het bonlogo.</small>
+<label><b>Eigen logo-adres voor de mail</b> (niet verplicht)<br><input id="logourl" type="text" placeholder="https://... of assets/logo.png" data-oninput="auto()" data-style="width:100%"></label>
+<small class="hint">Gebruik liefst een PNG of JPG van minstens 480 pixels breed (geen kleine pictogrammen). Klik na een wijziging op Opslaan.</small></p>
 <p><label><b>Link naar uw Google-review</b><br><input id="link" type="url" data-oninput="auto()" placeholder="https://g.page/r/.../review" data-style="width:100%"></label>
 <small class="hint">Te vinden in Google Bedrijfsprofiel: &quot;Vraag om beoordelingen&quot; geeft een korte link om te delen. De link moet met https:// beginnen.</small></p>
 <p><label><b>Onderwerp</b><br><input id="ond" type="text" data-oninput="auto()" maxlength="150" data-style="width:100%"></label></p>
