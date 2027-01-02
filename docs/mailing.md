@@ -4,6 +4,8 @@ De pagina **`/mailing`** (alleen voor accounts met de rol beheerder; ook te vind
 
 **Wie krijgt de mail:** iedereen met een **betaalde en afgehaalde** online bestelling (of via link, handmatig of voorrang) sinds "Nieuw seizoen", met een geldig e-mailadres. Elk adres krijgt de mail maar een keer (ook als er meerdere bestellingen zijn; de naam van de laatste bestelling wordt gebruikt). Kraambestellingen hebben geen e-mailadres en doen dus niet mee. Wie zich afmeldt (link onderaan de mail) wordt overgeslagen. Per seizoen is er een mailing: na een nieuw seizoen kan er weer een.
 
+**Logo:** bovenaan de mail staat uw logo, ingesloten in de mail zelf (dus niet online gelinkt, het verschijnt ook als de ontvanger externe afbeeldingen blokkeert). Het is hetzelfde logo als op de bon: het logo-adres uit `/admin`, anders `LOGO_URL`, `INVOICE_LOGO` of `logo.png` in de map van de site. PNG, JPG, GIF of WebP tot 400 kB (geen SVG). Op de pagina kunt u het logo met een vinkje aan of uit zetten en ziet u of het gevonden is.
+
 **Aanhef:** `{{naam}}` is de aanspreeknaam, niet de ingevulde naam. Bij "Jan Jansen" wordt het "Jan", bij "Mevr. de Vries" "mevrouw de Vries", bij "Fam. Bakker" "familie Bakker"; staan er alleen voorletters ("J. Jansen"), een bedrijfsnaam, een e-mailadres of twee namen ("Jan en Marie"), dan wordt het gewoon "klant" ("Beste klant,"). Hoofdletters worden gecorrigeerd ("piet" of "PIET" wordt "Piet"). Een enkel woord wordt als voornaam gezien.
 
 **Werkwijze op de pagina**

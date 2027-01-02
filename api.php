@@ -601,8 +601,10 @@ function sendMail($to, $subject, $html, $imgs = [], $extra = '') { // $extra: ex
     if (!$imgs) return (bool)@mail($to, $subject, $html, $h . "Content-Type: text/html; charset=UTF-8\r\n");
     $b = 'b' . bin2hex(random_bytes(8));
     $body = "--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html));
-    foreach ($imgs as $cid => $png)
-        $body .= "--$b\r\nContent-Type: image/png; name=\"$cid.png\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nContent-Disposition: inline; filename=\"$cid.png\"\r\n\r\n" . chunk_split(base64_encode($png));
+    foreach ($imgs as $cid => $png) {
+        $bi = @getimagesizefromstring($png); $mt = $bi && !empty($bi['mime']) ? $bi['mime'] : 'image/png'; $ext = preg_replace('/^image\//', '', $mt);
+        $body .= "--$b\r\nContent-Type: $mt; name=\"$cid.$ext\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nContent-Disposition: inline; filename=\"$cid.$ext\"\r\n\r\n" . chunk_split(base64_encode($png));
+    }
     return (bool)@mail($to, $subject, $body . "--$b--\r\n", $h . "Content-Type: multipart/related; boundary=\"$b\"\r\n");
 }
 
@@ -1324,11 +1326,28 @@ function mailingAanspreek($naam) {
     if (in_array($f, ['van', 'de', 'der', 'den', 'ter', 'te', 'ten', 'von', 'het', "'t", 'el', 'la', 'le', 'du'], true)) return 'klant'; // alleen een achternaam met voorvoegsel
     return mailingNaamCase($w[0]);
 }
+// Logo voor in de mail (ingesloten in de mail zelf, niet online gelinkt): hetzelfde logo als op de bon (bonLogoUrl: logo-adres uit het beheer, LOGO_URL, INVOICE_LOGO of logo.png in de map). PNG, JPG, GIF of WebP tot 400 kB; een dag onthouden.
+function mailingLogo($force = false) { // [afbeelding of '', adres of '']
+    static $mem = []; $u = bonLogoUrl(); if ($u === '') return ['', ''];
+    if (!$force && isset($mem[$u])) return [$mem[$u], $u];
+    $raw = json_decode((string)q("select v from settings where k='mailing_logo'")->fetchColumn(), true);
+    if (!$force && $raw && ($raw['u'] ?? '') === $u && time() - (int)($raw['t'] ?? 0) < 86400) return [$mem[$u] = (string)base64_decode((string)($raw['b'] ?? '')), $u];
+    $bytes = ''; $base = rtrim(BASE_URL, '/') . '/'; $rel = strpos($u, $base) === 0 ? strtok(substr($u, strlen($base)), '?') : '';
+    if ($rel !== '' && strpos($rel, '..') === false && is_file(__DIR__ . '/' . $rel)) $bytes = (string)file_get_contents(__DIR__ . '/' . $rel);
+    elseif (preg_match('#^https?://#i', $u)) {
+        $cu = curl_init($u); curl_setopt_array($cu, [CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 8, CURLOPT_FOLLOWLOCATION => 1, CURLOPT_MAXREDIRS => 3, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS]);
+        $bytes = (string)curl_exec($cu); if (curl_getinfo($cu, CURLINFO_HTTP_CODE) !== 200) $bytes = ''; curl_close($cu);
+    }
+    $bi = $bytes !== '' && strlen($bytes) <= 400000 ? @getimagesizefromstring($bytes) : false;
+    if (!$bi || !in_array($bi['mime'] ?? '', ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], true)) $bytes = '';
+    q("insert or replace into settings values('mailing_logo',?)", [json_encode(['u' => $u, 't' => time(), 'b' => base64_encode($bytes)])]);
+    return [$mem[$u] = $bytes, $u];
+}
 function mailingJaar() { return (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0); } // in november/december: het komende jaar
 function mailingDef() {
     $t = tplMail('mail/mailing-review', ['jaar' => '{{jaar}}', 'bedrijf_tekst' => '{{bedrijf_tekst}}']); // onderwerpregel uit het sjabloon, plaatshouders blijven staan
     $f = __DIR__ . '/templates/mail/mailing-review-bericht.txt';
-    return ['onderwerp' => $t[0], 'bericht' => is_file($f) ? trim(file_get_contents($f)) : '', 'reviewlink' => '', 'perUur' => 50];
+    return ['onderwerp' => $t[0], 'bericht' => is_file($f) ? trim(file_get_contents($f)) : '', 'reviewlink' => '', 'perUur' => 50, 'logo' => 1];
 }
 function mailingCfg() {
     $c = json_decode((string)q("select v from settings where k='mailing'")->fetchColumn(), true) ?: []; $d = mailingDef();
@@ -1336,15 +1355,17 @@ function mailingCfg() {
     $c['perUur'] = max(1, min(500, (int)$c['perUur'])); return $c;
 }
 function mailingUnsub($email) { return rtrim(BASE_URL, '/') . '/api/mailing/afmelden?e=' . rtrim(strtr(base64_encode($email), '+/', '-_'), '=') . '&h=' . substr(hash_hmac('sha256', 'afmelden.' . $email, authSecret()), 0, 24); }
-function mailingRender($c, $naam, $email) { // [onderwerp, html]
+function mailingRender($c, $naam, $email, $preview = false) { // [onderwerp, html, ingesloten afbeeldingen]; in het voorbeeld staat het logo als data-adres in de pagina, in de mail als bijlage (cid)
+    $lg = !empty($c['logo']) ? mailingLogo()[0] : ''; $imgs = $lg !== '' && !$preview ? ['logo' => $lg] : [];
+    $logoHtml = $lg === '' ? '' : '<p style="margin:0 0 18px"><img src="' . ($preview ? 'data:' . getimagesizefromstring($lg)['mime'] . ';base64,' . base64_encode($lg) : 'cid:logo') . '" alt="' . h(COMPANY_NAME) . '" style="max-height:80px;max-width:240px"></p>';
     $link = h($c['reviewlink']); $knopA = tpl('mail/mailing-review-knop', ['reviewlink' => $link]);
     $naam = mailingAanspreek($naam);
     $v = ['{{naam}}' => h($naam), '{{bedrijf}}' => h(COMPANY_NAME), '{{jaar}}' => (string)mailingJaar(), '{{reviewlink}}' => '<a href="' . $link . '">' . $link . '</a>', '{{knop}}' => $knopA]; // {{knop}} en {{reviewlink}} mogen overal in het bericht staan
     $bericht = '';
     foreach (preg_split('/\R\s*\R/', trim((string)$c['bericht'])) as $p) if (trim($p) !== '') $bericht .= '<p>' . nl2br(strtr(h(trim($p)), $v)) . '</p>';
-    $html = tplMail('mail/mailing-review', ['bericht' => $bericht, 'knop' => strpos((string)$c['bericht'], '{{knop}}') !== false ? '' : '<p style="margin:22px 0">' . $knopA . '</p>', 'afmelden' => h(mailingUnsub($email)), 'jaar' => (string)mailingJaar()])[1]; // staat {{knop}} niet in het bericht, dan komt de knop automatisch eronder
+    $html = tplMail('mail/mailing-review', ['bericht' => $bericht, 'logo' => $logoHtml, 'knop' => strpos((string)$c['bericht'], '{{knop}}') !== false ? '' : '<p style="margin:22px 0">' . $knopA . '</p>', 'afmelden' => h(mailingUnsub($email)), 'jaar' => (string)mailingJaar()])[1]; // staat {{knop}} niet in het bericht, dan komt de knop automatisch eronder
     $onderwerp = strtr((string)$c['onderwerp'], ['{{naam}}' => $naam, '{{bedrijf_tekst}}' => COMPANY_NAME, '{{bedrijf}}' => COMPANY_NAME, '{{jaar}}' => (string)mailingJaar()]);
-    return [$onderwerp, $html];
+    return [$onderwerp, $html, $imgs];
 }
 function mailingCampaign() { return 'review-' . (int)(getS()['seasonStart'] ?? 0); } // een mailing per seizoen: niemand krijgt hem twee keer
 function mailingOntvangers() { // e-mailadres => naam (van de laatste bestelling): betaalde en afgehaalde bestellingen van dit seizoen, elk adres een keer
@@ -1378,15 +1399,15 @@ if ($path === 'mailing/afmelden') { // publiek: link onderaan de mailing. Openen
     echo $kop . '<p>Wilt u geen mail meer van ons ontvangen?</p><form method="post" action="' . h(rtrim(BASE_URL, '/')) . '/api/mailing/afmelden?e=' . h((string)$_GET['e']) . '&amp;h=' . h((string)$_GET['h']) . '"><button class="pri" type="submit">Ja, afmelden</button></form></body></html>'; exit;
 }
 if ($path === 'mailing-page') { pageGate(['admin']); header('Content-Type: text/html; charset=utf-8'); servePage('mailing.html'); exit; }
-if ($path === 'admin/mailing' && $m === 'GET') { authAdmin(); out(['cfg' => mailingCfg(), 'def' => mailingDef(), 'stand' => mailingStand(), 'from' => MAIL_FROM]); }
+if ($path === 'admin/mailing' && $m === 'GET') { authAdmin(); $lg = mailingLogo(); out(['cfg' => mailingCfg(), 'def' => mailingDef(), 'stand' => mailingStand(), 'from' => MAIL_FROM, 'logo' => ['url' => $lg[1], 'ok' => $lg[0] !== '']]); }
 if ($path === 'admin/mailing' && $m === 'PUT') {
     authAdmin(); $c = mailingCfg(); $l = trim((string)($body['reviewlink'] ?? ''));
     if ($l !== '' && !preg_match('#^https://[^\s"<>]+$#i', $l)) { if (empty($body['auto'])) out(['err' => 'De reviewlink moet met https:// beginnen.'], 400); $l = (string)$c['reviewlink']; } // bij automatisch bewaren (tijdens het typen) wordt een half ingevulde link genegeerd
-    $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50);
-    q("insert or replace into settings values('mailing',?)", [json_encode($c)]); out(['ok' => true, 'cfg' => mailingCfg()]);
+    $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50); $c['logo'] = empty($body['logo']) ? 0 : 1;
+    q("insert or replace into settings values('mailing',?)", [json_encode($c)]); if (empty($body['auto'])) mailingLogo(true); // met Opslaan wordt het logo opnieuw opgehaald out(['ok' => true, 'cfg' => mailingCfg()]);
 }
 if ($path === 'admin/mailing/preview' && $m === 'GET') {
-    authAdmin(); $c = mailingCfg(); $r = mailingRender($c, 'Jan Jansen', 'voorbeeld@example.com');
+    authAdmin(); $c = mailingCfg(); $r = mailingRender($c, 'Jan Jansen', 'voorbeeld@example.com', true);
     header('Content-Type: text/html; charset=utf-8'); header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><base target="_blank"></head><body style="margin:12px;background:#fff">' . $r[1] . '</body></html>'; exit;
 }
@@ -1394,7 +1415,7 @@ if ($path === 'admin/mailing/test' && $m === 'POST') {
     authAdmin(); $to = trim((string)($body['to'] ?? '')); $c = mailingCfg();
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) out(['err' => 'Vul een geldig e-mailadres in voor de proefmail.'], 400);
     $r = mailingRender($c, 'Jan Jansen', $to);
-    if (!sendMail($to, '[PROEF] ' . $r[0], $r[1])) out(['err' => 'De proefmail kon niet verstuurd worden (mail() van de server gaf een fout).'], 500);
+    if (!sendMail($to, '[PROEF] ' . $r[0], $r[1], $r[2])) out(['err' => 'De proefmail kon niet verstuurd worden (mail() van de server gaf een fout).'], 500);
     audit('Mailing: proefmail verstuurd', $to); out(['ok' => true]);
 }
 if ($path === 'admin/mailing/opnieuw' && $m === 'POST') { // onzekere (onderbroken) en mislukte adressen weer klaarzetten; onzekere pas na 2 minuten, zodat een groep die nog bezig is niet wordt overschreven
@@ -1412,7 +1433,7 @@ if ($path === 'admin/mailing/send' && $m === 'POST') { // verstuurt de volgende 
     else foreach (array_slice($open, 0, min(5, max(0, $room))) as $x) {
         $r = mailingRender($c, $x['naam'], $x['email']); $un = mailingUnsub($x['email']);
         q("insert into mailing_sent(campaign,email,ts,ok,tries) values(?,?,?,2,1) on conflict(campaign,email) do update set ts=excluded.ts, ok=2, tries=tries+1", [$camp, $x['email'], time()]); // eerst noteren, dan versturen: stopt het script halverwege, dan weten we dat dit adres onzeker is en gaat er nooit een dubbele mail uit
-        $ok = sendMail($x['email'], $r[0], $r[1], [], "List-Unsubscribe: <" . $un . ">\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n");
+        $ok = sendMail($x['email'], $r[0], $r[1], $r[2], "List-Unsubscribe: <" . $un . ">\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n");
         q("update mailing_sent set ts=?, ok=? where campaign=? and email=?", [time(), $ok ? 1 : 0, $camp, $x['email']]);
         $n++; usleep(200000);
     }

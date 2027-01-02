@@ -23,18 +23,19 @@ function toon(st){
 }
 async function laad(){
   const d=await api('api/admin/mailing');
+  $('logo').checked=!!d.cfg.logo;$('logost').textContent=d.logo.ok?'(gevonden)':(d.logo.url?'(logo kon niet geladen worden: '+d.logo.url+')':'(geen logo gevonden)');
   $('link').value=d.cfg.reviewlink;$('ond').value=d.cfg.onderwerp;$('ber').value=d.cfg.bericht;$('uur').value=d.cfg.perUur;
   toon(d.stand);
 }
 const tijd=()=>new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
 async function opslaan(auto){
-  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:$('ond').value,bericht:$('ber').value,perUur:Number($('uur').value)||50,auto:auto===true});
+  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:$('ond').value,bericht:$('ber').value,perUur:Number($('uur').value)||50,logo:$('logo').checked,auto:auto===true});
   if(r.err){if(auto!==true)await UI.alert(r.err);return false}
   $('opsl').textContent=(auto===true?'Concept bewaard om ':'Opgeslagen om ')+tijd()+'.';return true}
 let at=null;function auto(){clearTimeout(at);$('opsl').textContent='';at=setTimeout(()=>opslaan(true),900)}
 async function standaard(){
   if(!await UI.confirm('Onderwerp en bericht terugzetten naar de standaardtekst? Uw eigen tekst gaat dan verloren.',{ok:'Terugzetten'}))return;
-  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:'',bericht:'',perUur:Number($('uur').value)||50,auto:true});
+  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:'',bericht:'',perUur:Number($('uur').value)||50,logo:$('logo').checked,auto:true});
   if(r.err){await UI.alert(r.err);return}
   $('ond').value=r.cfg.onderwerp;$('ber').value=r.cfg.bericht;$('opsl').textContent='Standaardtekst teruggezet.'}
 async function voorbeeld(){
