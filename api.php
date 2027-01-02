@@ -1315,10 +1315,11 @@ function mailingCfg() {
 }
 function mailingUnsub($email) { return rtrim(BASE_URL, '/') . '/api/mailing/afmelden?e=' . rtrim(strtr(base64_encode($email), '+/', '-_'), '=') . '&h=' . substr(hash_hmac('sha256', 'afmelden.' . $email, authSecret()), 0, 24); }
 function mailingRender($c, $naam, $email) { // [onderwerp, html]
-    $v = ['{{naam}}' => h($naam), '{{bedrijf}}' => h(COMPANY_NAME), '{{jaar}}' => (string)mailingJaar()];
+    $link = h($c['reviewlink']); $knopA = tpl('mail/mailing-review-knop', ['reviewlink' => $link]);
+    $v = ['{{naam}}' => h($naam), '{{bedrijf}}' => h(COMPANY_NAME), '{{jaar}}' => (string)mailingJaar(), '{{reviewlink}}' => '<a href="' . $link . '">' . $link . '</a>', '{{knop}}' => $knopA]; // {{knop}} en {{reviewlink}} mogen overal in het bericht staan
     $bericht = '';
     foreach (preg_split('/\R\s*\R/', trim((string)$c['bericht'])) as $p) if (trim($p) !== '') $bericht .= '<p>' . nl2br(strtr(h(trim($p)), $v)) . '</p>';
-    $html = tplMail('mail/mailing-review', ['bericht' => $bericht, 'reviewlink' => h($c['reviewlink']), 'afmelden' => h(mailingUnsub($email)), 'jaar' => (string)mailingJaar()])[1];
+    $html = tplMail('mail/mailing-review', ['bericht' => $bericht, 'knop' => strpos((string)$c['bericht'], '{{knop}}') !== false ? '' : '<p style="margin:22px 0">' . $knopA . '</p>', 'afmelden' => h(mailingUnsub($email)), 'jaar' => (string)mailingJaar()])[1]; // staat {{knop}} niet in het bericht, dan komt de knop automatisch eronder
     $onderwerp = strtr((string)$c['onderwerp'], ['{{naam}}' => $naam, '{{bedrijf_tekst}}' => COMPANY_NAME, '{{bedrijf}}' => COMPANY_NAME, '{{jaar}}' => (string)mailingJaar()]);
     return [$onderwerp, $html];
 }

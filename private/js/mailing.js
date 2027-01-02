@@ -1,6 +1,12 @@
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
  api=(u,m,b)=>fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)}).then(r=>{if(r.status===401){location.reload();return new Promise(()=>{})} return r.json()});
 let lopend=false,stand=null;
+const VARS=[['{{naam}}','De naam van de klant, zoals bij de bestelling ingevuld.','Jan Jansen'],
+ ['{{bedrijf}}','Uw bedrijfsnaam (uit config.php).','Arnolds Fun & Foods'],
+ ['{{jaar}}','Het jaar voor de nieuwjaarswens: in november en december het komende jaar, anders het huidige.',String(new Date().getMonth()>=10?new Date().getFullYear()+1:new Date().getFullYear())],
+ ['{{knop}}','De rode knop "Review achterlaten op Google" met uw reviewlink. Zet hem op een eigen regel waar u hem wilt hebben. Laat u hem weg, dan komt de knop automatisch onder het bericht.','(knop)'],
+ ['{{reviewlink}}','De reviewlink als gewone klikbare tekst, handig midden in een zin.','(link)']];
+function vars(){$('vars').innerHTML='<table><tr><th>Variabele</th><th>Wat wordt het?</th><th>Voorbeeld</th></tr>'+VARS.map(v=>'<tr><td><code>'+esc(v[0])+'</code></td><td>'+esc(v[1])+'</td><td>'+esc(v[2])+'</td></tr>').join('')+'</table><p class="hint">In het onderwerp werken <code>{{naam}}</code>, <code>{{bedrijf}}</code> en <code>{{jaar}}</code>. De afmeldlink, de groet en de knop zelf staan in het sjabloon <code>templates/mail/mailing-review.html</code>.</p>'}
 function toon(st){
   stand=st;const t=st.totals;
   $('tot').innerHTML='<b>'+t.totaal+'</b> ontvangers: <b>'+t.verstuurd+'</b> verstuurd, <b>'+t.open+'</b> nog te gaan'+(t.onzeker?', <span class="vol">'+t.onzeker+' onzeker</span>':'')+(t.afgemeld?', '+t.afgemeld+' afgemeld':'')+(t.mislukt?', <span class="vol">'+t.mislukt+' mislukt</span>':'')+'  <small>(laatste uur verstuurd: '+t.lastHour+')</small>';
@@ -62,4 +68,4 @@ async function opnieuw(){
   if(!r.n)await UI.alert('Er is niets om opnieuw te proberen (onderbroken mails worden pas na 2 minuten vrijgegeven).');
   toon(r.stand)}
 UI.reg({opslaan,voorbeeld,proefmail,verzend,stoppen,opnieuw});
-laad();
+vars();laad();

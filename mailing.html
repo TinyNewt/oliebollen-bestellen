@@ -9,6 +9,8 @@
 <p><a href="admin">&larr; Terug naar beheer</a> &middot; <button type="button" data-onclick="logout()" data-style="padding:3px 10px">Uitloggen</button></p>
 <p class="hint">Eenmalig bericht (bedankt, beste wensen en een verzoek om een Google-review) aan iedereen met een betaalde en afgehaalde bestelling in het huidige seizoen. Elk e-mailadres krijgt het maar een keer. Er gaat niets weg voordat u zelf op Verzenden drukt.</p>
 
+<details open class="card" data-style="background:#fff;border:1px solid #ccc;border-radius:8px;padding:8px 14px;margin:10px 0"><summary><b>Variabelen in onderwerp en bericht</b></summary><div id="vars"></div></details>
+
 <div id="info" class="card" data-style="background:#fff;border:2px solid #a8161b;border-radius:8px;padding:10px 14px;margin:10px 0"></div>
 
 <fieldset><legend><b>1. Tekst</b></legend>
@@ -16,7 +18,7 @@
 <small class="hint">Te vinden in Google Bedrijfsprofiel: &quot;Vraag om beoordelingen&quot; geeft een korte link om te delen. De link moet met https:// beginnen.</small></p>
 <p><label><b>Onderwerp</b><br><input id="ond" type="text" maxlength="150" data-style="width:100%"></label></p>
 <p><label><b>Bericht</b><br><textarea id="ber" rows="11" maxlength="3000" data-style="width:100%"></textarea></label>
-<small class="hint">Een lege regel begint een nieuwe alinea. U kunt <code>{{naam}}</code>, <code>&#123;&#123;bedrijf}}</code> en <code>{{jaar}}</code> gebruiken. De knop voor de review, de groet en de afmeldlink worden er automatisch onder gezet (zie <code>templates/mail/mailing-review.html</code>).</small></p>
+<small class="hint">Een lege regel begint een nieuwe alinea. Gebruik de variabelen hierboven. Zet <b>{{knop}}</b> waar de reviewknop moet komen; staat hij er niet in, dan komt de knop automatisch onder het bericht. De groet en de afmeldlink staan altijd onderaan (zie <code>templates/mail/mailing-review.html</code>).</small></p>
 <p><label><b>Maximaal aantal mails per uur</b> <input id="uur" type="number" min="1" max="500" data-style="width:6em"></label>
 <small class="hint">Veel webhosters beperken het aantal mails per uur. Bij dit aantal gaat het verzenden vanzelf een uur later door, zolang deze pagina openstaat.</small></p>
 <p><button class="pri" data-onclick="opslaan()">Opslaan</button> <button data-onclick="voorbeeld()">Voorbeeld tonen</button> <span id="opsl" class="hint" data-style="display:inline"></span></p>
