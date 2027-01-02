@@ -1302,6 +1302,28 @@ if ($path === 'me') {
     out($w ? ['name' => $w[0], 'role' => $w[1], 'roleName' => ROLES[$w[1]] ?? '', 'pages' => $pg] : ['name' => null]);
 }
 // ---- Mailing: eenmalig bericht (bedankt + Google-review) aan klanten met een afgeronde bestelling in het huidige seizoen; alleen voor de beheerder (pagina /mailing) ----
+function mailingNaamCase($w) { // Jansen, PIET of piet wordt Jansen, Piet; een naam die al hoofd- en kleine letters door elkaar heeft (McDonald) blijft zoals hij is
+    $tv = ['van', 'de', 'der', 'den', 'ter', 'te', 'ten', 'von', 'het', "'t", 'el', 'la', 'le', 'du', 'op', 'in'];
+    $o = [];
+    foreach (explode(' ', $w) as $x) {
+        $l = mb_strtolower($x);
+        if (in_array($l, $tv, true)) $o[] = $l;
+        elseif ($x === $l || $x === mb_strtoupper($x)) $o[] = preg_replace('/^Ij/u', 'IJ', mb_convert_case($l, MB_CASE_TITLE));
+        else $o[] = $x;
+    }
+    return implode(' ', $o);
+}
+// Aanhef voor "Beste ...": een voornaam als die duidelijk is, anders veilig "klant" (geen voorletters, bedrijfsnamen, e-mailadressen of "Jan en Marie")
+function mailingAanspreek($naam) {
+    $n = trim(preg_replace('/\s+/u', ' ', (string)$naam));
+    if ($n === '' || !preg_match('/\p{L}{2}/u', $n) || preg_match('/[@\d&\/()]/u', $n) || preg_match('/\b(b\.?v\.?|n\.?v\.?|v\.?o\.?f\.?|stichting|bedrijf|restaurant|caf[eé]|school|gemeente|vereniging|club|bakkerij|snackbar|slagerij|kantoor)\b/iu', $n) || preg_match('/ (en|of) /iu', $n)) return 'klant';
+    $w = explode(' ', $n); $f = mb_strtolower(rtrim($w[0], '.'));
+    $tit = ['mevr' => 'mevrouw', 'mevrouw' => 'mevrouw', 'mw' => 'mevrouw', 'dhr' => 'meneer', 'meneer' => 'meneer', 'hr' => 'meneer', 'heer' => 'meneer', 'fam' => 'familie', 'familie' => 'familie'];
+    if (isset($tit[$f])) return count($w) > 1 ? $tit[$f] . ' ' . mailingNaamCase(implode(' ', array_slice($w, 1))) : 'klant';
+    if (preg_match('/^(\p{L}\.)+$/u', $w[0]) || mb_strlen($w[0]) < 2) return 'klant'; // voorletters (J. of J.P.): dan weten wij niet hoe we iemand moeten aanspreken
+    if (in_array($f, ['van', 'de', 'der', 'den', 'ter', 'te', 'ten', 'von', 'het', "'t", 'el', 'la', 'le', 'du'], true)) return 'klant'; // alleen een achternaam met voorvoegsel
+    return mailingNaamCase($w[0]);
+}
 function mailingJaar() { return (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0); } // in november/december: het komende jaar
 function mailingDef() {
     $t = tplMail('mail/mailing-review', ['jaar' => '{{jaar}}', 'bedrijf_tekst' => '{{bedrijf_tekst}}']); // onderwerpregel uit het sjabloon, plaatshouders blijven staan
@@ -1316,6 +1338,7 @@ function mailingCfg() {
 function mailingUnsub($email) { return rtrim(BASE_URL, '/') . '/api/mailing/afmelden?e=' . rtrim(strtr(base64_encode($email), '+/', '-_'), '=') . '&h=' . substr(hash_hmac('sha256', 'afmelden.' . $email, authSecret()), 0, 24); }
 function mailingRender($c, $naam, $email) { // [onderwerp, html]
     $link = h($c['reviewlink']); $knopA = tpl('mail/mailing-review-knop', ['reviewlink' => $link]);
+    $naam = mailingAanspreek($naam);
     $v = ['{{naam}}' => h($naam), '{{bedrijf}}' => h(COMPANY_NAME), '{{jaar}}' => (string)mailingJaar(), '{{reviewlink}}' => '<a href="' . $link . '">' . $link . '</a>', '{{knop}}' => $knopA]; // {{knop}} en {{reviewlink}} mogen overal in het bericht staan
     $bericht = '';
     foreach (preg_split('/\R\s*\R/', trim((string)$c['bericht'])) as $p) if (trim($p) !== '') $bericht .= '<p>' . nl2br(strtr(h(trim($p)), $v)) . '</p>';

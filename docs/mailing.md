@@ -4,6 +4,8 @@ De pagina **`/mailing`** (alleen voor accounts met de rol beheerder; ook te vind
 
 **Wie krijgt de mail:** iedereen met een **betaalde en afgehaalde** online bestelling (of via link, handmatig of voorrang) sinds "Nieuw seizoen", met een geldig e-mailadres. Elk adres krijgt de mail maar een keer (ook als er meerdere bestellingen zijn; de naam van de laatste bestelling wordt gebruikt). Kraambestellingen hebben geen e-mailadres en doen dus niet mee. Wie zich afmeldt (link onderaan de mail) wordt overgeslagen. Per seizoen is er een mailing: na een nieuw seizoen kan er weer een.
 
+**Aanhef:** `{{naam}}` is de aanspreeknaam, niet de ingevulde naam. Bij "Jan Jansen" wordt het "Jan", bij "Mevr. de Vries" "mevrouw de Vries", bij "Fam. Bakker" "familie Bakker"; staan er alleen voorletters ("J. Jansen"), een bedrijfsnaam, een e-mailadres of twee namen ("Jan en Marie"), dan wordt het gewoon "klant" ("Beste klant,"). Hoofdletters worden gecorrigeerd ("piet" of "PIET" wordt "Piet"). Een enkel woord wordt als voornaam gezien.
+
 **Werkwijze op de pagina**
 1. Vul de **link naar uw Google-review** in (Google Bedrijfsprofiel, "Vraag om beoordelingen") en pas zo nodig onderwerp en bericht aan. Een lege regel begint een nieuwe alinea. Bovenaan de pagina staat een tabel met de variabelen: `{{naam}}`, `{{bedrijf}}`, `{{jaar}}`, `{{knop}}` (de reviewknop, overal te plaatsen; ontbreekt hij, dan komt de knop automatisch onder het bericht) en `{{reviewlink}}` (de link als tekst in een zin). Met **Voorbeeld tonen** ziet u de mail.
 2. Stuur een **proefmail** naar uzelf.

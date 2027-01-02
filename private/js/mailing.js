@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
  api=(u,m,b)=>fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)}).then(r=>{if(r.status===401){location.reload();return new Promise(()=>{})} return r.json()});
 let lopend=false,stand=null;
-const VARS=[['{{naam}}','De naam van de klant, zoals bij de bestelling ingevuld.','Jan Jansen'],
+const VARS=[['{{naam}}','Hoe wij de klant aanspreken: de voornaam als die duidelijk is (Jan Jansen wordt Jan), "mevrouw Jansen" of "familie Bakker" als zo ingevuld, en anders gewoon "klant" (bij voorletters, een bedrijfsnaam of een e-mailadres). Zo klinkt "Beste {{naam}}," altijd goed.','Jan / klant'],
  ['{{bedrijf}}','Uw bedrijfsnaam (uit config.php).','Arnolds Fun & Foods'],
  ['{{jaar}}','Het jaar voor de nieuwjaarswens: in november en december het komende jaar, anders het huidige.',String(new Date().getMonth()>=10?new Date().getFullYear()+1:new Date().getFullYear())],
  ['{{knop}}','De rode knop "Review achterlaten op Google" met uw reviewlink. Zet hem op een eigen regel waar u hem wilt hebben. Laat u hem weg, dan komt de knop automatisch onder het bericht.','(knop)'],
