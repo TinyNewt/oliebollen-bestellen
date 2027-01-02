@@ -49,7 +49,7 @@ Iedereen met een inlog voor `/prep` of `/pickup` kan `/kraam` gebruiken. De kraa
 
 ### Beschikbaarheid
 
-In de blauwe balk bovenaan `/kraam` staan ook de knoppen **Omroep** (een venster om de muziek en de omroepen te bedienen, zie [omroep.md](omroep.md)) en **Beschikbaarheid**. Daarin zet u een product even uit (tijdelijk niet beschikbaar) of weer aan. Dat geldt direct voor alle kraamschermen; het product kan dan niet meer worden toegevoegd aan een kraambestelling.
+In de blauwe balk bovenaan `/kraam` staan ook de knoppen **Omroep** (een venster om de muziek en de omroepen te bedienen, zie [omroep.md](omroep.md)) en **Beschikbaarheid**. Daarin zet u een product op "Productie loopt achter" of weer op normaal. Dat geldt direct voor alle kraamschermen. Het product blijft bestelbaar (met een oranje rand en de tekst "Productie loopt achter" op het product, zodat u weet dat de klant even moet wachten; er komt geen popup). Alleen **uitverkocht** blokkeert het bestellen: dat zijn de vaste aantallen (voorraad) uit het beheer.
 
 ### Extra aantalknoppen
 

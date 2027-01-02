@@ -500,7 +500,7 @@ function kraamExtraNorm($v) { // extra aantalknoppen op /kraam: getallen van 2 t
     $l = array_filter(array_map('intval', preg_split('/[^0-9]+/', is_array($v) ? implode(',', $v) : (string)$v, -1, PREG_SPLIT_NO_EMPTY)), function ($x) { return $x > 1 && $x < 100; });
     return array_slice(array_values(array_unique($l)), 0, 4);
 }
-function kraamOut() { $v = json_decode((string)q("select v from settings where k='kraamout'")->fetchColumn(), true); return is_array($v) ? array_values($v) : []; } // producten die tijdelijk niet beschikbaar zijn (productie loopt achter)
+function kraamOut() { $v = json_decode((string)q("select v from settings where k='kraamout'")->fetchColumn(), true); return is_array($v) ? array_values($v) : []; } // producten waarvan de productie achterloopt: blijven bestelbaar in /kraam, met een waarschuwing (alleen de vaste aantallen blokkeren)
 function kraamStockMove($items, $sign) { // $sign -1: verkocht, +1: terug (verwijderd). Alleen producten met een voorraad.
     $st = kraamStock(); if (!$st) return; $ch = false;
     foreach ((array)$items as $l) { $id = (string)($l['id'] ?? ''); if ($id !== '' && isset($st[$id])) { $st[$id] += $sign * (int)($l['qty'] ?? 0); $ch = true; } }
@@ -1028,7 +1028,7 @@ register_shutdown_function(function () use (&$path, &$m, &$body) { // logboek: a
     elseif ($path === 'pickup/paid') $a = ['Contant betaald gezet ' . $n, ''];
     elseif ($path === 'pickup/done') $a = ['Afgehaald ' . $n, ''];
     elseif ($path === 'pickup/reset') $a = ['Overzakken gereset ' . $n, ''];
-    elseif ($path === 'kraam/out') $a = [!empty($b['out']) ? 'Kraamproduct tijdelijk niet beschikbaar' : 'Kraamproduct weer beschikbaar', (string)($b['id'] ?? '')];
+    elseif ($path === 'kraam/out') $a = [!empty($b['out']) ? 'Kraamproduct: productie loopt achter' : 'Kraamproduct: weer normaal', (string)($b['id'] ?? '')];
     elseif (strpos($path, 'kraam/') === 0 && $path !== 'kraam/data') { $w = !empty($b['id']) ? (string)q("select (case when kind='S' then 'S' else 'K' end)||nr from walkin where id=?", [(int)$b['id']])->fetchColumn() : ''; $a = ['Kraambestelling ' . ['kraam/add' => 'aangemaakt', 'kraam/ready' => 'klaar', 'kraam/done' => 'meegegeven', 'kraam/remove' => 'verwijderd', 'kraam/restore' => 'teruggezet', 'kraam/back' => 'terug naar te maken', 'kraam/paid' => 'betaalstatus gewijzigd', 'kraam/print' => 'bon opnieuw gevraagd'][$path] . ($w !== '' ? ' ' . $w : ''), $path === 'kraam/add' ? mb_substr(implode(', ', array_map(function ($x) { return (int)($x['qty'] ?? 0) . ' ' . (string)($x['id'] ?? ''); }, (array)($b['items'] ?? []))), 0, 200) : '']; }
     elseif ($path === 'prep/pack') $a = [(!array_key_exists('packed', $b) || $b['packed']) ? 'Ingepakt ' . $n : 'Inpakken ongedaan ' . $n, ''];
     else return;
@@ -2098,7 +2098,6 @@ if (strpos($path, 'kraam/') === 0 && $m === 'POST') { // bestellingen aan de kra
             $its[$id] = ['id' => $id, 'name' => $pm[$id], 'qty' => min(999, ($its[$id]['qty'] ?? 0) + $qty)];
         }
         if (!$its) out(['err' => 'Kies minimaal een product.'], 400);
-        $ko = kraamOut(); foreach ($its as $id => $l) if (in_array((string)$id, $ko, true)) out(['err' => $l['name'] . ' is tijdelijk niet beschikbaar.'], 400);
         $ks = kraamStock(); foreach ($its as $id => $l) if (isset($ks[$id]) && $l['qty'] > max(0, $ks[$id])) out(['err' => 'Van ' . $l['name'] . ' zijn nog maar ' . max(0, $ks[$id]) . ' stuks op voorraad.'], 400);
         kraamStockMove($its, -1);
         q("delete from walkin where day < ?", [date('Y-m-d', strtotime('-30 days'))]); // oude regels opruimen
