@@ -595,8 +595,11 @@ function qrCid($r, $cid) { // $r: de bestelling; 'Geen rij nodig' staat er allee
     return [tpl('mail/qr-blok', ['cid' => $cid, 'geenrij' => afhaalInfoOn($r) ? ' Geen rij nodig.' : '']), $png];
 }
 // Verstuurt een HTML-mail, optioneel met ingesloten afbeeldingen (cid => png-bytes)
-function sendMail($to, $subject, $html, $imgs = [], $extra = '') { // $extra: extra headers, elk eindigend op \r\n (bijvoorbeeld List-Unsubscribe)
-    $h = "From: " . MAIL_FROM . "\r\nReply-To: " . MAIL_FROM . "\r\nMIME-Version: 1.0\r\n" . $extra;
+function mailAddress() { return preg_match('/<([^>]+)>/', MAIL_FROM, $mm) ? trim($mm[1]) : trim(MAIL_FROM); } // het adres uit MAIL_FROM, zonder naam
+function sendMail($to, $subject, $html, $imgs = [], $extra = '', $fromName = '') { // $extra: extra headers, elk eindigend op \r\n (bijvoorbeeld List-Unsubscribe); $fromName: andere afzendernaam (het adres blijft dat uit MAIL_FROM)
+    $from = MAIL_FROM;
+    if ($fromName !== '') $from = (preg_match('/[^\x20-\x7e]/', $fromName) ? '=?UTF-8?B?' . base64_encode($fromName) . '?=' : '"' . addcslashes($fromName, '"\\') . '"') . ' <' . mailAddress() . '>';
+    $h = "From: " . $from . "\r\nReply-To: " . $from . "\r\nMIME-Version: 1.0\r\n" . $extra;
     $subject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
     if (!$imgs) return (bool)@mail($to, $subject, $html, $h . "Content-Type: text/html; charset=UTF-8\r\n");
     $b = 'b' . bin2hex(random_bytes(8));
@@ -1363,7 +1366,7 @@ function mailingJaar() { return (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0);
 function mailingDef() {
     $t = tplMail('mail/mailing-review', ['jaar' => '{{jaar}}', 'bedrijf_tekst' => '{{bedrijf_tekst}}']); // onderwerpregel uit het sjabloon, plaatshouders blijven staan
     $f = __DIR__ . '/templates/mail/mailing-review-bericht.txt';
-    return ['onderwerp' => $t[0], 'bericht' => is_file($f) ? trim(file_get_contents($f)) : '', 'reviewlink' => '', 'perUur' => 50, 'logo' => 1, 'logoUrl' => ''];
+    return ['onderwerp' => $t[0], 'bericht' => is_file($f) ? trim(file_get_contents($f)) : '', 'reviewlink' => '', 'perUur' => 50, 'logo' => 1, 'logoUrl' => '', 'afzender' => ''];
 }
 function mailingCfg() {
     $c = json_decode((string)q("select v from settings where k='mailing'")->fetchColumn(), true) ?: []; $d = mailingDef();
@@ -1416,11 +1419,11 @@ if ($path === 'mailing/afmelden') { // publiek: link onderaan de mailing. Openen
     echo $kop . '<p>Wilt u geen mail meer van ons ontvangen?</p><form method="post" action="' . h(rtrim(BASE_URL, '/')) . '/api/mailing/afmelden?e=' . h((string)$_GET['e']) . '&amp;h=' . h((string)$_GET['h']) . '"><button class="pri" type="submit">Ja, afmelden</button></form></body></html>'; exit;
 }
 if ($path === 'mailing-page') { pageGate(['admin']); header('Content-Type: text/html; charset=utf-8'); servePage('mailing.html'); exit; }
-if ($path === 'admin/mailing' && $m === 'GET') { authAdmin(); $lg = mailingLogo(); out(['cfg' => mailingCfg(), 'def' => mailingDef(), 'stand' => mailingStand(), 'from' => MAIL_FROM, 'logo' => ['url' => $lg[1], 'ok' => $lg[0] !== '']]); }
+if ($path === 'admin/mailing' && $m === 'GET') { authAdmin(); $lg = mailingLogo(); out(['cfg' => mailingCfg(), 'def' => mailingDef(), 'stand' => mailingStand(), 'from' => MAIL_FROM, 'adres' => mailAddress(), 'logo' => ['url' => $lg[1], 'ok' => $lg[0] !== '']]); }
 if ($path === 'admin/mailing' && $m === 'PUT') {
     authAdmin(); $c = mailingCfg(); $l = trim((string)($body['reviewlink'] ?? ''));
     if ($l !== '' && !preg_match('#^https://[^\s"<>]+$#i', $l)) { if (empty($body['auto'])) out(['err' => 'De reviewlink moet met https:// beginnen.'], 400); $l = (string)$c['reviewlink']; } // bij automatisch bewaren (tijdens het typen) wordt een half ingevulde link genegeerd
-    $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50); $c['logo'] = empty($body['logo']) ? 0 : 1; $lu = trim((string)($body['logoUrl'] ?? '')); $c['logoUrl'] = brandUrl($lu) !== '' ? mb_substr($lu, 0, 500) : '';
+    $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50); $c['logo'] = empty($body['logo']) ? 0 : 1; $c['afzender'] = mb_substr(trim(preg_replace('/\s+/u', ' ', preg_replace('/[\x00-\x1f<>"\\\\,;:]+/u', ' ', (string)($body['afzender'] ?? '')))), 0, 60); $lu = trim((string)($body['logoUrl'] ?? '')); $c['logoUrl'] = brandUrl($lu) !== '' ? mb_substr($lu, 0, 500) : '';
     q("insert or replace into settings values('mailing',?)", [json_encode($c)]); if (empty($body['auto'])) mailingLogo(true); /* met Opslaan wordt het logo opnieuw opgehaald */ out(['ok' => true, 'cfg' => mailingCfg()]);
 }
 if ($path === 'admin/mailing/preview' && $m === 'GET') {
@@ -1432,7 +1435,7 @@ if ($path === 'admin/mailing/test' && $m === 'POST') {
     authAdmin(); $to = trim((string)($body['to'] ?? '')); $c = mailingCfg();
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) out(['err' => 'Vul een geldig e-mailadres in voor de proefmail.'], 400);
     $r = mailingRender($c, 'Jan Jansen', $to);
-    if (!sendMail($to, '[PROEF] ' . $r[0], $r[1], $r[2])) out(['err' => 'De proefmail kon niet verstuurd worden (mail() van de server gaf een fout).'], 500);
+    if (!sendMail($to, '[PROEF] ' . $r[0], $r[1], $r[2], '', $c['afzender'])) out(['err' => 'De proefmail kon niet verstuurd worden (mail() van de server gaf een fout).'], 500);
     audit('Mailing: proefmail verstuurd', $to); out(['ok' => true]);
 }
 if ($path === 'admin/mailing/opnieuw' && $m === 'POST') { // onzekere (onderbroken) en mislukte adressen weer klaarzetten; onzekere pas na 2 minuten, zodat een groep die nog bezig is niet wordt overschreven
@@ -1450,7 +1453,7 @@ if ($path === 'admin/mailing/send' && $m === 'POST') { // verstuurt de volgende 
     else foreach (array_slice($open, 0, min(5, max(0, $room))) as $x) {
         $r = mailingRender($c, $x['naam'], $x['email']); $un = mailingUnsub($x['email']);
         q("insert into mailing_sent(campaign,email,ts,ok,tries) values(?,?,?,2,1) on conflict(campaign,email) do update set ts=excluded.ts, ok=2, tries=tries+1", [$camp, $x['email'], time()]); // eerst noteren, dan versturen: stopt het script halverwege, dan weten we dat dit adres onzeker is en gaat er nooit een dubbele mail uit
-        $ok = sendMail($x['email'], $r[0], $r[1], $r[2], "List-Unsubscribe: <" . $un . ">\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n");
+        $ok = sendMail($x['email'], $r[0], $r[1], $r[2], "List-Unsubscribe: <" . $un . ">\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n", $c['afzender']);
         q("update mailing_sent set ts=?, ok=? where campaign=? and email=?", [time(), $ok ? 1 : 0, $camp, $x['email']]);
         $n++; usleep(200000);
     }

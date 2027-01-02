@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
  api=(u,m,b)=>fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)}).then(r=>{if(r.status===401){location.reload();return new Promise(()=>{})} return r.json()});
-let lopend=false,stand=null;
+let lopend=false,stand=null,ADRES='',FROM='';
+function afzToon(){const n=$('afz').value.trim();$('afzh').textContent='Afzender in de mail: '+(n?n+' <'+ADRES+'>':FROM)+(n?'':' (zoals ingesteld in config.php)')+'. Het e-mailadres zelf wijzigt u in config.php (MAIL_FROM); dit geldt alleen voor deze mailing.'}
 const VARS=[['{{naam}}','Hoe wij de klant aanspreken: de voornaam als die duidelijk is (Jan Jansen wordt Jan), "mevrouw Jansen" of "familie Bakker" als zo ingevuld, en anders gewoon "klant" (bij voorletters, een bedrijfsnaam of een e-mailadres). Zo klinkt "Beste {{naam}}," altijd goed.','Jan / klant'],
  ['{{bedrijf}}','Uw bedrijfsnaam (uit config.php).','Arnolds Fun & Foods'],
  ['{{jaar}}','Het jaar voor de nieuwjaarswens: in november en december het komende jaar, anders het huidige.',String(new Date().getMonth()>=10?new Date().getFullYear()+1:new Date().getFullYear())],
@@ -23,19 +24,19 @@ function toon(st){
 }
 async function laad(){
   const d=await api('api/admin/mailing');
-  $('logo').checked=!!d.cfg.logo;$('logourl').value=d.cfg.logoUrl||'';$('logost').textContent=d.logo.ok?'(gevonden)':(d.logo.url?'(logo kon niet geladen worden: '+d.logo.url+')':'(geen logo gevonden)');
+  $('logo').checked=!!d.cfg.logo;$('logourl').value=d.cfg.logoUrl||'';$('afz').value=d.cfg.afzender||'';ADRES=d.adres;FROM=d.from;afzToon();$('logost').textContent=d.logo.ok?'(gevonden)':(d.logo.url?'(logo kon niet geladen worden: '+d.logo.url+')':'(geen logo gevonden)');
   $('link').value=d.cfg.reviewlink;$('ond').value=d.cfg.onderwerp;$('ber').value=d.cfg.bericht;$('uur').value=d.cfg.perUur;
   toon(d.stand);
 }
 const tijd=()=>new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
 async function opslaan(auto){
-  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:$('ond').value,bericht:$('ber').value,perUur:Number($('uur').value)||50,logo:$('logo').checked,logoUrl:$('logourl').value.trim(),auto:auto===true});
+  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:$('ond').value,bericht:$('ber').value,perUur:Number($('uur').value)||50,logo:$('logo').checked,logoUrl:$('logourl').value.trim(),afzender:$('afz').value,auto:auto===true});
   if(r.err){if(auto!==true)await UI.alert(r.err);return false}
   $('opsl').textContent=(auto===true?'Concept bewaard om ':'Opgeslagen om ')+tijd()+'.';return true}
-let at=null;function auto(){clearTimeout(at);$('opsl').textContent='';at=setTimeout(()=>opslaan(true),900)}
+let at=null;function auto(){afzToon();clearTimeout(at);$('opsl').textContent='';at=setTimeout(()=>opslaan(true),900)}
 async function standaard(){
   if(!await UI.confirm('Onderwerp en bericht terugzetten naar de standaardtekst? Uw eigen tekst gaat dan verloren.',{ok:'Terugzetten'}))return;
-  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:'',bericht:'',perUur:Number($('uur').value)||50,logo:$('logo').checked,logoUrl:$('logourl').value.trim(),auto:true});
+  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:'',bericht:'',perUur:Number($('uur').value)||50,logo:$('logo').checked,logoUrl:$('logourl').value.trim(),afzender:$('afz').value,auto:true});
   if(r.err){await UI.alert(r.err);return}
   $('ond').value=r.cfg.onderwerp;$('ber').value=r.cfg.bericht;$('opsl').textContent='Standaardtekst teruggezet.'}
 async function voorbeeld(){
