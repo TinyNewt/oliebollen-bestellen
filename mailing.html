@@ -1,0 +1,36 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Mailing - {{bedrijf}}</title>
+<!--ICONS-->
+<link rel="stylesheet" href="assets/css/admin.css">
+<link rel="stylesheet" href="assets/css/dlg.css">
+<script src="assets/js/ui.js"></script>
+</head><body>
+<h1>Mailing aan klanten</h1>
+<p><a href="admin">&larr; Terug naar beheer</a> &middot; <button type="button" data-onclick="logout()" data-style="padding:3px 10px">Uitloggen</button></p>
+<p class="hint">Eenmalig bericht (bedankt, beste wensen en een verzoek om een Google-review) aan iedereen met een betaalde en afgehaalde bestelling in het huidige seizoen. Elk e-mailadres krijgt het maar een keer. Er gaat niets weg voordat u zelf op Verzenden drukt.</p>
+
+<fieldset><legend><b>1. Tekst</b></legend>
+<p><label><b>Link naar uw Google-review</b><br><input id="link" type="url" placeholder="https://g.page/r/.../review" data-style="width:100%"></label>
+<small class="hint">Te vinden in Google Bedrijfsprofiel: &quot;Vraag om beoordelingen&quot; geeft een korte link om te delen. De link moet met https:// beginnen.</small></p>
+<p><label><b>Onderwerp</b><br><input id="ond" type="text" maxlength="150" data-style="width:100%"></label></p>
+<p><label><b>Bericht</b><br><textarea id="ber" rows="11" maxlength="3000" data-style="width:100%"></textarea></label>
+<small class="hint">Een lege regel begint een nieuwe alinea. U kunt <code>{{naam}}</code>, <code>&#123;&#123;bedrijf}}</code> en <code>{{jaar}}</code> gebruiken. De knop voor de review, de groet en de afmeldlink worden er automatisch onder gezet (zie <code>templates/mail/mailing-review.html</code>).</small></p>
+<p><label><b>Maximaal aantal mails per uur</b> <input id="uur" type="number" min="1" max="500" data-style="width:6em"></label>
+<small class="hint">Veel webhosters beperken het aantal mails per uur. Bij dit aantal gaat het verzenden vanzelf een uur later door, zolang deze pagina openstaat.</small></p>
+<p><button class="pri" data-onclick="opslaan()">Opslaan</button> <button data-onclick="voorbeeld()">Voorbeeld tonen</button> <span id="opsl" class="hint" data-style="display:inline"></span></p>
+<iframe id="vb" title="Voorbeeld van de mail" hidden data-style="width:100%;height:520px;border:1px solid #ccc;border-radius:8px;background:#fff"></iframe>
+</fieldset>
+
+<fieldset><legend><b>2. Proefmail</b></legend>
+<p><input id="proef" type="email" placeholder="uw eigen e-mailadres" data-style="min-width:260px"> <button data-onclick="proefmail()">Proefmail sturen</button> <span id="pmsg" class="hint" data-style="display:inline"></span></p>
+</fieldset>
+
+<fieldset><legend><b>3. Verzenden</b></legend>
+<div id="tot"></div>
+<div data-style="background:#eee;border-radius:8px;height:14px;margin:8px 0;overflow:hidden"><div id="bar" data-style="background:#2a8a3a;height:14px;width:0"></div></div>
+<p><button class="pri" id="go" data-onclick="verzend()">Verzenden</button> <button id="stop" data-onclick="stoppen()" hidden>Pauzeren</button></p>
+<p id="vmsg" class="hint"></p>
+<details><summary>Ontvangers bekijken</summary><div id="lijst" class="sc"></div></details>
+</fieldset>
+<script src="api/asset/mailing.js"></script>
+</body></html>

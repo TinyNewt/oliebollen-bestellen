@@ -40,6 +40,8 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec("create table if not exists settings(k text primary key,v text)");
 $db->exec("create table if not exists users(id integer primary key autoincrement,username text unique collate nocase,hash text,role text,active integer default 1,created integer,last_login integer)");
 $db->exec("create table if not exists loginfail(k text primary key,n integer,ts integer,until integer)"); // foute inlogpogingen per gebruiker (niet per IP-adres)
+$db->exec("create table if not exists mailing_sent(campaign text,email text,ts integer,ok integer,tries integer,primary key(campaign,email))"); // mailing: wie is al gemaild
+$db->exec("create table if not exists mailing_optout(email text primary key,ts integer)"); // afgemeld via de link in de mailing
 $db->exec("create table if not exists audit(id integer primary key autoincrement,ts integer,user text,role text,action text,detail text)");
 $db->exec("create table if not exists orders(id integer primary key autoincrement,name text,phone text,date text,slot text,
  items text,total integer,method text,status text,source text,pay_id text,created integer)");
@@ -593,8 +595,8 @@ function qrCid($r, $cid) { // $r: de bestelling; 'Geen rij nodig' staat er allee
     return [tpl('mail/qr-blok', ['cid' => $cid, 'geenrij' => afhaalInfoOn($r) ? ' Geen rij nodig.' : '']), $png];
 }
 // Verstuurt een HTML-mail, optioneel met ingesloten afbeeldingen (cid => png-bytes)
-function sendMail($to, $subject, $html, $imgs = []) {
-    $h = "From: " . MAIL_FROM . "\r\nReply-To: " . MAIL_FROM . "\r\nMIME-Version: 1.0\r\n";
+function sendMail($to, $subject, $html, $imgs = [], $extra = '') { // $extra: extra headers, elk eindigend op \r\n (bijvoorbeeld List-Unsubscribe)
+    $h = "From: " . MAIL_FROM . "\r\nReply-To: " . MAIL_FROM . "\r\nMIME-Version: 1.0\r\n" . $extra;
     $subject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
     if (!$imgs) return (bool)@mail($to, $subject, $html, $h . "Content-Type: text/html; charset=UTF-8\r\n");
     $b = 'b' . bin2hex(random_bytes(8));
@@ -1051,7 +1053,7 @@ if ($path === 'override-page') { forceBaseRedirect('voorrang'); // /voorrang: st
 }
 if (strpos($path, 'asset/') === 0 && $m === 'GET') { // scripts van de beheerpagina's: alleen met het juiste wachtwoord
     $n = substr($path, 6);
-    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); elseif ($n === 'kraam.js') authKraam(); else out(['err' => 'Niet gevonden'], 404);
+    if ($n === 'admin.js') auth(); elseif ($n === 'pickup.js' || $n === 'prep.js') authPickup(); elseif ($n === 'kraam.js') authKraam(); elseif ($n === 'mailing.js') authAdmin(); else out(['err' => 'Niet gevonden'], 404);
     header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile(__DIR__ . '/private/js/' . $n); exit;
 }
 if ($path === 'prep-page') { pageGate(['admin', 'staff', 'pickup']); header('Content-Type: text/html; charset=utf-8'); servePage('prep.html'); exit; }
@@ -1290,6 +1292,7 @@ const PAGES = [
     ['path' => 'pickup', 'name' => '/pickup', 'desc' => 'afhalen: bon en overzakken scannen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'kraam', 'name' => '/kraam', 'desc' => 'bestellingen aan de kraam invoeren, op klaar zetten, meegeven en de bon nog een keer printen', 'roles' => ['admin', 'staff', 'pickup']],
     ['path' => 'kijkscherm', 'name' => '/kijkscherm', 'desc' => 'kijkscherm voor het personeel: online bestellingen en kraambestellingen per tijdblok', 'roles' => ['admin', 'staff', 'pickup']],
+    ['path' => 'mailing', 'name' => '/mailing', 'desc' => 'mailing: eenmalig bericht met verzoek om een Google-review aan klanten van dit seizoen', 'roles' => ['admin']],
     ['path' => 'admin', 'name' => '/admin', 'desc' => 'beheer: bestellingen bekijken en beheren', 'roles' => ['admin', 'staff', 'readonly']],
     ['path' => '', 'name' => 'Bestelformulier', 'desc' => 'hier bestellen klanten', 'roles' => ['admin', 'staff', 'pickup', 'readonly']],
 ];
@@ -1297,6 +1300,92 @@ if ($path === 'me') {
     $w = whoAmI(); $pg = [];
     if ($w) foreach (PAGES as $x) if (in_array($w[1], $x['roles'], true)) $pg[] = ['url' => BASE_URL . '/' . $x['path'], 'name' => $x['name'], 'desc' => $x['desc']];
     out($w ? ['name' => $w[0], 'role' => $w[1], 'roleName' => ROLES[$w[1]] ?? '', 'pages' => $pg] : ['name' => null]);
+}
+// ---- Mailing: eenmalig bericht (bedankt + Google-review) aan klanten met een afgeronde bestelling in het huidige seizoen; alleen voor de beheerder (pagina /mailing) ----
+function mailingJaar() { return (int)date('Y') + ((int)date('n') >= 11 ? 1 : 0); } // in november/december: het komende jaar
+function mailingDef() {
+    $t = tplMail('mail/mailing-review', ['jaar' => '{{jaar}}', 'bedrijf_tekst' => '{{bedrijf_tekst}}']); // onderwerpregel uit het sjabloon, plaatshouders blijven staan
+    $f = __DIR__ . '/templates/mail/mailing-review-bericht.txt';
+    return ['onderwerp' => $t[0], 'bericht' => is_file($f) ? trim(file_get_contents($f)) : '', 'reviewlink' => '', 'perUur' => 50];
+}
+function mailingCfg() {
+    $c = json_decode((string)q("select v from settings where k='mailing'")->fetchColumn(), true) ?: []; $d = mailingDef();
+    foreach ($d as $k => $v) if (!isset($c[$k]) || (is_string($v) && $k !== 'reviewlink' && trim((string)$c[$k]) === '')) $c[$k] = $v;
+    $c['perUur'] = max(1, min(500, (int)$c['perUur'])); return $c;
+}
+function mailingUnsub($email) { return rtrim(BASE_URL, '/') . '/api/mailing/afmelden?e=' . rtrim(strtr(base64_encode($email), '+/', '-_'), '=') . '&h=' . substr(hash_hmac('sha256', 'afmelden.' . $email, authSecret()), 0, 24); }
+function mailingRender($c, $naam, $email) { // [onderwerp, html]
+    $v = ['{{naam}}' => h($naam), '{{bedrijf}}' => h(COMPANY_NAME), '{{jaar}}' => (string)mailingJaar()];
+    $bericht = '';
+    foreach (preg_split('/\R\s*\R/', trim((string)$c['bericht'])) as $p) if (trim($p) !== '') $bericht .= '<p>' . nl2br(strtr(h(trim($p)), $v)) . '</p>';
+    $html = tplMail('mail/mailing-review', ['bericht' => $bericht, 'reviewlink' => h($c['reviewlink']), 'afmelden' => h(mailingUnsub($email)), 'jaar' => (string)mailingJaar()])[1];
+    $onderwerp = strtr((string)$c['onderwerp'], ['{{naam}}' => $naam, '{{bedrijf_tekst}}' => COMPANY_NAME, '{{bedrijf}}' => COMPANY_NAME, '{{jaar}}' => (string)mailingJaar()]);
+    return [$onderwerp, $html];
+}
+function mailingCampaign() { return 'review-' . (int)(getS()['seasonStart'] ?? 0); } // een mailing per seizoen: niemand krijgt hem twee keer
+function mailingOntvangers() { // e-mailadres => naam (van de laatste bestelling): betaalde en afgehaalde bestellingen van dit seizoen, elk adres een keer
+    $st = (int)(getS()['seasonStart'] ?? 0); $res = [];
+    foreach (q("select name,email from orders where created>=? and done=1 and status='paid' and trim(coalesce(email,''))<>'' order by id", [$st])->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $e = strtolower(trim($r['email'])); if (!filter_var($e, FILTER_VALIDATE_EMAIL)) continue;
+        $res[$e] = trim((string)$r['name']) !== '' ? trim($r['name']) : 'klant';
+    }
+    return $res;
+}
+function mailingStand() { // lijst met status per ontvanger en totalen
+    $camp = mailingCampaign(); $sent = []; $opt = [];
+    foreach (q("select email,ok,tries from mailing_sent where campaign=?", [$camp])->fetchAll(PDO::FETCH_ASSOC) as $r) $sent[$r['email']] = $r;
+    foreach (q("select email from mailing_optout")->fetchAll(PDO::FETCH_COLUMN) as $e) $opt[$e] = 1;
+    $list = []; $t = ['totaal' => 0, 'verstuurd' => 0, 'afgemeld' => 0, 'mislukt' => 0, 'open' => 0];
+    foreach (mailingOntvangers() as $e => $n) {
+        $st = isset($opt[$e]) ? 'afgemeld' : (isset($sent[$e]) ? ($sent[$e]['ok'] ? 'verstuurd' : ((int)$sent[$e]['tries'] >= 2 ? 'mislukt' : 'open')) : 'open');
+        $t['totaal']++; $t[$st]++; $list[] = ['naam' => $n, 'email' => $e, 'status' => $st];
+    }
+    $t['lastHour'] = (int)q("select count(*) from mailing_sent where ok=1 and ts>=?", [time() - 3600])->fetchColumn();
+    return ['totals' => $t, 'list' => $list];
+}
+if ($path === 'mailing/afmelden') { // publiek: link onderaan de mailing. Openen toont alleen een bevestiging (mailprogramma's openen links vooraf); pas een POST meldt af (ook "één klik afmelden" van het mailprogramma zelf)
+    $e = strtolower(trim((string)base64_decode(strtr((string)($_GET['e'] ?? ''), '-_', '+/'))));
+    $ok = filter_var($e, FILTER_VALIDATE_EMAIL) && hash_equals(substr(hash_hmac('sha256', 'afmelden.' . $e, authSecret()), 0, 24), (string)($_GET['h'] ?? ''));
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
+    $kop = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Afmelden - ' . h(COMPANY_NAME) . '</title><link rel="stylesheet" href="' . h(rtrim(BASE_URL, '/')) . '/assets/css/admin.css"></head><body><h1>' . h(COMPANY_NAME) . '</h1>';
+    if (!$ok) { http_response_code(400); echo $kop . '<p>Deze afmeldlink is niet geldig.</p></body></html>'; exit; }
+    if ($m === 'POST') { q("insert or ignore into mailing_optout(email,ts) values(?,?)", [$e, time()]); echo $kop . '<p><b>U bent afgemeld.</b> U ontvangt geen mailings meer van ons.</p></body></html>'; exit; }
+    echo $kop . '<p>Wilt u geen mail meer van ons ontvangen?</p><form method="post" action="' . h(rtrim(BASE_URL, '/')) . '/api/mailing/afmelden?e=' . h((string)$_GET['e']) . '&amp;h=' . h((string)$_GET['h']) . '"><button class="pri" type="submit">Ja, afmelden</button></form></body></html>'; exit;
+}
+if ($path === 'mailing-page') { pageGate(['admin']); header('Content-Type: text/html; charset=utf-8'); servePage('mailing.html'); exit; }
+if ($path === 'admin/mailing' && $m === 'GET') { authAdmin(); out(['cfg' => mailingCfg(), 'def' => mailingDef(), 'stand' => mailingStand(), 'from' => MAIL_FROM]); }
+if ($path === 'admin/mailing' && $m === 'PUT') {
+    authAdmin(); $c = mailingCfg(); $l = trim((string)($body['reviewlink'] ?? ''));
+    if ($l !== '' && !preg_match('#^https://[^\s"<>]+$#i', $l)) out(['err' => 'De reviewlink moet met https:// beginnen.'], 400);
+    $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50);
+    q("insert or replace into settings values('mailing',?)", [json_encode($c)]); out(['ok' => true, 'cfg' => mailingCfg()]);
+}
+if ($path === 'admin/mailing/preview' && $m === 'GET') {
+    authAdmin(); $c = mailingCfg(); $r = mailingRender($c, 'Jan Jansen', 'voorbeeld@example.com');
+    header('Content-Type: text/html; charset=utf-8'); header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+    echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><base target="_blank"></head><body style="margin:12px;background:#fff">' . $r[1] . '</body></html>'; exit;
+}
+if ($path === 'admin/mailing/test' && $m === 'POST') {
+    authAdmin(); $to = trim((string)($body['to'] ?? '')); $c = mailingCfg();
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) out(['err' => 'Vul een geldig e-mailadres in voor de proefmail.'], 400);
+    $r = mailingRender($c, 'Jan Jansen', $to);
+    if (!sendMail($to, '[PROEF] ' . $r[0], $r[1])) out(['err' => 'De proefmail kon niet verstuurd worden (mail() van de server gaf een fout).'], 500);
+    audit('Mailing: proefmail verstuurd', $to); out(['ok' => true]);
+}
+if ($path === 'admin/mailing/send' && $m === 'POST') { // verstuurt de volgende paar mails; de pagina roept dit herhaald aan tot alles klaar is (of het uurlimiet bereikt is)
+    authAdmin(); $c = mailingCfg();
+    if (!preg_match('#^https://[^\s"<>]+$#i', (string)$c['reviewlink'])) out(['err' => 'Vul eerst de link naar uw Google-review in (en sla op).'], 400);
+    $camp = mailingCampaign(); $st = mailingStand(); $open = array_values(array_filter($st['list'], function ($x) { return $x['status'] === 'open'; }));
+    if (!empty($body['start'])) audit('Mailing gestart', count($open) . ' ontvangers');
+    $room = (int)$c['perUur'] - (int)$st['totals']['lastHour']; $wait = 0; $n = 0;
+    if ($open && $room <= 0) $wait = max(30, (int)q("select min(ts) from mailing_sent where ok=1 and ts>=?", [time() - 3600])->fetchColumn() + 3600 - time());
+    else foreach (array_slice($open, 0, min(5, max(0, $room))) as $x) {
+        $r = mailingRender($c, $x['naam'], $x['email']); $un = mailingUnsub($x['email']);
+        $ok = sendMail($x['email'], $r[0], $r[1], [], "List-Unsubscribe: <" . $un . ">\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n");
+        q("insert into mailing_sent(campaign,email,ts,ok,tries) values(?,?,?,?,1) on conflict(campaign,email) do update set ts=excluded.ts, ok=excluded.ok, tries=tries+1", [$camp, $x['email'], time(), $ok ? 1 : 0]);
+        $n++; usleep(200000);
+    }
+    out(['ok' => true, 'sent' => $n, 'wait' => $wait, 'stand' => mailingStand()]);
 }
 if ($path === 'admin-page') { pageGate(['admin', 'staff', 'readonly']); header('Content-Type: text/html; charset=utf-8'); servePage('admin.html'); exit; }
 // ---- Factuur voor zakelijke bestellingen: eigen nummer (JJJJ-NNNN) zodra de factuur voor het eerst wordt opgevraagd ----

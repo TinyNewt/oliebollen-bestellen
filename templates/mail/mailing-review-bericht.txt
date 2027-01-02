@@ -1,0 +1,7 @@
+Beste {{naam}},
+
+Hartelijk dank voor uw bestelling bij {{bedrijf}}. Wij hopen dat de oliebollen u goed gesmaakt hebben!
+
+Wij wensen u een gezond, gelukkig en gezellig {{jaar}}.
+
+Mogen wij u om een klein gebaar vragen? Het kost maar een minuutje: laat een review voor ons achter op Google. Dat helpt ons enorm en wij lezen elke reactie met plezier.

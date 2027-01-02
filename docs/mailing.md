@@ -1,0 +1,18 @@
+# Mailing (bedankt + Google-review)
+
+De pagina **`/mailing`** (alleen voor accounts met de rol beheerder; ook te vinden onder "Pagina's en links" in `/admin`) verstuurt eenmalig een mail aan klanten van het huidige seizoen, met beste wensen en een verzoek om een review op Google.
+
+**Wie krijgt de mail:** iedereen met een **betaalde en afgehaalde** online bestelling (of via link, handmatig of voorrang) sinds "Nieuw seizoen", met een geldig e-mailadres. Elk adres krijgt de mail maar een keer (ook als er meerdere bestellingen zijn; de naam van de laatste bestelling wordt gebruikt). Kraambestellingen hebben geen e-mailadres en doen dus niet mee. Wie zich afmeldt (link onderaan de mail) wordt overgeslagen. Per seizoen is er een mailing: na een nieuw seizoen kan er weer een.
+
+**Werkwijze op de pagina**
+1. Vul de **link naar uw Google-review** in (Google Bedrijfsprofiel, "Vraag om beoordelingen") en pas zo nodig onderwerp en bericht aan. Een lege regel begint een nieuwe alinea; `{{naam}}`, `{{bedrijf}}` en `{{jaar}}` worden ingevuld. Met **Voorbeeld tonen** ziet u de mail.
+2. Stuur een **proefmail** naar uzelf.
+3. Druk op **Verzenden**. De pagina verstuurt de mails in kleine groepjes en toont de voortgang. Houd de pagina open; met **Pauzeren** stopt u, met Verzenden gaat u later verder zonder dubbele mails.
+
+**Limiet per uur:** veel webhosters beperken het aantal mails per uur. Stel het maximum in op de pagina (standaard 50). Is het bereikt, dan wacht de pagina en gaat zelf door zodra er weer ruimte is.
+
+**Sjabloon:** de opmaak staat in `templates/mail/mailing-review.html` (de eerste regel "Onderwerp:" is het standaardonderwerp), de standaardtekst in `templates/mail/mailing-review-bericht.txt`. Wat u op de pagina opslaat gaat voor op de standaardtekst.
+
+**Afmelden:** elke mail heeft een afmeldlink en de header `List-Unsubscribe` (afmelden met een klik in het mailprogramma). Het openen van de link toont eerst een bevestiging; pas de knop meldt af. Afmeldingen staan in de tabel `mailing_optout`, wie al gemaild is in `mailing_sent` (beide in `data/orders.sqlite`).
+
+De privacyverklaring (`templates/site/privacy.html`) noemt deze mail als doel.

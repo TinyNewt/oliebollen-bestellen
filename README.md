@@ -62,6 +62,7 @@ De voorbeelden zijn niet op een draaiende server getest; controleer ze met `ngin
 
 ## Documentatie
 
+- [Mailing `/mailing`](docs/mailing.md): eenmalig een bedankmail met verzoek om een Google-review aan klanten van het seizoen (beheerder)
 - [Kijkscherm `/kijkscherm`, kraambestellingen `/kraam` en klantscherm `/klantscherm`](docs/kiosk.md): instellen van het scherm voor in de kraam, wat erop staat, de kraamwachtrij (K- en S-nummers), bonnen terugkijken, het afhaalnummer (A) en de volgnummerbon, en tips voor een oude tablet.
 - [Omroep: muziek en nummers omroepen](docs/omroep.md): de app voor Windows en de Raspberry Pi, wat u in /admin instelt en hoe het inleidende geluid werkt.
 - [Bonnenprinter (Raspberry Pi)](docs/linux-bonprinter.md), [labels per overzak (Windows)](docs/windows-bonprinter.md) en [de bonnen zelf ontwerpen](docs/bonnen-svg.md).
