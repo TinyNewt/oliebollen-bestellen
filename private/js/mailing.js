@@ -26,10 +26,17 @@ async function laad(){
   $('link').value=d.cfg.reviewlink;$('ond').value=d.cfg.onderwerp;$('ber').value=d.cfg.bericht;$('uur').value=d.cfg.perUur;
   toon(d.stand);
 }
-async function opslaan(){
-  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value,onderwerp:$('ond').value,bericht:$('ber').value,perUur:Number($('uur').value)||50});
-  if(r.err){await UI.alert(r.err);return false}
-  $('opsl').textContent='Opgeslagen.';setTimeout(()=>{$('opsl').textContent=''},2500);return true}
+const tijd=()=>new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+async function opslaan(auto){
+  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:$('ond').value,bericht:$('ber').value,perUur:Number($('uur').value)||50,auto:auto===true});
+  if(r.err){if(auto!==true)await UI.alert(r.err);return false}
+  $('opsl').textContent=(auto===true?'Concept bewaard om ':'Opgeslagen om ')+tijd()+'.';return true}
+let at=null;function auto(){clearTimeout(at);$('opsl').textContent='';at=setTimeout(()=>opslaan(true),900)}
+async function standaard(){
+  if(!await UI.confirm('Onderwerp en bericht terugzetten naar de standaardtekst? Uw eigen tekst gaat dan verloren.',{ok:'Terugzetten'}))return;
+  const r=await api('api/admin/mailing','PUT',{reviewlink:$('link').value.trim(),onderwerp:'',bericht:'',perUur:Number($('uur').value)||50,auto:true});
+  if(r.err){await UI.alert(r.err);return}
+  $('ond').value=r.cfg.onderwerp;$('ber').value=r.cfg.bericht;$('opsl').textContent='Standaardtekst teruggezet.'}
 async function voorbeeld(){
   if(!await opslaan())return;
   const f=$('vb');f.hidden=false;f.src='api/admin/mailing/preview?t='+Date.now()}
@@ -67,5 +74,5 @@ async function opnieuw(){
   const r=await api('api/admin/mailing/opnieuw','POST',{});if(r.err){await UI.alert(r.err);return}
   if(!r.n)await UI.alert('Er is niets om opnieuw te proberen (onderbroken mails worden pas na 2 minuten vrijgegeven).');
   toon(r.stand)}
-UI.reg({opslaan,voorbeeld,proefmail,verzend,stoppen,opnieuw});
+UI.reg({opslaan,auto,standaard,voorbeeld,proefmail,verzend,stoppen,opnieuw});
 vars();laad();

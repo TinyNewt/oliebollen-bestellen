@@ -1358,7 +1358,7 @@ if ($path === 'mailing-page') { pageGate(['admin']); header('Content-Type: text/
 if ($path === 'admin/mailing' && $m === 'GET') { authAdmin(); out(['cfg' => mailingCfg(), 'def' => mailingDef(), 'stand' => mailingStand(), 'from' => MAIL_FROM]); }
 if ($path === 'admin/mailing' && $m === 'PUT') {
     authAdmin(); $c = mailingCfg(); $l = trim((string)($body['reviewlink'] ?? ''));
-    if ($l !== '' && !preg_match('#^https://[^\s"<>]+$#i', $l)) out(['err' => 'De reviewlink moet met https:// beginnen.'], 400);
+    if ($l !== '' && !preg_match('#^https://[^\s"<>]+$#i', $l)) { if (empty($body['auto'])) out(['err' => 'De reviewlink moet met https:// beginnen.'], 400); $l = (string)$c['reviewlink']; } // bij automatisch bewaren (tijdens het typen) wordt een half ingevulde link genegeerd
     $c['reviewlink'] = $l; $c['onderwerp'] = mb_substr(trim((string)($body['onderwerp'] ?? '')), 0, 150); $c['bericht'] = mb_substr(trim((string)($body['bericht'] ?? '')), 0, 3000); $c['perUur'] = (int)($body['perUur'] ?? 50);
     q("insert or replace into settings values('mailing',?)", [json_encode($c)]); out(['ok' => true, 'cfg' => mailingCfg()]);
 }
