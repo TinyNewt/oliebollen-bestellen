@@ -9,6 +9,8 @@
 <p><a href="admin">&larr; Terug naar beheer</a> &middot; <button type="button" data-onclick="logout()" data-style="padding:3px 10px">Uitloggen</button></p>
 <p class="hint">Eenmalig bericht (bedankt, beste wensen en een verzoek om een Google-review) aan iedereen met een betaalde en afgehaalde bestelling in het huidige seizoen. Elk e-mailadres krijgt het maar een keer. Er gaat niets weg voordat u zelf op Verzenden drukt.</p>
 
+<div id="info" class="card" data-style="background:#fff;border:2px solid #a8161b;border-radius:8px;padding:10px 14px;margin:10px 0"></div>
+
 <fieldset><legend><b>1. Tekst</b></legend>
 <p><label><b>Link naar uw Google-review</b><br><input id="link" type="url" placeholder="https://g.page/r/.../review" data-style="width:100%"></label>
 <small class="hint">Te vinden in Google Bedrijfsprofiel: &quot;Vraag om beoordelingen&quot; geeft een korte link om te delen. De link moet met https:// beginnen.</small></p>
@@ -28,7 +30,8 @@
 <fieldset><legend><b>3. Verzenden</b></legend>
 <div id="tot"></div>
 <div data-style="background:#eee;border-radius:8px;height:14px;margin:8px 0;overflow:hidden"><div id="bar" data-style="background:#2a8a3a;height:14px;width:0"></div></div>
-<p><button class="pri" id="go" data-onclick="verzend()">Verzenden</button> <button id="stop" data-onclick="stoppen()" hidden>Pauzeren</button></p>
+<p><button class="pri" id="go" data-onclick="verzend()">Verzenden</button> <button id="stop" data-onclick="stoppen()" hidden>Pauzeren</button> <button id="again" data-onclick="opnieuw()" hidden>Onzekere en mislukte opnieuw proberen</button></p>
+<p class="hint" id="uitleg"></p>
 <p id="vmsg" class="hint"></p>
 <details><summary>Ontvangers bekijken</summary><div id="lijst" class="sc"></div></details>
 </fieldset>

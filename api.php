@@ -1335,9 +1335,10 @@ function mailingStand() { // lijst met status per ontvanger en totalen
     $camp = mailingCampaign(); $sent = []; $opt = [];
     foreach (q("select email,ok,tries from mailing_sent where campaign=?", [$camp])->fetchAll(PDO::FETCH_ASSOC) as $r) $sent[$r['email']] = $r;
     foreach (q("select email from mailing_optout")->fetchAll(PDO::FETCH_COLUMN) as $e) $opt[$e] = 1;
-    $list = []; $t = ['totaal' => 0, 'verstuurd' => 0, 'afgemeld' => 0, 'mislukt' => 0, 'open' => 0];
+    $list = []; $t = ['totaal' => 0, 'verstuurd' => 0, 'afgemeld' => 0, 'mislukt' => 0, 'onzeker' => 0, 'open' => 0];
     foreach (mailingOntvangers() as $e => $n) {
-        $st = isset($opt[$e]) ? 'afgemeld' : (isset($sent[$e]) ? ($sent[$e]['ok'] ? 'verstuurd' : ((int)$sent[$e]['tries'] >= 2 ? 'mislukt' : 'open')) : 'open');
+        $ok = isset($sent[$e]) ? (int)$sent[$e]['ok'] : -1; // -1 = nog niet geprobeerd, 2 = bezig of onderbroken (niet bekend of de mail weg is)
+        $st = isset($opt[$e]) ? 'afgemeld' : ($ok === 1 ? 'verstuurd' : ($ok === 2 ? 'onzeker' : ($ok === 0 && (int)$sent[$e]['tries'] >= 2 ? 'mislukt' : 'open')));
         $t['totaal']++; $t[$st]++; $list[] = ['naam' => $n, 'email' => $e, 'status' => $st];
     }
     $t['lastHour'] = (int)q("select count(*) from mailing_sent where ok=1 and ts>=?", [time() - 3600])->fetchColumn();
@@ -1372,17 +1373,23 @@ if ($path === 'admin/mailing/test' && $m === 'POST') {
     if (!sendMail($to, '[PROEF] ' . $r[0], $r[1])) out(['err' => 'De proefmail kon niet verstuurd worden (mail() van de server gaf een fout).'], 500);
     audit('Mailing: proefmail verstuurd', $to); out(['ok' => true]);
 }
+if ($path === 'admin/mailing/opnieuw' && $m === 'POST') { // onzekere (onderbroken) en mislukte adressen weer klaarzetten; onzekere pas na 2 minuten, zodat een groep die nog bezig is niet wordt overschreven
+    authAdmin(); $n = q("update mailing_sent set ok=0, tries=0 where campaign=? and ((ok=2 and ts<?) or (ok=0 and tries>=2))", [mailingCampaign(), time() - 120])->rowCount();
+    audit('Mailing: opnieuw proberen', $n . ' adressen'); out(['ok' => true, 'n' => $n, 'stand' => mailingStand()]);
+}
 if ($path === 'admin/mailing/send' && $m === 'POST') { // verstuurt de volgende paar mails; de pagina roept dit herhaald aan tot alles klaar is (of het uurlimiet bereikt is)
     authAdmin(); $c = mailingCfg();
     if (!preg_match('#^https://[^\s"<>]+$#i', (string)$c['reviewlink'])) out(['err' => 'Vul eerst de link naar uw Google-review in (en sla op).'], 400);
     $camp = mailingCampaign(); $st = mailingStand(); $open = array_values(array_filter($st['list'], function ($x) { return $x['status'] === 'open'; }));
     if (!empty($body['start'])) audit('Mailing gestart', count($open) . ' ontvangers');
+    ignore_user_abort(true); @set_time_limit(120); // de lopende groep maakt af, ook als de pagina dichtgaat
     $room = (int)$c['perUur'] - (int)$st['totals']['lastHour']; $wait = 0; $n = 0;
     if ($open && $room <= 0) $wait = max(30, (int)q("select min(ts) from mailing_sent where ok=1 and ts>=?", [time() - 3600])->fetchColumn() + 3600 - time());
     else foreach (array_slice($open, 0, min(5, max(0, $room))) as $x) {
         $r = mailingRender($c, $x['naam'], $x['email']); $un = mailingUnsub($x['email']);
+        q("insert into mailing_sent(campaign,email,ts,ok,tries) values(?,?,?,2,1) on conflict(campaign,email) do update set ts=excluded.ts, ok=2, tries=tries+1", [$camp, $x['email'], time()]); // eerst noteren, dan versturen: stopt het script halverwege, dan weten we dat dit adres onzeker is en gaat er nooit een dubbele mail uit
         $ok = sendMail($x['email'], $r[0], $r[1], [], "List-Unsubscribe: <" . $un . ">\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n");
-        q("insert into mailing_sent(campaign,email,ts,ok,tries) values(?,?,?,?,1) on conflict(campaign,email) do update set ts=excluded.ts, ok=excluded.ok, tries=tries+1", [$camp, $x['email'], time(), $ok ? 1 : 0]);
+        q("update mailing_sent set ts=?, ok=? where campaign=? and email=?", [time(), $ok ? 1 : 0, $camp, $x['email']]);
         $n++; usleep(200000);
     }
     out(['ok' => true, 'sent' => $n, 'wait' => $wait, 'stand' => mailingStand()]);

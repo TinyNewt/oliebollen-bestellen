@@ -9,6 +9,8 @@ De pagina **`/mailing`** (alleen voor accounts met de rol beheerder; ook te vind
 2. Stuur een **proefmail** naar uzelf.
 3. Druk op **Verzenden**. De pagina verstuurt de mails in kleine groepjes en toont de voortgang. Houd de pagina open; met **Pauzeren** stopt u, met Verzenden gaat u later verder zonder dubbele mails.
 
+**Vooraf en onderweg:** bovenaan de pagina staat hoeveel mails er verstuurd gaan worden en ongeveer hoe lang dat duurt. Elk adres wordt genoteerd **voordat** de mail weggaat. Valt de verbinding weg of geeft PHP een time-out halverwege, dan staat dat ene adres als "onzeker" in de lijst en gaat er nooit een dubbele mail uit. Druk op Verzenden om verder te gaan met de rest; onzekere en mislukte adressen probeert u zo nodig opnieuw met de knop **Onzekere en mislukte opnieuw proberen** (onderbroken adressen komen na 2 minuten vrij).
+
 **Limiet per uur:** veel webhosters beperken het aantal mails per uur. Stel het maximum in op de pagina (standaard 50). Is het bereikt, dan wacht de pagina en gaat zelf door zodra er weer ruimte is.
 
 **Sjabloon:** de opmaak staat in `templates/mail/mailing-review.html` (de eerste regel "Onderwerp:" is het standaardonderwerp), de standaardtekst in `templates/mail/mailing-review-bericht.txt`. Wat u op de pagina opslaat gaat voor op de standaardtekst.
